@@ -27,8 +27,8 @@ Aegis is a Rust CLI that runs as the `$SHELL` of an AI coding agent. It parses e
 The library (`src/lib.rs`) exports these modules:
 
 - `analysis` runs language-aware analysis on the parent side: it finds analyzable source in a command (`router`), spawns the ephemeral worker (`worker_client`), enforces deadlines, and turns worker failures into typed degradations.
-- `planning` wraps the pure policy engine. It builds the `InterceptionPlan` for a command: the decision, the snapshot plan, and the git targets resolved from the working directory. Its `disposition` module holds the flow after the policy disposition is known, shared by the shell path and watch: prompt and rule persistence, the approve-always and Recovery gate, and block display. Each path implements `DispositionOutput` for its own prompts and keeps its own execution step.
-- `runtime` builds the `RuntimeContext` once: loaded config, audit logger, snapshot registry, sandbox settings, and recovery state. It sits below `planning` and never takes a plan. `SandboxFailure` maps a `SandboxError` to its audit status, exit code and message. Every audit write, shell or watch, goes through `RuntimeContext::append_audit_entry` with one `AuditWriteOptions`, built from a plan by `InterceptionPlan::audit_options`.
+- `planning` wraps the pure policy engine. It builds the `InterceptionPlan` for a command: the decision, the snapshot plan, and the git targets resolved from the working directory. Its `disposition` module holds the flow after the policy disposition is known, shared by the shell path and watch: prompt and rule persistence, the approve-always and Recovery gate, and block display. These are methods of `InterceptionPlan`, which passes its assessment and explanation to `DispositionOutput`; each path implements that trait for its own prompts and keeps its own execution step. Its `report` module renders a plan as evaluation JSON and as the verbose scan log.
+- `runtime` builds the `RuntimeContext` once: loaded config, audit logger, snapshot registry, sandbox settings, and recovery state. It sits below `planning` and never takes a plan. `SandboxFailure` maps a `SandboxError` to its audit status, exit code and message. Every audit write, shell or watch, goes through `InterceptionPlan::append_audit`, which calls `RuntimeContext::append_audit_entry` with one `AuditWriteOptions` built by `InterceptionPlan::audit_options`.
 - `explanation` formats a `CommandExplanation` for humans.
 - `watch` implements the NDJSON watch protocol and its runner. `exec` streams the child's output as frames, and `sandbox` prepares the confined child for a frame.
 - `update` is the opt-in npm update notice. Its consent and cache state live under `~/.aegis/`, never in a project file.
@@ -40,7 +40,7 @@ The binary (`src/main.rs`) adds the entry points:
 - `shell_wrapper` and `shell_compat` handle the `$SHELL` mode: parse `-c`, plan, then run.
 - `execution` carries out a plan: confirmation, snapshots, sandbox preparation, audit write, then exec.
 - `install` registers the hook for Claude and Codex and installs the shell wrapper.
-- `rollback`, `rollback_last`, `verify`, `prune`, `diagnostics`, and `policy_output` back the matching subcommands.
+- `rollback`, `rollback_last`, `verify`, `prune`, and `diagnostics` back the matching subcommands.
 
 Two more binaries ship in `src/bin/`: `aegis_schema` writes the config schema, and `aegis_benchcheck` checks benchmark budgets.
 
