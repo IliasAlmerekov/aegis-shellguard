@@ -170,7 +170,18 @@ impl RuntimeContext {
     }
 
     pub fn sandbox_status_before_preparation(&self) -> aegis_types::SandboxStatus {
-        super::sandbox_status_before_preparation(self.runtime_config.sandbox.as_ref())
+        super::sandbox::sandbox_status_before_preparation(self.runtime_config.sandbox.as_ref())
+    }
+
+    pub fn prepare_shell(
+        &self,
+        shell: &std::path::Path,
+        args: &[std::ffi::OsString],
+    ) -> Result<
+        (super::PreparedShellCommand, aegis_types::SandboxStatus),
+        aegis_sandbox::SandboxError,
+    > {
+        super::sandbox::prepare_shell(self.runtime_config.sandbox.as_ref(), shell, args)
     }
 
     pub fn assess(&self, cmd: &str) -> Assessment {

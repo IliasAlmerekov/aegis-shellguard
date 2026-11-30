@@ -1,5 +1,7 @@
 use std::borrow::Cow;
+use std::ffi::OsString;
 use std::path::Path;
+use std::process::Command;
 
 use aegis_types::{Decision, EXIT_BLOCKED, EXIT_INTERNAL, SandboxStatus};
 
@@ -98,7 +100,7 @@ pub fn ceiling_issues(ceiling: &SandboxCeiling) -> Vec<aegis_config::validate::V
         .collect()
 }
 
-pub fn sandbox_status_before_preparation(
+pub(super) fn sandbox_status_before_preparation(
     sandbox_config: Option<&aegis_sandbox::SandboxConfig>,
 ) -> aegis_types::SandboxStatus {
     if sandbox_config.is_some() {
@@ -106,6 +108,90 @@ pub fn sandbox_status_before_preparation(
     } else {
         aegis_types::SandboxStatus::NotConfigured
     }
+}
+
+pub enum PreparedShellCommand {
+    Direct(Command),
+    Sandboxed(aegis_sandbox::PreparedSandboxCommand),
+}
+
+impl PreparedShellCommand {
+    pub fn direct(shell: &Path, args: &[OsString]) -> Self {
+        let mut command = Command::new(shell);
+        command.args(args);
+        aegis_sandbox::inherit_stdio(&mut command);
+        Self::Direct(command)
+    }
+
+    pub fn spawn(
+        self,
+    ) -> Result<(aegis_sandbox::ReportedSandboxChild, SandboxStatus), aegis_sandbox::SandboxError>
+    {
+        #[cfg(unix)]
+        {
+            match self {
+                Self::Direct(mut command) => {
+                    let child = command.spawn().map_err(aegis_sandbox::SandboxError::Io)?;
+                    Ok((
+                        aegis_sandbox::ReportedSandboxChild::from_child(
+                            child,
+                            SandboxStatus::NotConfigured,
+                        ),
+                        SandboxStatus::NotConfigured,
+                    ))
+                }
+                Self::Sandboxed(command) => command.spawn_and_report().map(|child| {
+                    let status = child.status();
+                    (child, status)
+                }),
+            }
+        }
+
+        #[cfg(not(unix))]
+        {
+            #[cfg(windows)]
+            {
+                let _ = self;
+                return Err(aegis_sandbox::SandboxError::Execution(
+                    "native Windows is unsupported; run Aegis inside WSL2/Linux instead"
+                        .to_string(),
+                ));
+            }
+
+            #[cfg(not(windows))]
+            let child = match self {
+                Self::Direct(mut command) => {
+                    command.spawn().map_err(aegis_sandbox::SandboxError::Io)?
+                }
+                Self::Sandboxed(prepared) => prepared.spawn()?,
+            };
+            #[cfg(not(windows))]
+            Ok((
+                aegis_sandbox::ReportedSandboxChild::from_child(
+                    child,
+                    SandboxStatus::NotConfigured,
+                ),
+                SandboxStatus::NotConfigured,
+            ))
+        }
+    }
+}
+
+pub(super) fn prepare_shell(
+    sandbox_config: Option<&aegis_sandbox::SandboxConfig>,
+    shell: &Path,
+    args: &[OsString],
+) -> Result<(PreparedShellCommand, SandboxStatus), aegis_sandbox::SandboxError> {
+    let Some(config) = sandbox_config else {
+        return Ok((
+            PreparedShellCommand::direct(shell, args),
+            SandboxStatus::NotConfigured,
+        ));
+    };
+    let mut prepared = aegis_sandbox::prepare_for_exec(config, shell.as_os_str(), args)?;
+    prepared.inherit_stdio();
+    let status = prepared.status;
+    Ok((PreparedShellCommand::Sandboxed(prepared), status))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -175,5 +261,13 @@ mod status_tests {
             sandbox_status_before_preparation(Some(&aegis_sandbox::SandboxConfig::default())),
             SandboxStatus::NotAttempted
         );
+    }
+
+    #[test]
+    fn prepare_shell_runs_direct_without_sandbox_config() {
+        let (prepared, status) =
+            super::prepare_shell(None, std::path::Path::new("/bin/sh"), &[]).unwrap();
+        assert!(matches!(prepared, super::PreparedShellCommand::Direct(_)));
+        assert_eq!(status, SandboxStatus::NotConfigured);
     }
 }

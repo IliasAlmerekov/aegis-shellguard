@@ -113,6 +113,9 @@ fn unavailable_cwd_cannot_persist_shell_rules() {
         let handle = test_handle();
         let context = RuntimeContext::new(AegisConfig::default(), handle.clone()).unwrap();
         let prepared = aegis::planning::PreparedPlanner::Ready(Box::new(context));
+        let mut audit_config = AegisConfig::default();
+        audit_config.mode = aegis_types::Mode::Audit;
+        let unsandboxed = RuntimeContext::new(audit_config, handle.clone()).unwrap();
         let renderer = aegis_tui::TestRenderer::new();
         for decision in [
             aegis_tui::PromptDecision::ApproveAlways,
@@ -133,10 +136,9 @@ fn unavailable_cwd_cannot_persist_shell_rules() {
             let exit = super::ShellRun {
                 handle: &handle,
                 cmd: "git stash clear",
-                prepared: &prepared,
+                context: &unsandboxed,
                 plan: &plan,
                 launch: &crate::shell_compat::ShellLaunchOptions::default(),
-                sandbox_config: None,
                 renderer: &renderer,
             }
             .run();
@@ -208,10 +210,13 @@ fn unavailable_cwd_denies_unattended_shell_without_snapshot_plugin() {
         };
         assert_eq!(plan.execution_disposition(), ExecutionDisposition::Execute);
         let renderer = aegis_tui::TestRenderer::new();
+        let aegis::planning::PreparedPlanner::Ready(context) = &prepared else {
+            panic!("expected ready planner")
+        };
         let exit = super::run_planned_shell_command_with_renderer(
             &handle,
             &command,
-            &prepared,
+            context,
             &plan,
             &crate::shell_compat::ShellLaunchOptions::default(),
             &renderer,

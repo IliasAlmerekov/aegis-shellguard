@@ -1,14 +1,14 @@
 use aegis::error::AegisError;
 use aegis::explanation::CommandExplanation;
+use aegis::planning::InterceptionPlan;
 use aegis::planning::disposition::{DispositionOutput, RecoveryGate, persist_allow_rule};
-use aegis::planning::{InterceptionPlan, PreparedPlanner};
-use aegis::runtime::{AuditWriteOptions, SandboxFailure, setup_failed_message};
+use aegis::runtime::{AuditWriteOptions, RuntimeContext, SandboxFailure, setup_failed_message};
 use aegis_snapshot::SnapshotCoverage;
 use aegis_tui::{ExecutionRenderer, PromptDecision, RecoveryPromptDecision, TerminalRenderer};
 use aegis_types::{Assessment, Decision, RecoveryDegradation, SandboxStatus, SnapshotRecord};
 use tokio::runtime::Handle;
 
-use crate::shell_compat::{ShellLaunchOptions, exec_prepared_command, prepare_command};
+use crate::shell_compat::{ShellLaunchOptions, shell_command};
 use crate::{EXIT_BLOCKED, EXIT_DENIED, EXIT_INTERNAL};
 
 struct ShellOutput<'a, R>(&'a R);
@@ -46,42 +46,36 @@ impl<R: ExecutionRenderer> DispositionOutput for ShellOutput<'_, R> {
 struct ShellRun<'a, R> {
     handle: &'a Handle,
     cmd: &'a str,
-    prepared: &'a PreparedPlanner,
+    context: &'a RuntimeContext,
     plan: &'a InterceptionPlan,
     launch: &'a ShellLaunchOptions,
-    sandbox_config: Option<&'a aegis_sandbox::SandboxConfig>,
     renderer: &'a R,
 }
 
 pub(crate) fn run_planned_shell_command(
     handle: &Handle,
     cmd: &str,
-    prepared: &PreparedPlanner,
+    context: &RuntimeContext,
     plan: &InterceptionPlan,
     launch: &ShellLaunchOptions,
 ) -> i32 {
-    run_planned_shell_command_with_renderer(handle, cmd, prepared, plan, launch, &TerminalRenderer)
+    run_planned_shell_command_with_renderer(handle, cmd, context, plan, launch, &TerminalRenderer)
 }
 
 pub(crate) fn run_planned_shell_command_with_renderer<R: ExecutionRenderer>(
     handle: &Handle,
     cmd: &str,
-    prepared: &PreparedPlanner,
+    context: &RuntimeContext,
     plan: &InterceptionPlan,
     launch: &ShellLaunchOptions,
     renderer: &R,
 ) -> i32 {
-    let sandbox_config = match prepared {
-        PreparedPlanner::Ready(context) => context.config().sandbox.as_ref(),
-        PreparedPlanner::SetupFailure(_) => None,
-    };
     ShellRun {
         handle,
         cmd,
-        prepared,
+        context,
         plan,
         launch,
-        sandbox_config,
         renderer,
     }
     .run()
@@ -98,7 +92,7 @@ impl<R: ExecutionRenderer> ShellRun<'_, R> {
     }
 
     fn refuse(&self, decision: Decision, exit_code: i32) -> i32 {
-        let status = aegis::runtime::sandbox_status_before_preparation(self.sandbox_config);
+        let status = self.context.sandbox_status_before_preparation();
         match self.audit(decision, &[], self.plan.audit_options(status)) {
             Ok(()) => exit_code,
             Err(err) => {
@@ -118,7 +112,7 @@ impl<R: ExecutionRenderer> ShellRun<'_, R> {
         );
         match gate {
             RecoveryGate::Deny(degradation) => {
-                let status = aegis::runtime::sandbox_status_before_preparation(self.sandbox_config);
+                let status = self.context.sandbox_status_before_preparation();
                 match self.audit_covered(Decision::Denied, &coverage, Some(degradation), status) {
                     Ok(()) => EXIT_DENIED,
                     Err(err) => {
@@ -163,22 +157,16 @@ impl<R: ExecutionRenderer> ShellRun<'_, R> {
         snapshots: &[SnapshotRecord],
         options: AuditWriteOptions<'_>,
     ) -> Result<(), AegisError> {
-        match self.prepared {
-            PreparedPlanner::Ready(context) => self
-                .plan
-                .append_audit(context, decision, snapshots, options),
-            PreparedPlanner::SetupFailure(_) => Ok(()),
-        }
+        self.plan
+            .append_audit(self.context, decision, snapshots, options)
     }
 
     fn create_snapshots(&self) -> SnapshotCoverage {
-        let (PreparedPlanner::Ready(context), Some(request)) =
-            (self.prepared, self.plan.snapshot_request())
-        else {
+        let Some(request) = self.plan.snapshot_request() else {
             return SnapshotCoverage::default();
         };
         self.handle
-            .block_on(context.create_snapshots_for_plan_async(
+            .block_on(self.context.create_snapshots_for_plan_async(
                 request.cwd,
                 request.command,
                 request.git_targets.process_cwd,
@@ -214,12 +202,13 @@ trait ShellLifecycle {
 }
 
 impl<R: ExecutionRenderer> ShellLifecycle for ShellPath<'_, R> {
-    type Prepared = crate::shell_compat::PreparedShellCommand;
+    type Prepared = aegis::runtime::PreparedShellCommand;
     type Running = aegis_sandbox::ReportedSandboxChild;
     type AuditError = AegisError;
 
     fn prepare(&mut self) -> Result<(Self::Prepared, SandboxStatus), aegis_sandbox::SandboxError> {
-        prepare_command(self.run.cmd, self.run.launch, self.run.sandbox_config)
+        let (shell, args) = shell_command(self.run.cmd, self.run.launch);
+        self.run.context.prepare_shell(&shell, &args)
     }
 
     fn append_audit(
@@ -235,7 +224,7 @@ impl<R: ExecutionRenderer> ShellLifecycle for ShellPath<'_, R> {
         &mut self,
         prepared: Self::Prepared,
     ) -> Result<(Self::Running, SandboxStatus), aegis_sandbox::SandboxError> {
-        exec_prepared_command(prepared)
+        prepared.spawn()
     }
 
     fn wait(&mut self, running: Self::Running) -> i32 {

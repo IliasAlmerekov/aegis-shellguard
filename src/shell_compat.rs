@@ -1,9 +1,9 @@
 use std::env;
 use std::ffi::{OsStr, OsString};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use aegis_types::SandboxStatus;
+use aegis::runtime::PreparedShellCommand;
 use clap::Parser;
 
 use crate::{Cli, EXIT_INTERNAL};
@@ -167,19 +167,19 @@ pub(crate) fn parse_shell_compat_command(
         .ok_or_else(|| "shell compatibility mode only supports UTF-8 command strings".to_string())
 }
 
-pub(crate) fn exec_command(
-    cmd: &str,
-    launch: &ShellLaunchOptions,
-    sandbox: Option<&aegis_sandbox::SandboxConfig>,
-) -> i32 {
-    match prepare_command(cmd, launch, sandbox) {
-        Ok((prepared, _)) => match exec_prepared_command(prepared) {
-            Ok((child, _status)) => wait_for_child(child),
-            Err(err) => {
-                err!("error: sandbox setup failed: {err}");
-                EXIT_INTERNAL
-            }
-        },
+pub(crate) fn shell_command(cmd: &str, launch: &ShellLaunchOptions) -> (PathBuf, Vec<OsString>) {
+    let shell = resolve_shell();
+    let args = std::iter::once(OsString::from(launch.command_flag(&shell)))
+        .chain(std::iter::once(OsString::from(cmd)))
+        .chain(launch.positional_args.iter().cloned())
+        .collect();
+    (shell, args)
+}
+
+pub(crate) fn exec_command(cmd: &str, launch: &ShellLaunchOptions) -> i32 {
+    let (shell, args) = shell_command(cmd, launch);
+    match PreparedShellCommand::direct(&shell, &args).spawn() {
+        Ok((child, _status)) => wait_for_child(child),
         Err(err) => {
             err!("error: sandbox setup failed: {err}");
             EXIT_INTERNAL
@@ -208,86 +208,6 @@ pub(crate) fn wait_for_child(child: aegis_sandbox::ReportedSandboxChild) -> i32 
             }
         }),
         Err(_) => EXIT_INTERNAL,
-    }
-}
-
-pub(crate) enum PreparedShellCommand {
-    Direct(Command),
-    Sandboxed(aegis_sandbox::PreparedSandboxCommand),
-}
-
-pub(crate) fn prepare_command(
-    cmd: &str,
-    launch: &ShellLaunchOptions,
-    sandbox: Option<&aegis_sandbox::SandboxConfig>,
-) -> Result<(PreparedShellCommand, SandboxStatus), aegis_sandbox::SandboxError> {
-    let shell = resolve_shell();
-    let shell_args: Vec<OsString> = std::iter::once(OsString::from(launch.command_flag(&shell)))
-        .chain(std::iter::once(OsString::from(cmd)))
-        .chain(launch.positional_args.iter().cloned())
-        .collect();
-
-    if let Some(config) = sandbox {
-        let mut prepared = aegis_sandbox::prepare_for_exec(config, shell.as_os_str(), &shell_args)?;
-        prepared.inherit_stdio();
-        let status = prepared.status;
-        return Ok((PreparedShellCommand::Sandboxed(prepared), status));
-    }
-
-    let mut command = Command::new(&shell);
-    command.args(&shell_args);
-    aegis_sandbox::inherit_stdio(&mut command);
-    Ok((
-        PreparedShellCommand::Direct(command),
-        SandboxStatus::NotConfigured,
-    ))
-}
-
-pub(crate) fn exec_prepared_command(
-    prepared: PreparedShellCommand,
-) -> Result<(aegis_sandbox::ReportedSandboxChild, SandboxStatus), aegis_sandbox::SandboxError> {
-    #[cfg(unix)]
-    {
-        match prepared {
-            PreparedShellCommand::Direct(mut command) => {
-                let child = command.spawn().map_err(aegis_sandbox::SandboxError::Io)?;
-                Ok((
-                    aegis_sandbox::ReportedSandboxChild::from_child(
-                        child,
-                        SandboxStatus::NotConfigured,
-                    ),
-                    SandboxStatus::NotConfigured,
-                ))
-            }
-            PreparedShellCommand::Sandboxed(command) => command.spawn_and_report().map(|child| {
-                let status = child.status();
-                (child, status)
-            }),
-        }
-    }
-
-    #[cfg(not(unix))]
-    {
-        #[cfg(windows)]
-        {
-            let _ = prepared;
-            return Err(aegis_sandbox::SandboxError::Execution(
-                "native Windows is unsupported; run Aegis inside WSL2/Linux instead".to_string(),
-            ));
-        }
-
-        #[cfg(not(windows))]
-        let child = match prepared {
-            PreparedShellCommand::Direct(mut command) => {
-                command.spawn().map_err(aegis_sandbox::SandboxError::Io)?
-            }
-            PreparedShellCommand::Sandboxed(prepared) => prepared.spawn()?,
-        };
-        #[cfg(not(windows))]
-        Ok((
-            aegis_sandbox::ReportedSandboxChild::from_child(child, SandboxStatus::NotConfigured),
-            SandboxStatus::NotConfigured,
-        ))
     }
 }
 

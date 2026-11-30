@@ -44,16 +44,16 @@ fn sandbox_crate_should_not_dispatch_to_native_windows_module() {
 }
 
 #[test]
-fn shell_compat_should_not_execute_native_windows_shells() {
-    let shell_compat = read("src/shell_compat.rs");
+fn runtime_should_not_execute_native_windows_shells() {
+    let sandbox_rs = read("src/runtime/sandbox.rs");
 
     assert!(
-        shell_compat.contains("native Windows is unsupported")
-            || shell_compat.contains("Native Windows is unsupported"),
+        sandbox_rs.contains("native Windows is unsupported")
+            || sandbox_rs.contains("Native Windows is unsupported"),
         "native Windows shell execution should fail with an explicit unsupported message"
     );
     assert!(
-        !shell_compat.contains("executor.run(cmd)"),
+        !sandbox_rs.contains("executor.run(cmd)"),
         "native Windows must not run commands through the removed sandbox executor path"
     );
 }
