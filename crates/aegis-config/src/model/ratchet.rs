@@ -16,7 +16,7 @@ mod supabase;
 mod targets;
 mod warning;
 
-pub(crate) use context::RatchetContext;
+pub(super) use context::provider_enabled;
 pub(crate) use warning::SecurityRatchetWarning;
 
 pub(super) use audit::merge_audit;
