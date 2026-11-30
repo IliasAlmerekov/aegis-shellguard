@@ -126,7 +126,7 @@ impl InterceptionPlan {
             err!("warning: cannot persist allow rule: working directory unavailable");
         }
         let approve_always =
-            approve_always && cwd.is_some() && !self.decision_context.recovery_opt_out();
+            approve_always && cwd.is_some() && !self.decision_context.recovery_opt_out;
         let persistence_block = if approve_always {
             self.allow_rule_persistence_degradation(coverage)
         } else {

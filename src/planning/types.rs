@@ -9,18 +9,22 @@ use aegis_policy::{ExecutionTransport, PolicyAction, PolicyDecision};
 use aegis_types::{Assessment, Decision, Mode, RiskLevel, SandboxStatus, SnapshotRecord};
 use std::path::Path;
 
+pub mod disposition;
+mod recovery;
+mod report;
+
 pub enum PlanningOutcome {
     Planned(InterceptionPlan),
     SetupFailure(SetupFailurePlan),
 }
 
 pub struct InterceptionPlan {
-    pub(super) assessment: Box<Assessment>,
-    pub(super) decision_context: Box<DecisionContext>,
+    assessment: Box<Assessment>,
+    decision_context: Box<DecisionContext>,
     policy_decision: PolicyDecision,
     snapshot_plan: SnapshotPlan,
     execution_disposition: ExecutionDisposition,
-    pub(super) explanation: Box<CommandExplanation>,
+    explanation: Box<CommandExplanation>,
 }
 
 impl InterceptionPlan {
@@ -113,10 +117,6 @@ impl InterceptionPlan {
         )
     }
 
-    pub fn analysis_started(&self) -> bool {
-        self.assessment.analysis.is_some()
-    }
-
     pub fn policy_decision(&self) -> PolicyDecision {
         self.policy_decision
     }
@@ -196,15 +196,11 @@ impl DecisionContext {
         self
     }
 
-    pub(super) fn unavailable_cwd_gap(&self, assessment: &Assessment) -> bool {
+    fn unavailable_cwd_gap(&self, assessment: &Assessment) -> bool {
         matches!(self.cwd_state, CwdState::Unavailable)
             && self.mode != Mode::Audit
             && !self.recovery_opt_out
             && (assessment.risk == RiskLevel::Danger || assessment.effect_opaque)
-    }
-
-    pub(super) fn recovery_opt_out(&self) -> bool {
-        self.recovery_opt_out
     }
 
     pub fn git_targets(&self) -> &GitTargetPlan {

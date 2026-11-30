@@ -6,8 +6,9 @@
 use std::hint::black_box;
 use std::time::Duration;
 
+use aegis::analysis::AnalysisCwd;
 use aegis::analysis::router::route;
-use aegis::planning::{CwdState, PlanningOutcome, PlanningRequest, PreparedPlanner};
+use aegis::planning::{CwdState, PlanningRequest, PreparedPlanner};
 use aegis::runtime::RuntimeContext;
 use aegis_config::AegisConfig;
 use aegis_policy::ExecutionTransport;
@@ -147,13 +148,16 @@ fn assert_worker_free_plan(
     cwd_state: &CwdState,
     cmd: &str,
 ) {
-    let PlanningOutcome::Planned(plan) =
-        runtime.block_on(prepared.plan_async(planning_request(cwd_state, cmd)))
-    else {
-        panic!("router benchmark command did not produce a plan: {cmd}");
+    let PreparedPlanner::Ready(context) = prepared else {
+        panic!("router benchmark planner did not load: {cmd}");
     };
+    let analysis_cwd = match cwd_state.path() {
+        Some(path) => AnalysisCwd::Resolved(path),
+        None => AnalysisCwd::Unavailable,
+    };
+    let facts = runtime.block_on(context.command_facts_async(cmd, analysis_cwd, cwd_state.path()));
     assert!(
-        !plan.analysis_started(),
+        facts.assessment.analysis.is_none(),
         "router benchmark command unexpectedly started language analysis: {cmd}"
     );
 }
