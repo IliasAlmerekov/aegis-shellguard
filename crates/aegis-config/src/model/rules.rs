@@ -5,7 +5,7 @@ use time::OffsetDateTime;
 
 use aegis_types::{Category, Pattern, PatternSource, PolicyRuleDecision, RiskLevel};
 
-use super::{AuditIntegrityMode, ConfigSourceLayer};
+use super::{AegisConfig, AuditIntegrityMode, ConfigSourceLayer};
 use crate::error::ConfigError;
 
 type Result<T> = std::result::Result<T, ConfigError>;
@@ -310,7 +310,13 @@ pub(crate) fn validate_trusted_aliases(aliases: &[TrustedAlias]) -> Result<()> {
     Ok(())
 }
 
-pub fn validate_policy_rules(
+impl AegisConfig {
+    pub(crate) fn invalid_policy_rule(&self) -> Option<(usize, ConfigError)> {
+        validate_policy_rules(&self.rules).err()
+    }
+}
+
+pub(crate) fn validate_policy_rules(
     rules: &[PolicyRule],
 ) -> std::result::Result<(), (usize, ConfigError)> {
     for (index, rule) in rules.iter().enumerate() {

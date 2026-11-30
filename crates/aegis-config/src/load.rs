@@ -7,7 +7,7 @@ use crate::allowlist::{Allowlist, Blocklist};
 use crate::error::ConfigError;
 use crate::model::{
     AegisConfig, ConfigLayerPath, ConfigSourceLayer, GLOBAL_CONFIG_DIR, GLOBAL_CONFIG_FILE,
-    PROJECT_CONFIG_FILE, PartialConfig, validate_policy_rules, validate_trusted_aliases,
+    PROJECT_CONFIG_FILE, PartialConfig, validate_trusted_aliases,
 };
 
 type Result<T> = std::result::Result<T, ConfigError>;
@@ -150,8 +150,9 @@ impl AegisConfig {
 
         validate_trusted_aliases(&self.language_analysis.trusted_aliases)?;
 
-        validate_policy_rules(&self.rules)
-            .map_err(|(index, err)| ConfigError::Config(format!("rules[{index}]: {err}")))?;
+        if let Some((index, err)) = self.invalid_policy_rule() {
+            return Err(ConfigError::Config(format!("rules[{index}]: {err}")));
+        }
 
         Ok(())
     }

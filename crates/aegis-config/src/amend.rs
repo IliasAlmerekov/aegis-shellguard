@@ -13,7 +13,7 @@ mod formatting;
 mod validation;
 
 use formatting::{allow_reason_for_date, append_config_table_entry, block_reason_for_date};
-use validation::{check_dedup_and_conflict, config_layer_from_path};
+use validation::config_layer_from_path;
 
 #[derive(Clone, Copy)]
 enum TableKind {
@@ -64,8 +64,7 @@ fn append_rule(
             TableKind::Blocklist => "blocklist",
         });
 
-        if let Some(outcome) = check_dedup_and_conflict(
-            &config,
+        if let Some(outcome) = config.rule_clash(
             &pattern,
             &cwd_str,
             kind,

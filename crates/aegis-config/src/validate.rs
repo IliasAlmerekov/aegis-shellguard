@@ -7,11 +7,11 @@ use crate::AegisConfig;
 use crate::allowlist::{
     Allowlist, analyze_allowlist_rule, validate_single_block_rule, validate_single_rule,
 };
-use crate::ceiling::{CeilingWarning, compute_trusted_ceiling};
+use crate::ceiling::CeilingWarning;
 use crate::error::ConfigError;
 use crate::model::{
-    ConfigSourceLayer, GLOBAL_CONFIG_DIR, GLOBAL_CONFIG_FILE, PROJECT_CONFIG_FILE,
-    validate_policy_rules,
+    ConfigSourceLayer, GLOBAL_CONFIG_DIR, GLOBAL_CONFIG_FILE, LayeredAllowlistRule,
+    PROJECT_CONFIG_FILE,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -29,7 +29,7 @@ pub struct ValidationReport {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ConfigSourceMap {
+pub(crate) struct ConfigSourceMap {
     allowlist_locations: Vec<String>,
     blocklist_locations: Vec<String>,
     custom_pattern_locations: Vec<String>,
@@ -39,11 +39,11 @@ pub struct ConfigSourceMap {
 
 impl ConfigSourceMap {
     #[cfg(test)]
-    pub fn for_config(config: &AegisConfig) -> Self {
+    pub(crate) fn for_config(config: &AegisConfig) -> Self {
         Self::for_config_with_paths(config, None, None)
     }
 
-    pub fn for_config_with_paths(
+    pub(crate) fn for_config_with_paths(
         config: &AegisConfig,
         current_dir: Option<&Path>,
         home_dir: Option<&Path>,
@@ -53,24 +53,30 @@ impl ConfigSourceMap {
             home_dir.map(|home| home.join(GLOBAL_CONFIG_DIR).join(GLOBAL_CONFIG_FILE));
 
         let allowlist_locations = vector_locations(
-            config.allowlist.len(),
-            &config.allowlist_layers,
+            config
+                .layered_allowlist_rules()
+                .iter()
+                .map(|r| r.source_layer),
             "allowlist",
             project_path.as_deref(),
             global_path.as_deref(),
         );
 
         let blocklist_locations = vector_locations(
-            config.blocklist.len(),
-            &config.blocklist_layers,
+            config
+                .layered_blocklist_rules()
+                .iter()
+                .map(|r| r.source_layer),
             "blocklist",
             project_path.as_deref(),
             global_path.as_deref(),
         );
 
         let custom_pattern_locations = vector_locations(
-            config.custom_patterns.len(),
-            &config.custom_pattern_layers,
+            config
+                .layered_custom_patterns()
+                .into_iter()
+                .map(|(_, layer)| layer),
             "custom_patterns",
             project_path.as_deref(),
             global_path.as_deref(),
@@ -112,7 +118,7 @@ impl ConfigSourceMap {
             .unwrap_or_else(|| format!("blocklist[{index}]"))
     }
 
-    pub fn custom_pattern_location(&self, index: usize) -> String {
+    fn custom_pattern_location(&self, index: usize) -> String {
         self.custom_pattern_locations
             .get(index)
             .cloned()
@@ -226,10 +232,12 @@ pub fn validate_config_layers(current_dir: &Path, home_dir: Option<&Path>) -> Va
         }
     }
 
-    if merged.mode != aegis_types::Mode::Audit {
-        for warning in compute_trusted_ceiling(&merged.sandbox, current_dir).warnings {
-            push_unique_issue(&mut report.warnings, ceiling_issue(&warning));
-        }
+    for warning in merged
+        .trusted_ceiling(current_dir)
+        .map(|ceiling| ceiling.warnings)
+        .unwrap_or_default()
+    {
+        push_unique_issue(&mut report.warnings, ceiling_issue(&warning));
     }
 
     report.valid = report.errors.is_empty();
@@ -268,7 +276,10 @@ pub fn ceiling_issue(warning: &CeilingWarning) -> ValidationIssue {
     }
 }
 
-pub fn validate_config(config: &AegisConfig, source_map: &ConfigSourceMap) -> ValidationReport {
+pub(crate) fn validate_config(
+    config: &AegisConfig,
+    source_map: &ConfigSourceMap,
+) -> ValidationReport {
     let mut errors = Vec::new();
     let mut warnings = Vec::new();
 
@@ -292,7 +303,8 @@ pub fn validate_config(config: &AegisConfig, source_map: &ConfigSourceMap) -> Va
     }
 
     let now = OffsetDateTime::now_utc();
-    for (index, rule) in config.allowlist.iter().enumerate() {
+    let allowlist = config.layered_allowlist_rules();
+    for (index, LayeredAllowlistRule { rule, .. }) in allowlist.iter().enumerate() {
         let location = source_map.allowlist_location(index);
 
         if rule
@@ -335,7 +347,7 @@ pub fn validate_config(config: &AegisConfig, source_map: &ConfigSourceMap) -> Va
         errors.push(issue);
     }
 
-    if let Some(issue) = first_invalid_allowlist_issue(config, source_map) {
+    if let Some(issue) = first_invalid_allowlist_issue(&allowlist, source_map) {
         errors.push(issue);
     }
 
@@ -343,7 +355,7 @@ pub fn validate_config(config: &AegisConfig, source_map: &ConfigSourceMap) -> Va
         errors.push(issue);
     }
 
-    if let Err((index, err)) = validate_policy_rules(&config.rules) {
+    if let Some((index, err)) = config.invalid_policy_rule() {
         errors.push(ValidationIssue {
             code: "invalid_policy_rule",
             message: format!("rules[{index}]: {err}"),
@@ -378,7 +390,7 @@ pub fn locate_invalid_custom_pattern(
 ) -> ConfigError {
     let source_map = ConfigSourceMap::for_config_with_paths(config, current_dir, home_dir);
 
-    match first_invalid_custom_pattern_prefix(&config.custom_patterns) {
+    match config.invalid_custom_pattern() {
         Some((index, err)) => ConfigError::Config(format!(
             "invalid config {}: {err}",
             source_map.custom_pattern_location(index)
@@ -389,21 +401,11 @@ pub fn locate_invalid_custom_pattern(
     }
 }
 
-fn first_invalid_custom_pattern_prefix(
-    patterns: &[crate::model::UserPattern],
-) -> Option<(usize, ConfigError)> {
-    (0..patterns.len()).find_map(|index| {
-        super::model::validate_custom_patterns(&patterns[..=index])
-            .err()
-            .map(|err| (index, err))
-    })
-}
-
 fn custom_pattern_validation_issue(
     config: &AegisConfig,
     source_map: &ConfigSourceMap,
 ) -> Option<ValidationIssue> {
-    if config.custom_patterns.is_empty() {
+    if config.layered_custom_patterns().is_empty() {
         return super::model::validate_builtin_scanner()
             .err()
             .map(|err| ValidationIssue {
@@ -413,26 +415,20 @@ fn custom_pattern_validation_issue(
             });
     }
 
-    if super::model::validate_custom_patterns(&config.custom_patterns).is_ok() {
-        return None;
-    }
-
-    first_invalid_custom_pattern_prefix(&config.custom_patterns).map(|(index, err)| {
-        ValidationIssue {
+    config
+        .invalid_custom_pattern()
+        .map(|(index, err)| ValidationIssue {
             code: "invalid_custom_pattern",
             message: err.to_string(),
             location: source_map.custom_pattern_location(index),
-        }
-    })
+        })
 }
 
 fn first_invalid_allowlist_issue(
-    config: &AegisConfig,
+    layered_rules: &[LayeredAllowlistRule],
     source_map: &ConfigSourceMap,
 ) -> Option<ValidationIssue> {
-    let layered_rules = config.layered_allowlist_rules();
-
-    if Allowlist::new(&layered_rules).is_ok() {
+    if Allowlist::new(layered_rules).is_ok() {
         return None;
     }
 
@@ -498,8 +494,7 @@ fn config_load_error_code(err: &ConfigError) -> &'static str {
 }
 
 fn vector_locations(
-    item_count: usize,
-    layers: &[ConfigSourceLayer],
+    layers: impl Iterator<Item = ConfigSourceLayer>,
     field: &str,
     project_path: Option<&Path>,
     global_path: Option<&Path>,
@@ -507,12 +502,8 @@ fn vector_locations(
     let mut global_index = 0usize;
     let mut project_index = 0usize;
 
-    (0..item_count)
-        .map(|index| {
-            let layer = layers
-                .get(index)
-                .copied()
-                .unwrap_or(ConfigSourceLayer::Project);
+    layers
+        .map(|layer| {
             let local_index = match layer {
                 ConfigSourceLayer::Global => {
                     let current = global_index;
