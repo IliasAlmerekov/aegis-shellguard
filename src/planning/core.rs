@@ -18,15 +18,6 @@ pub struct PlanningRequest<'a> {
     pub ci_detected: bool,
 }
 
-pub fn plan_with_context(
-    context: &RuntimeContext,
-    request: PlanningRequest<'_>,
-) -> PlanningOutcome {
-    context
-        .async_handle()
-        .block_on(plan_with_context_async(context, request))
-}
-
 fn recovery_backstop_applies(
     assessment: &aegis_types::Assessment,
     snapshot_policy: aegis_types::SnapshotPolicy,
@@ -136,13 +127,6 @@ pub async fn plan_with_context_async(
 }
 
 impl PreparedPlanner {
-    pub fn plan(&self, request: PlanningRequest<'_>) -> PlanningOutcome {
-        match self {
-            PreparedPlanner::Ready(context) => plan_with_context(context, request),
-            PreparedPlanner::SetupFailure(plan) => PlanningOutcome::SetupFailure(plan.clone()),
-        }
-    }
-
     pub async fn plan_async(&self, request: PlanningRequest<'_>) -> PlanningOutcome {
         match self {
             PreparedPlanner::Ready(context) => plan_with_context_async(context, request).await,
@@ -240,19 +224,20 @@ mod tests {
         handle
     }
 
-    fn context(mode: Mode, snapshot_policy: SnapshotPolicy) -> RuntimeContext {
+    fn context(handle: &Handle, mode: Mode, snapshot_policy: SnapshotPolicy) -> RuntimeContext {
         let mut config = AegisConfig::default();
         config.mode = mode;
         config.snapshot_policy = snapshot_policy;
         config.auto_snapshot_git = false;
         config.auto_snapshot_docker = false;
-        RuntimeContext::new(config, test_handle()).unwrap()
+        RuntimeContext::new(config, handle.clone()).unwrap()
     }
 
     #[test]
     fn safe_command_plans_execute_without_approval() {
-        let context = context(Mode::Protect, SnapshotPolicy::Selective);
-        let outcome = super::plan_with_context(
+        let handle = test_handle();
+        let context = context(&handle, Mode::Protect, SnapshotPolicy::Selective);
+        let outcome = handle.block_on(super::plan_with_context_async(
             &context,
             super::PlanningRequest {
                 command: "echo hello",
@@ -260,7 +245,7 @@ mod tests {
                 transport: ExecutionTransport::Shell,
                 ci_detected: false,
             },
-        );
+        ));
 
         let PlanningOutcome::Planned(plan) = outcome else {
             panic!("safe command must produce a normal plan");
@@ -278,9 +263,10 @@ mod tests {
         config.snapshot_policy = SnapshotPolicy::Selective;
         config.auto_snapshot_git = true;
         config.auto_snapshot_docker = false;
-        let context = RuntimeContext::new(config, test_handle()).unwrap();
+        let handle = test_handle();
+        let context = RuntimeContext::new(config, handle.clone()).unwrap();
 
-        let outcome = super::plan_with_context(
+        let outcome = handle.block_on(super::plan_with_context_async(
             &context,
             super::PlanningRequest {
                 command: "echo hello",
@@ -288,7 +274,7 @@ mod tests {
                 transport: ExecutionTransport::Shell,
                 ci_detected: false,
             },
-        );
+        ));
 
         let PlanningOutcome::Planned(plan) = outcome else {
             panic!("safe command must produce a normal plan");
@@ -299,8 +285,9 @@ mod tests {
 
     #[test]
     fn protect_warn_plans_requires_approval() {
-        let context = context(Mode::Protect, SnapshotPolicy::Selective);
-        let outcome = super::plan_with_context(
+        let handle = test_handle();
+        let context = context(&handle, Mode::Protect, SnapshotPolicy::Selective);
+        let outcome = handle.block_on(super::plan_with_context_async(
             &context,
             super::PlanningRequest {
                 command: "git stash clear",
@@ -308,7 +295,7 @@ mod tests {
                 transport: ExecutionTransport::Shell,
                 ci_detected: false,
             },
-        );
+        ));
 
         let PlanningOutcome::Planned(plan) = outcome else {
             panic!("warn command must produce a normal plan");
@@ -327,9 +314,10 @@ mod tests {
         config.mode = Mode::Protect;
         config.snapshot_policy = SnapshotPolicy::Selective;
         config.auto_snapshot_git = true;
-        let context = RuntimeContext::new(config, test_handle()).unwrap();
+        let handle = test_handle();
+        let context = RuntimeContext::new(config, handle.clone()).unwrap();
 
-        let outcome = super::plan_with_context(
+        let outcome = handle.block_on(super::plan_with_context_async(
             &context,
             super::PlanningRequest {
                 command: "git stash clear",
@@ -337,7 +325,7 @@ mod tests {
                 transport: ExecutionTransport::Shell,
                 ci_detected: false,
             },
-        );
+        ));
 
         let PlanningOutcome::Planned(plan) = outcome else {
             panic!("warn command must produce a normal plan");
@@ -348,8 +336,9 @@ mod tests {
 
     #[test]
     fn block_command_plans_block_without_approval() {
-        let context = context(Mode::Strict, SnapshotPolicy::Full);
-        let outcome = super::plan_with_context(
+        let handle = test_handle();
+        let context = context(&handle, Mode::Strict, SnapshotPolicy::Full);
+        let outcome = handle.block_on(super::plan_with_context_async(
             &context,
             super::PlanningRequest {
                 command: "rm -rf /",
@@ -357,7 +346,7 @@ mod tests {
                 transport: ExecutionTransport::Shell,
                 ci_detected: false,
             },
-        );
+        ));
 
         let PlanningOutcome::Planned(plan) = outcome else {
             panic!("block command must produce a normal plan");
@@ -375,9 +364,10 @@ mod tests {
             config.snapshot_policy = SnapshotPolicy::Selective;
             config.auto_snapshot_git = true;
             config.auto_snapshot_docker = false;
-            let context = RuntimeContext::new(config, test_handle()).unwrap();
+            let handle = test_handle();
+            let context = RuntimeContext::new(config, handle.clone()).unwrap();
 
-            let outcome = super::plan_with_context(
+            let outcome = handle.block_on(super::plan_with_context_async(
                 &context,
                 super::PlanningRequest {
                     command: "terraform destroy -target=module.prod.api",
@@ -385,7 +375,7 @@ mod tests {
                     transport: ExecutionTransport::Shell,
                     ci_detected: false,
                 },
-            );
+            ));
 
             let PlanningOutcome::Planned(plan) = outcome else {
                 panic!("danger command must produce a normal plan");
@@ -411,9 +401,10 @@ mod tests {
             config.snapshot_policy = SnapshotPolicy::Selective;
             config.auto_snapshot_git = true;
             config.auto_snapshot_docker = false;
-            let context = RuntimeContext::new(config, test_handle()).unwrap();
+            let handle = test_handle();
+            let context = RuntimeContext::new(config, handle.clone()).unwrap();
 
-            let outcome = super::plan_with_context(
+            let outcome = handle.block_on(super::plan_with_context_async(
                 &context,
                 super::PlanningRequest {
                     command: "terraform destroy -target=module.prod.api",
@@ -421,7 +412,7 @@ mod tests {
                     transport: ExecutionTransport::Shell,
                     ci_detected: false,
                 },
-            );
+            ));
 
             let PlanningOutcome::Planned(plan) = outcome else {
                 panic!("danger command must produce a normal plan");
@@ -450,9 +441,10 @@ mod tests {
                 config.auto_snapshot_git = true;
                 config.auto_snapshot_docker = false;
                 config.language_analysis.script_file_limit_bytes = 1;
-                let context = RuntimeContext::new(config, test_handle()).unwrap();
+                let handle = test_handle();
+                let context = RuntimeContext::new(config, handle.clone()).unwrap();
 
-                let outcome = super::plan_with_context(
+                let outcome = handle.block_on(super::plan_with_context_async(
                     &context,
                     super::PlanningRequest {
                         command: "sh ./cleanup.sh",
@@ -460,7 +452,7 @@ mod tests {
                         transport: ExecutionTransport::Shell,
                         ci_detected: false,
                     },
-                );
+                ));
 
                 let PlanningOutcome::Planned(plan) = outcome else {
                     panic!("effect-opaque safe command must produce a normal plan");
@@ -482,8 +474,9 @@ mod tests {
 
     #[test]
     fn effect_opaque_safe_command_plans_required_recovery_without_plugins() {
-        let context = context(Mode::Protect, SnapshotPolicy::Selective);
-        let outcome = super::plan_with_context(
+        let handle = test_handle();
+        let context = context(&handle, Mode::Protect, SnapshotPolicy::Selective);
+        let outcome = handle.block_on(super::plan_with_context_async(
             &context,
             super::PlanningRequest {
                 command: "sh ./cleanup.sh",
@@ -491,7 +484,7 @@ mod tests {
                 transport: ExecutionTransport::Shell,
                 ci_detected: false,
             },
-        );
+        ));
 
         let PlanningOutcome::Planned(plan) = outcome else {
             panic!("effect-opaque command must produce a normal plan");

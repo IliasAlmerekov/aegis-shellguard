@@ -94,18 +94,19 @@ mod tests {
                 aegis_policy::ExecutionTransport::Shell,
             ));
 
-        let first = prepared.plan(crate::planning::PlanningRequest {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let first = rt.block_on(prepared.plan_async(crate::planning::PlanningRequest {
             command: "echo one",
             cwd_state: crate::planning::CwdState::Resolved(std::path::PathBuf::from(".")),
             transport: aegis_policy::ExecutionTransport::Shell,
             ci_detected: false,
-        });
-        let second = prepared.plan(crate::planning::PlanningRequest {
+        }));
+        let second = rt.block_on(prepared.plan_async(crate::planning::PlanningRequest {
             command: "echo two",
             cwd_state: crate::planning::CwdState::Resolved(std::path::PathBuf::from(".")),
             transport: aegis_policy::ExecutionTransport::Shell,
             ci_detected: false,
-        });
+        }));
 
         assert!(matches!(
             first,

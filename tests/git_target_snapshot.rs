@@ -9,7 +9,7 @@ mod support;
 use std::path::{Path, PathBuf};
 
 use aegis::planning::{
-    CwdState, PlanningOutcome, PlanningRequest, SnapshotPlan, plan_with_context,
+    CwdState, PlanningOutcome, PlanningRequest, SnapshotPlan, plan_with_context_async,
 };
 use aegis::runtime::RuntimeContext;
 use aegis_config::AegisConfig;
@@ -84,7 +84,7 @@ fn git_records(
     command: &str,
 ) -> Vec<aegis_types::SnapshotRecord> {
     let context = context(rt);
-    let outcome = plan_with_context(
+    let outcome = rt.handle().block_on(plan_with_context_async(
         &context,
         PlanningRequest {
             command,
@@ -92,7 +92,7 @@ fn git_records(
             transport: ExecutionTransport::Shell,
             ci_detected: false,
         },
-    );
+    ));
     let PlanningOutcome::Planned(plan) = outcome else {
         panic!("expected a normal plan");
     };

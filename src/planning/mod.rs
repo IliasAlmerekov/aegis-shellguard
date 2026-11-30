@@ -13,7 +13,7 @@ pub mod types;
 pub use cwd::CwdState;
 pub use git_target::{GitTarget, GitTargetPlan, GitTargetUnresolved};
 
-pub use core::{PlanningRequest, plan_with_context, plan_with_context_async};
+pub use core::{PlanningRequest, plan_with_context_async};
 pub use prepare::{PreparedPlanner, prepare_planner, setup_failure_from_runtime_error};
 pub use types::{
     DecisionContext, ExecutionDisposition, InterceptionPlan, PlanningOutcome, SetupFailurePlan,

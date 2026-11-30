@@ -307,10 +307,6 @@ impl RuntimeContext {
         self.snapshot_registry().applicable_plugins(cwd).await
     }
 
-    pub fn async_handle(&self) -> &Handle {
-        &self.async_handle
-    }
-
     pub async fn create_snapshots_async(
         &self,
         cwd: &std::path::Path,

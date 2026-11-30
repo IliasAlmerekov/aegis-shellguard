@@ -40,7 +40,7 @@ pub(crate) fn run_shell_wrapper(
         }
     }
 
-    let prepared = prepare_planner(verbosity.is_verbose(), handle);
+    let prepared = prepare_planner(verbosity.is_verbose(), handle.clone());
     let cwd_state = match env::current_dir() {
         Ok(path) => CwdState::Resolved(path),
         Err(_) => CwdState::Unavailable,
@@ -49,12 +49,12 @@ pub(crate) fn run_shell_wrapper(
         CommandOutputFormat::Text => ExecutionTransport::Shell,
         CommandOutputFormat::Json => ExecutionTransport::Evaluation,
     };
-    let outcome = prepared.plan(aegis::planning::PlanningRequest {
+    let outcome = handle.block_on(prepared.plan_async(aegis::planning::PlanningRequest {
         command: cmd,
         cwd_state,
         transport,
         ci_detected: in_ci,
-    });
+    }));
 
     if verbosity.is_verbose() && matches!(output, CommandOutputFormat::Text) {
         if in_ci && let PreparedPlanner::Ready(context) = &prepared {

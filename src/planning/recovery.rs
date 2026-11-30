@@ -69,7 +69,7 @@ mod tests {
     }
 
     fn plan_for(command: &str, mode: Mode) -> InterceptionPlan {
-        use crate::planning::{PlanningOutcome, PlanningRequest, plan_with_context};
+        use crate::planning::{PlanningOutcome, PlanningRequest, plan_with_context_async};
         use crate::runtime::RuntimeContext;
         use aegis_config::AegisConfig;
         use aegis_types::SnapshotPolicy;
@@ -88,7 +88,7 @@ mod tests {
         let outcome = std::thread::scope(|scope| {
             scope
                 .spawn(|| {
-                    plan_with_context(
+                    rt.handle().block_on(plan_with_context_async(
                         &context,
                         PlanningRequest {
                             command,
@@ -96,7 +96,7 @@ mod tests {
                             transport: aegis_policy::ExecutionTransport::Shell,
                             ci_detected: true,
                         },
-                    )
+                    ))
                 })
                 .join()
                 .unwrap()
@@ -117,12 +117,12 @@ mod tests {
     }
 
     fn plan_with_unavailable_cwd() -> InterceptionPlan {
-        use crate::planning::{PlanningOutcome, PlanningRequest, plan_with_context};
+        use crate::planning::{PlanningOutcome, PlanningRequest, plan_with_context_async};
         use crate::runtime::RuntimeContext;
         let rt = tokio::runtime::Runtime::new().unwrap();
         let context =
             RuntimeContext::new(aegis_config::AegisConfig::default(), rt.handle().clone()).unwrap();
-        let outcome = plan_with_context(
+        let outcome = rt.handle().block_on(plan_with_context_async(
             &context,
             PlanningRequest {
                 command: "rm -rf target",
@@ -130,7 +130,7 @@ mod tests {
                 transport: aegis_policy::ExecutionTransport::Shell,
                 ci_detected: true,
             },
-        );
+        ));
         let PlanningOutcome::Planned(plan) = outcome else {
             panic!("expected plan")
         };

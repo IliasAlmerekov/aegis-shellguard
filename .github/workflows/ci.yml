@@ -390,7 +390,7 @@ jobs:
 
       # Router planning rows (#437). Before timing, the bench checks that every
       # planning fixture stays on the worker-free path; the checked-in policy
-      # gates four representative plan() costs.
+      # gates four representative plan_async() costs.
       - name: cargo bench --bench router_bench
         run: cargo bench --bench router_bench
 

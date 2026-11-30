@@ -317,14 +317,15 @@ auto_snapshot_git = true
 auto_snapshot_docker = false
 "#,
         );
-        let context = RuntimeContext::new(config, test_handle()).unwrap();
+        let handle = test_handle();
+        let context = RuntimeContext::new(config, handle.clone()).unwrap();
         let prepared = PreparedPlanner::Ready(Box::new(context));
-        let outcome = prepared.plan(aegis::planning::PlanningRequest {
+        let outcome = handle.block_on(prepared.plan_async(aegis::planning::PlanningRequest {
             command: "terraform destroy -target=module.prod.api",
             cwd_state: CwdState::Unavailable,
             transport: ExecutionTransport::Shell,
             ci_detected: false,
-        });
+        }));
 
         let PlanningOutcome::Planned(plan) = outcome else {
             panic!("expected planned outcome");

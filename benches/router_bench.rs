@@ -141,8 +141,15 @@ fn planning_request<'a>(cwd_state: &CwdState, cmd: &'a str) -> PlanningRequest<'
     }
 }
 
-fn assert_worker_free_plan(prepared: &PreparedPlanner, cwd_state: &CwdState, cmd: &str) {
-    let PlanningOutcome::Planned(plan) = prepared.plan(planning_request(cwd_state, cmd)) else {
+fn assert_worker_free_plan(
+    runtime: &Runtime,
+    prepared: &PreparedPlanner,
+    cwd_state: &CwdState,
+    cmd: &str,
+) {
+    let PlanningOutcome::Planned(plan) =
+        runtime.block_on(prepared.plan_async(planning_request(cwd_state, cmd)))
+    else {
         panic!("router benchmark command did not produce a plan: {cmd}");
     };
     assert!(
@@ -151,48 +158,48 @@ fn assert_worker_free_plan(prepared: &PreparedPlanner, cwd_state: &CwdState, cmd
     );
 }
 
-fn evaluate(prepared: &PreparedPlanner, cwd_state: &CwdState, cmd: &str) {
-    black_box(prepared.plan(planning_request(cwd_state, cmd)));
+fn evaluate(runtime: &Runtime, prepared: &PreparedPlanner, cwd_state: &CwdState, cmd: &str) {
+    black_box(runtime.block_on(prepared.plan_async(planning_request(cwd_state, cmd))));
 }
 
 fn bench_evaluate_safe_single(c: &mut Criterion) {
-    let (_runtime, prepared, cwd) = make_prepared_planner();
+    let (runtime, prepared, cwd) = make_prepared_planner();
     let cwd_state = CwdState::Resolved(cwd.path().to_path_buf());
 
     for (name, cmd) in SAFE_SINGLE {
-        assert_worker_free_plan(&prepared, &cwd_state, cmd);
+        assert_worker_free_plan(&runtime, &prepared, &cwd_state, cmd);
         c.bench_function(&format!("evaluate_safe_single_{name}"), |b| {
-            b.iter(|| evaluate(&prepared, &cwd_state, cmd))
+            b.iter(|| evaluate(&runtime, &prepared, &cwd_state, cmd))
         });
     }
 }
 
 fn bench_evaluate_safe_compound(c: &mut Criterion) {
-    let (_runtime, prepared, cwd) = make_prepared_planner();
+    let (runtime, prepared, cwd) = make_prepared_planner();
     let cwd_state = CwdState::Resolved(cwd.path().to_path_buf());
 
     for (name, cmd) in safe_compound_commands() {
-        assert_worker_free_plan(&prepared, &cwd_state, cmd.as_str());
+        assert_worker_free_plan(&runtime, &prepared, &cwd_state, cmd.as_str());
         c.bench_function(&format!("evaluate_safe_compound_{name}"), |b| {
-            b.iter(|| evaluate(&prepared, &cwd_state, cmd.as_str()))
+            b.iter(|| evaluate(&runtime, &prepared, &cwd_state, cmd.as_str()))
         });
     }
 }
 
 fn bench_evaluate_long_safe(c: &mut Criterion) {
-    let (_runtime, prepared, cwd) = make_prepared_planner();
+    let (runtime, prepared, cwd) = make_prepared_planner();
     let cwd_state = CwdState::Resolved(cwd.path().to_path_buf());
 
     let chain = long_chain_command();
-    assert_worker_free_plan(&prepared, &cwd_state, chain.as_str());
+    assert_worker_free_plan(&runtime, &prepared, &cwd_state, chain.as_str());
     c.bench_function("evaluate_long_chain_50_echo", |b| {
-        b.iter(|| evaluate(&prepared, &cwd_state, chain.as_str()))
+        b.iter(|| evaluate(&runtime, &prepared, &cwd_state, chain.as_str()))
     });
 
     let single = long_single_command();
-    assert_worker_free_plan(&prepared, &cwd_state, single.as_str());
+    assert_worker_free_plan(&runtime, &prepared, &cwd_state, single.as_str());
     c.bench_function("evaluate_long_single_4kb", |b| {
-        b.iter(|| evaluate(&prepared, &cwd_state, single.as_str()))
+        b.iter(|| evaluate(&runtime, &prepared, &cwd_state, single.as_str()))
     });
 }
 
