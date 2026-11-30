@@ -2,6 +2,7 @@ mod exec;
 pub mod protocol;
 pub mod runner;
 mod sandbox;
+pub mod shell;
 
 pub use protocol::{
     InputFrame, MAX_FRAME_BYTES, OutputDecision, OutputFrame, ReadLineResult, emit_frame,

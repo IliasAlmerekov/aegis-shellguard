@@ -181,7 +181,10 @@ fn config_is_shared_across_runtime_dependencies() {
     );
     assert!(
         context
-            .create_snapshots(Path::new("."), "rm -rf /tmp/runtime-context-test", false)
+            .async_handle
+            .block_on(
+                context.create_snapshots_async(Path::new("."), "rm -rf /tmp/runtime-context-test")
+            )
             .records
             .is_empty()
     );
@@ -306,12 +309,12 @@ fn unknown_user_does_not_match_user_scoped_allowlist_rule() {
     context.current_user = None;
 
     assert!(
-        context
-            .allowlist_match_for_command(
-                "terraform destroy -target=module.test.api",
-                Some(Path::new("/srv/infra")),
-            )
-            .is_none()
+        allowlist_match_for_command(
+            &context,
+            "terraform destroy -target=module.test.api",
+            Some(Path::new("/srv/infra")),
+        )
+        .is_none()
     );
 }
 
@@ -331,8 +334,7 @@ fn unknown_cwd_does_not_match_cwd_scoped_allowlist_rule() {
     let context = RuntimeContext::new(config, test_handle()).unwrap();
 
     assert!(
-        context
-            .allowlist_match_for_command("terraform destroy -target=module.test.api", None,)
+        allowlist_match_for_command(&context, "terraform destroy -target=module.test.api", None,)
             .is_none()
     );
 }
@@ -375,12 +377,12 @@ expires_at = "2030-01-01T00:00:00Z"
 
     let config = AegisConfig::load_for(workspace.path(), Some(home.path())).unwrap();
     let context = RuntimeContext::new(config, test_handle()).unwrap();
-    let matched = context
-        .allowlist_match_for_command(
-            "terraform destroy -target=module.test.api",
-            Some(workspace.path()),
-        )
-        .unwrap();
+    let matched = allowlist_match_for_command(
+        &context,
+        "terraform destroy -target=module.test.api",
+        Some(workspace.path()),
+    )
+    .unwrap();
 
     assert_eq!(matched.reason, "project teardown");
     assert_eq!(
@@ -402,7 +404,9 @@ fn runtime_context_uses_external_handle_for_snapshots() {
     config.auto_snapshot_docker = false;
 
     let context = RuntimeContext::new(config, handle).unwrap();
-    let snapshots = context.create_snapshots(Path::new("."), "echo test", false);
+    let snapshots = context
+        .async_handle
+        .block_on(context.create_snapshots_async(Path::new("."), "echo test"));
 
     assert!(snapshots.records.is_empty());
 }
@@ -536,7 +540,7 @@ fn append_audit_entry_preserves_allowlist_context_fields() {
     let context = RuntimeContext::new(config, test_handle()).unwrap();
     let assessment = context.assess("rm -rf target");
     let allowlist_match =
-        context.allowlist_match_for_command("rm -rf target", Some(Path::new(".")));
+        allowlist_match_for_command(&context, "rm -rf target", Some(Path::new(".")));
     let explanation = CommandExplanation {
         scan: ScanExplanation {
             highest_risk: assessment.risk,
@@ -724,6 +728,16 @@ fn build_audit_entry_records_plain_safe_command_without_backstops() {
     assert_eq!(base.effect_opaque, Some(false));
     assert_eq!(base.snapshots_required, Some(false));
     assert_eq!(base.confinement_required, Some(false));
+}
+
+fn allowlist_match_for_command(
+    context: &RuntimeContext,
+    command: &str,
+    cwd: Option<&Path>,
+) -> Option<AllowlistMatch> {
+    let allowlist_context =
+        AllowlistContext::with_optional_scope(command, cwd, context.current_user(), now_utc());
+    context.allowlist_match(&allowlist_context)
 }
 
 fn now_utc() -> OffsetDateTime {

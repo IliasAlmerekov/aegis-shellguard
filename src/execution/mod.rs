@@ -7,6 +7,7 @@ use aegis::runtime::{AuditWriteOptions, SandboxFailure, setup_failed_message};
 use aegis_snapshot::SnapshotCoverage;
 use aegis_tui::{ExecutionRenderer, PromptDecision, RecoveryPromptDecision, TerminalRenderer};
 use aegis_types::{Decision, RecoveryDegradation, SandboxStatus, SnapshotRecord};
+use tokio::runtime::Handle;
 
 use crate::shell_compat::{ShellLaunchOptions, exec_prepared_command, prepare_command};
 use crate::{EXIT_BLOCKED, EXIT_DENIED, EXIT_INTERNAL};
@@ -43,6 +44,7 @@ impl<R: ExecutionRenderer> DispositionOutput for ShellOutput<'_, R> {
 }
 
 struct ShellRun<'a, R> {
+    handle: &'a Handle,
     cmd: &'a str,
     prepared: &'a PreparedPlanner,
     plan: &'a InterceptionPlan,
@@ -52,15 +54,17 @@ struct ShellRun<'a, R> {
 }
 
 pub(crate) fn run_planned_shell_command(
+    handle: &Handle,
     cmd: &str,
     prepared: &PreparedPlanner,
     plan: &InterceptionPlan,
     launch: &ShellLaunchOptions,
 ) -> i32 {
-    run_planned_shell_command_with_renderer(cmd, prepared, plan, launch, &TerminalRenderer)
+    run_planned_shell_command_with_renderer(handle, cmd, prepared, plan, launch, &TerminalRenderer)
 }
 
 pub(crate) fn run_planned_shell_command_with_renderer<R: ExecutionRenderer>(
+    handle: &Handle,
     cmd: &str,
     prepared: &PreparedPlanner,
     plan: &InterceptionPlan,
@@ -72,6 +76,7 @@ pub(crate) fn run_planned_shell_command_with_renderer<R: ExecutionRenderer>(
         PreparedPlanner::SetupFailure(_) => None,
     };
     ShellRun {
+        handle,
         cmd,
         prepared,
         plan,
@@ -177,12 +182,13 @@ impl<R: ExecutionRenderer> ShellRun<'_, R> {
         else {
             return SnapshotCoverage::default();
         };
-        context.create_snapshots_for_plan(
-            request.cwd,
-            request.command,
-            request.git_targets.process_cwd,
-            request.git_targets.resolved_paths(),
-        )
+        self.handle
+            .block_on(context.create_snapshots_for_plan_async(
+                request.cwd,
+                request.command,
+                request.git_targets.process_cwd,
+                request.git_targets.resolved_paths(),
+            ))
     }
 }
 

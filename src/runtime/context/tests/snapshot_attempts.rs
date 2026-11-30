@@ -91,7 +91,9 @@ fn both_audit_writers_record_the_same_attempts_slice() {
     let assessment = context.assess("sh ./cleanup.sh");
     let explanation = explanation(&context, &assessment);
 
-    let coverage = context.create_snapshots(Path::new("."), "sh ./cleanup.sh", false);
+    let coverage = context
+        .async_handle
+        .block_on(context.create_snapshots_async(Path::new("."), "sh ./cleanup.sh"));
     let attempts = coverage.snapshot_attempts();
     context
         .append_audit_entry(

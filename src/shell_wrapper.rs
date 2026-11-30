@@ -72,7 +72,7 @@ pub(crate) fn run_shell_wrapper(
         return render_json_outcome(&prepared, &outcome);
     }
 
-    run_shell_text_outcome(cmd, &prepared, outcome, launch)
+    run_shell_text_outcome(&handle, cmd, &prepared, outcome, launch)
 }
 
 fn report_setup_failure(plan: &SetupFailurePlan) -> i32 {
@@ -96,6 +96,7 @@ fn render_json_outcome(prepared: &PreparedPlanner, outcome: &PlanningOutcome) ->
 }
 
 fn run_shell_text_outcome(
+    handle: &Handle,
     cmd: &str,
     prepared: &PreparedPlanner,
     outcome: PlanningOutcome,
@@ -104,7 +105,7 @@ fn run_shell_text_outcome(
     let exit_code = match outcome {
         PlanningOutcome::SetupFailure(plan) => report_setup_failure(&plan),
         PlanningOutcome::Planned(plan) => {
-            crate::execution::run_planned_shell_command(cmd, prepared, &plan, launch)
+            crate::execution::run_planned_shell_command(handle, cmd, prepared, &plan, launch)
         }
     };
 

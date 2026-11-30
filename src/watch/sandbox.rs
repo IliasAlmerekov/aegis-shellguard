@@ -263,7 +263,7 @@ fn prepare_watch_command_blocking(
     cmd: &str,
     sandbox: Option<&aegis_sandbox::SandboxConfig>,
 ) -> Result<(std::process::Command, SandboxStatus), aegis_sandbox::SandboxError> {
-    let shell = crate::runtime::shell::resolve_shell();
+    let shell = super::shell::resolve_shell();
     let args = [
         std::ffi::OsString::from("-c"),
         std::ffi::OsString::from(cmd),

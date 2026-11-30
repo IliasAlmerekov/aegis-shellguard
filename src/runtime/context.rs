@@ -80,6 +80,13 @@ pub struct RuntimeContext {
     policy_rules: Vec<aegis_config::PolicyRule>,
 }
 
+pub struct CommandFacts {
+    pub assessment: Assessment,
+    pub allowlist_match: Option<AllowlistMatch>,
+    pub blocked: bool,
+    pub policy_rules: aegis_policy::PolicyRulesResult,
+}
+
 pub struct AuditWriteOptions<'a> {
     pub allowlist_match: Option<&'a AllowlistMatch>,
     pub allowlist_effective: bool,
@@ -191,10 +198,6 @@ impl RuntimeContext {
         &self.auto_prune_config
     }
 
-    pub fn evaluate_policy_rules(&self, cmd: &str) -> aegis_policy::PolicyRulesResult {
-        super::evaluate_policy_rules(&self.policy_rules, cmd)
-    }
-
     pub fn sandbox_status_before_preparation(&self) -> aegis_types::SandboxStatus {
         super::sandbox_status_before_preparation(self.runtime_config.sandbox.as_ref())
     }
@@ -203,31 +206,7 @@ impl RuntimeContext {
         self.scanner.assess(cmd)
     }
 
-    pub fn assess_with_language_analysis(&self, cmd: &str) -> Assessment {
-        self.assess_with_language_analysis_in_cwd(
-            cmd,
-            crate::analysis::AnalysisCwd::Resolved(Path::new(".")),
-        )
-    }
-
-    pub fn assess_with_language_analysis_in_cwd(
-        &self,
-        cmd: &str,
-        cwd: crate::analysis::AnalysisCwd<'_>,
-    ) -> Assessment {
-        self.async_handle
-            .block_on(self.assess_with_language_analysis_async_in_cwd(cmd, cwd))
-    }
-
-    pub async fn assess_with_language_analysis_async(&self, cmd: &str) -> Assessment {
-        self.assess_with_language_analysis_async_in_cwd(
-            cmd,
-            crate::analysis::AnalysisCwd::Resolved(Path::new(".")),
-        )
-        .await
-    }
-
-    pub async fn assess_with_language_analysis_async_in_cwd(
+    async fn assess_with_language_analysis_async_in_cwd(
         &self,
         cmd: &str,
         cwd: crate::analysis::AnalysisCwd<'_>,
@@ -258,6 +237,29 @@ impl RuntimeContext {
         }
     }
 
+    pub async fn command_facts_async(
+        &self,
+        cmd: &str,
+        analysis_cwd: crate::analysis::AnalysisCwd<'_>,
+        cwd: Option<&Path>,
+    ) -> CommandFacts {
+        let assessment = self
+            .assess_with_language_analysis_async_in_cwd(cmd, analysis_cwd)
+            .await;
+        let allowlist_context = AllowlistContext::with_optional_scope(
+            cmd,
+            cwd,
+            self.current_user(),
+            OffsetDateTime::now_utc(),
+        );
+        CommandFacts {
+            assessment,
+            allowlist_match: self.allowlist_match(&allowlist_context),
+            blocked: self.blocklist.is_blocked(&allowlist_context),
+            policy_rules: super::evaluate_policy_rules(&self.policy_rules, cmd),
+        }
+    }
+
     pub fn current_user(&self) -> Option<&str> {
         self.current_user.as_deref()
     }
@@ -269,38 +271,6 @@ impl RuntimeContext {
 
     pub fn allowlist_match(&self, context: &AllowlistContext<'_>) -> Option<AllowlistMatch> {
         self.allowlist.match_reason(context)
-    }
-
-    pub fn allowlist_match_for_command(
-        &self,
-        command: &str,
-        cwd: Option<&Path>,
-    ) -> Option<AllowlistMatch> {
-        let now = OffsetDateTime::now_utc();
-        let context = AllowlistContext::with_optional_scope(command, cwd, self.current_user(), now);
-
-        self.allowlist_match(&context)
-    }
-
-    pub fn is_blocked(&self, context: &AllowlistContext<'_>) -> bool {
-        self.blocklist.is_blocked(context)
-    }
-
-    pub fn is_blocked_for_command(&self, command: &str, cwd: Option<&Path>) -> bool {
-        let now = OffsetDateTime::now_utc();
-        let context = AllowlistContext::with_optional_scope(command, cwd, self.current_user(), now);
-
-        self.is_blocked(&context)
-    }
-
-    pub fn create_snapshots(&self, cwd: &Path, cmd: &str, _verbose: bool) -> SnapshotCoverage {
-        self.async_handle
-            .block_on(self.create_snapshots_async(cwd, cmd))
-    }
-
-    pub fn applicable_snapshot_plugins(&self, cwd: &Path) -> Vec<&'static str> {
-        self.async_handle
-            .block_on(self.snapshot_registry().applicable_plugins(cwd))
     }
 
     pub async fn applicable_snapshot_plugins_async(&self, cwd: &Path) -> Vec<&'static str> {
@@ -329,17 +299,6 @@ impl RuntimeContext {
         registry
             .snapshot_for_targets(cwd, cmd, process_cwd, git_targets)
             .await
-    }
-
-    pub fn create_snapshots_for_plan<'a>(
-        &self,
-        cwd: &Path,
-        cmd: &str,
-        process_cwd: bool,
-        git_targets: impl IntoIterator<Item = &'a Path>,
-    ) -> SnapshotCoverage {
-        self.async_handle
-            .block_on(self.create_snapshots_for_plan_async(cwd, cmd, process_cwd, git_targets))
     }
 
     pub fn git_snapshot_enabled(&self) -> bool {
