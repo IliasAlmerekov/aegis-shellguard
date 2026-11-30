@@ -28,7 +28,7 @@ pub struct RuntimeConfig {
     pub strict_allowlist_override: AllowlistOverrideLevel,
     pub snapshot_policy: SnapshotPolicy,
     pub sandbox: Option<aegis_sandbox::SandboxConfig>,
-    pub language_analysis_aliases: Vec<(String, String)>,
+    pub language_analysis_aliases: Vec<aegis_config::TrustedAlias>,
     pub language_analysis_budget: crate::analysis::OrchestrationBudget,
 }
 
@@ -46,12 +46,7 @@ impl From<&AegisConfig> for RuntimeConfig {
             strict_allowlist_override: config.allowlist_override_level,
             snapshot_policy: config.snapshot_policy,
             sandbox,
-            language_analysis_aliases: config
-                .language_analysis
-                .trusted_aliases
-                .iter()
-                .map(|alias| (alias.alias.clone(), alias.canonical.clone()))
-                .collect(),
+            language_analysis_aliases: config.language_analysis.trusted_aliases.clone(),
             language_analysis_budget: crate::analysis::OrchestrationBudget {
                 inline_source_limit_bytes: config.language_analysis.inline_source_limit_bytes
                     as usize,
@@ -143,31 +138,7 @@ impl RuntimeContext {
         explicit_policy_path: Option<&std::path::Path>,
     ) -> Result<Self, AegisError> {
         config.validate_runtime_requirements()?;
-        let custom_patterns: Vec<aegis_types::Pattern> = config
-            .custom_patterns
-            .iter()
-            .cloned()
-            .map(Into::into)
-            .collect();
-        let scanner = aegis_scanner::scanner_for(&custom_patterns).map_err(|err| {
-            if !config.has_full_custom_pattern_provenance() {
-                return AegisError::from(err);
-            }
-            let current_dir = config
-                .source_current_dir()
-                .map(std::path::Path::to_path_buf)
-                .or_else(|| std::env::current_dir().ok());
-            let home_dir = config
-                .source_home_dir()
-                .map(std::path::Path::to_path_buf)
-                .or_else(aegis_config::home_dir);
-            aegis_config::locate_invalid_custom_pattern(
-                &config,
-                current_dir.as_deref(),
-                home_dir.as_deref(),
-            )
-            .into()
-        })?;
+        let scanner = config.scanner()?;
         let current_user = detect_effective_user();
 
         if let Some(star_path) = explicit_policy_path {
@@ -182,7 +153,7 @@ impl RuntimeContext {
             snapshot_registry_config: SnapshotRegistryConfig::try_new(&config)?,
             snapshot_registry: OnceLock::new(),
             async_handle: handle,
-            audit_logger: build_audit_logger(&config),
+            audit_logger: AuditLogger::from_config(&config),
             current_user,
             runtime_config: RuntimeConfig::from(&config),
             policy_rules,
@@ -216,7 +187,7 @@ impl RuntimeContext {
             .runtime_config
             .language_analysis_aliases
             .iter()
-            .map(|(alias, canonical)| (alias.as_str(), canonical.as_str()))
+            .map(|alias| (alias.alias.as_str(), alias.canonical.as_str()))
             .collect();
         match crate::analysis::run_with_budget_in_cwd(
             cmd,
@@ -435,7 +406,7 @@ fn audit_error_category(error: &AuditError) -> &'static str {
 async fn automatic_prune(config: AegisConfig) -> Result<(), AegisError> {
     let registry_config = SnapshotRegistryConfig::for_rollback_from_config(&config)?;
     let registry = SnapshotRegistry::from_runtime_config(&registry_config);
-    let logger = AuditLogger::from_audit_config(&config.audit);
+    let logger = AuditLogger::from_config(&config);
     let ledger = match SnapshotLedger::load(&logger) {
         Ok(ledger) => ledger,
         Err(error) => {
@@ -447,7 +418,7 @@ async fn automatic_prune(config: AegisConfig) -> Result<(), AegisError> {
         }
     };
     let records = registry.resolve_prunable_records(&ledger.into_live_snapshots());
-    let candidates = RetentionPolicy::from_config(&config.prune).apply(&records, SystemClock.now());
+    let candidates = RetentionPolicy::from_config(&config).apply(&records, SystemClock.now());
     for record in candidates {
         if let Err(error) = registry.delete(&record.plugin, &record.snapshot_id).await {
             tracing::warn!(plugin = %record.plugin, id = %record.snapshot_id, %error, "automatic snapshot prune failed");
@@ -469,10 +440,6 @@ async fn automatic_prune(config: AegisConfig) -> Result<(), AegisError> {
         logger.append(entry)?;
     }
     Ok(())
-}
-
-fn build_audit_logger(config: &AegisConfig) -> AuditLogger {
-    AuditLogger::from_audit_config(&config.audit)
 }
 
 fn policy_star_path() -> Option<std::path::PathBuf> {

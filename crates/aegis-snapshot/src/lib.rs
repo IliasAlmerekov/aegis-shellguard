@@ -307,11 +307,12 @@ mod tests {
         use time::OffsetDateTime;
 
         let now = OffsetDateTime::from_unix_timestamp(1_700_000_000).unwrap();
-        let policy = RetentionPolicy::from_config(&aegis_config::PruneConfig {
-            enabled: true,
-            max_count_per_provider: Some(1),
-            max_age_days: Some(7),
-        });
+        let policy = RetentionPolicy::from_config(
+            &toml::from_str::<aegis_config::AegisConfig>(
+                "[prune]\nenabled = true\nmax_count_per_provider = 1\nmax_age_days = 7\n",
+            )
+            .unwrap(),
+        );
         let records = vec![
             PrunableRecord {
                 plugin: "git".to_string(),

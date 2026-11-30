@@ -196,7 +196,7 @@ fn ask(input: &mut impl BufRead, prompt: &str) -> String {
 
 pub(crate) async fn execute(yes: bool) -> Result<LastOutcome> {
     let config = AegisConfig::load()?;
-    let audit_logger = AuditLogger::from_audit_config(&config.audit);
+    let audit_logger = AuditLogger::from_config(&config);
     let ledger = SnapshotLedger::load(&audit_logger)?;
     let cwd = std::env::current_dir()
         .and_then(|dir| dir.canonicalize())

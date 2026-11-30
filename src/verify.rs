@@ -61,7 +61,7 @@ impl VerifyRow {
 
 pub(crate) async fn execute(id: Option<String>) -> Result<Vec<VerifyRow>, AegisError> {
     let config = AegisConfig::load()?;
-    let logger = AuditLogger::from_audit_config(&config.audit);
+    let logger = AuditLogger::from_config(&config);
     let targets: Vec<(String, String)> = match id {
         Some(id) => {
             let target = rollback::find_snapshot_target(&logger, &id)?;

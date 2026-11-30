@@ -4,6 +4,15 @@ use aegis_snapshot::SnapshotError;
 
 use aegis_config::error::ConfigError;
 
+impl From<aegis_config::ScannerSetupError> for AegisError {
+    fn from(err: aegis_config::ScannerSetupError) -> Self {
+        match err {
+            aegis_config::ScannerSetupError::Scanner(err) => Self::Scanner(err),
+            aegis_config::ScannerSetupError::InvalidCustomPattern(err) => Self::Config(err),
+        }
+    }
+}
+
 #[derive(thiserror::Error, Debug)]
 #[non_exhaustive]
 pub enum AegisError {

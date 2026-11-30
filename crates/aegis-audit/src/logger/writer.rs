@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use super::*;
 use crate::error::AuditError;
 use crate::secure_fs::{create_parent_directories, open_append};
-use aegis_config::AuditConfig;
+use aegis_config::AegisConfig;
 
 impl Default for AuditLogger {
     fn default() -> Self {
@@ -40,8 +40,8 @@ impl AuditLogger {
         self
     }
 
-    pub fn from_audit_config(config: &AuditConfig) -> Self {
-        let logger = Self::default().with_integrity_mode(config.integrity_mode);
+    pub fn from_config(config: &AegisConfig) -> Self {
+        let logger = Self::default().with_integrity_mode(config.audit.integrity_mode);
         if let Some(policy) = AuditRotationPolicy::from_config(config) {
             logger.with_rotation(policy)
         } else {

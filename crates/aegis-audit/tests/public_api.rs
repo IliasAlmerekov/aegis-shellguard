@@ -1,9 +1,8 @@
 #![expect(clippy::panic_in_result_fn, reason = "test helpers fail loudly")]
 use aegis_audit::{
-    AuditEntry, AuditError, AuditLogger, AuditQuery, AuditRotationPolicy, AuditTimestamp,
-    MatchedPattern,
+    AuditEntry, AuditError, AuditLogger, AuditQuery, AuditTimestamp, MatchedPattern,
 };
-use aegis_config::AuditConfig;
+use aegis_config::AegisConfig;
 use aegis_types::{Decision, RiskLevel};
 
 #[test]
@@ -75,22 +74,19 @@ fn test_audit_logger_new_does_not_panic() {
 }
 
 #[test]
-fn test_audit_logger_from_audit_config_default() {
-    let config = AuditConfig::default();
-    let logger = AuditLogger::from_audit_config(&config);
+fn test_audit_logger_from_config_default() {
+    let logger = AuditLogger::from_config(&AegisConfig::defaults());
     assert!(
         !logger.path().as_os_str().is_empty(),
-        "AuditLogger::from_audit_config must set a non-empty default path"
+        "AuditLogger::from_config must set a non-empty default path"
     );
 }
 
 #[test]
-fn test_audit_logger_from_audit_config_rotation_disabled_has_no_rotation() {
-    let config = AuditConfig {
-        rotation_enabled: false,
-        ..AuditConfig::default()
-    };
-    let logger = AuditLogger::from_audit_config(&config);
+fn test_audit_logger_from_config_rotation_disabled_has_no_rotation() {
+    let config: AegisConfig =
+        toml::from_str("[audit]\nrotation_enabled = false\n").expect("config");
+    let logger = AuditLogger::from_config(&config);
     let tmp = tempfile::tempdir().expect("tempdir");
     let path = tmp.path().join("audit.jsonl");
     let logger = logger.with_path(path);
@@ -220,30 +216,55 @@ fn test_audit_query_default_all_none() {
     );
 }
 
-#[test]
-fn test_audit_rotation_policy_from_config_disabled_returns_none() {
-    let config = AuditConfig {
-        rotation_enabled: false,
-        ..AuditConfig::default()
-    };
-    let policy = AuditRotationPolicy::from_config(&config);
-    assert!(
-        policy.is_none(),
-        "AuditRotationPolicy::from_config must return None when rotation is disabled"
-    );
+fn rotated_file_count(toml_text: &str) -> Result<usize, Box<dyn std::error::Error>> {
+    let config: AegisConfig = toml::from_str(toml_text)?;
+    let tmp = tempfile::tempdir()?;
+    let path = tmp.path().join("audit.jsonl");
+    let logger = AuditLogger::from_config(&config).with_path(&path);
+    for _ in 0..3 {
+        let entry = AuditEntry::new(
+            "echo rotate",
+            RiskLevel::Safe,
+            Vec::<MatchedPattern>::new(),
+            Decision::AutoApproved,
+            Vec::new(),
+            None,
+            None,
+        );
+        logger.append(entry)?;
+    }
+    let archives = std::fs::read_dir(tmp.path())?
+        .filter_map(Result::ok)
+        .filter(|entry| {
+            entry
+                .file_name()
+                .to_string_lossy()
+                .strip_prefix("audit.jsonl.")
+                .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
+        })
+        .count();
+    Ok(archives)
 }
 
 #[test]
-fn test_audit_rotation_policy_from_config_enabled_returns_some() {
-    let config = AuditConfig {
-        rotation_enabled: true,
-        max_file_size_bytes: 1_000_000,
-        retention_files: 3,
-        ..AuditConfig::default()
-    };
-    let policy = AuditRotationPolicy::from_config(&config);
-    assert!(
-        policy.is_some(),
-        "AuditRotationPolicy::from_config must return Some when rotation is enabled"
+fn test_audit_logger_from_config_rotation_disabled_does_not_rotate()
+-> Result<(), Box<dyn std::error::Error>> {
+    assert_eq!(
+        rotated_file_count("[audit]\nrotation_enabled = false\nmax_file_size_bytes = 1\n")?,
+        0,
+        "AuditLogger::from_config must not rotate when rotation is disabled"
     );
+    Ok(())
+}
+
+#[test]
+fn test_audit_logger_from_config_rotation_enabled_rotates() -> Result<(), Box<dyn std::error::Error>>
+{
+    assert!(
+        rotated_file_count(
+            "[audit]\nrotation_enabled = true\nmax_file_size_bytes = 1\nretention_files = 3\n"
+        )? > 0,
+        "AuditLogger::from_config must rotate when rotation is enabled"
+    );
+    Ok(())
 }

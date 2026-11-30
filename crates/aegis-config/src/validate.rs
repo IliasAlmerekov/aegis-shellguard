@@ -1,4 +1,5 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use serde::Serialize;
 use time::OffsetDateTime;
@@ -48,9 +49,7 @@ impl ConfigSourceMap {
         current_dir: Option<&Path>,
         home_dir: Option<&Path>,
     ) -> Self {
-        let project_path = current_dir.map(|dir| dir.join(PROJECT_CONFIG_FILE));
-        let global_path =
-            home_dir.map(|home| home.join(GLOBAL_CONFIG_DIR).join(GLOBAL_CONFIG_FILE));
+        let (project_path, global_path) = source_paths(current_dir, home_dir);
 
         let allowlist_locations = vector_locations(
             config
@@ -383,21 +382,56 @@ pub fn validation_load_error(err: &ConfigError) -> ValidationReport {
     }
 }
 
-pub fn locate_invalid_custom_pattern(
-    config: &AegisConfig,
-    current_dir: Option<&Path>,
-    home_dir: Option<&Path>,
-) -> ConfigError {
-    let source_map = ConfigSourceMap::for_config_with_paths(config, current_dir, home_dir);
+#[derive(Debug, thiserror::Error)]
+pub enum ScannerSetupError {
+    #[error(transparent)]
+    Scanner(aegis_scanner::ScannerError),
+    #[error(transparent)]
+    InvalidCustomPattern(ConfigError),
+}
 
-    match config.invalid_custom_pattern() {
-        Some((index, err)) => ConfigError::Config(format!(
-            "invalid config {}: {err}",
-            source_map.custom_pattern_location(index)
-        )),
-        None => ConfigError::Config(
-            "invalid custom pattern configuration (bisection found no failing prefix)".to_string(),
-        ),
+impl AegisConfig {
+    pub fn scanner(&self) -> std::result::Result<Arc<aegis_scanner::Scanner>, ScannerSetupError> {
+        let custom_patterns: Vec<aegis_types::Pattern> = self
+            .custom_patterns
+            .iter()
+            .cloned()
+            .map(Into::into)
+            .collect();
+        aegis_scanner::scanner_for(&custom_patterns).map_err(|err| {
+            let has_full_provenance = !self.custom_patterns.is_empty()
+                && self.custom_pattern_layers.len() == self.custom_patterns.len();
+            if !has_full_provenance {
+                return ScannerSetupError::Scanner(err);
+            }
+            let current_dir = self
+                .source_current_dir
+                .clone()
+                .or_else(|| std::env::current_dir().ok());
+            let home_dir = self.source_home_dir.clone().or_else(crate::home_dir);
+            let (project_path, global_path) =
+                source_paths(current_dir.as_deref(), home_dir.as_deref());
+            ScannerSetupError::InvalidCustomPattern(match self.invalid_custom_pattern() {
+                Some((index, err)) => ConfigError::Config(format!(
+                    "invalid config {}: {err}",
+                    vector_locations(
+                        self.layered_custom_patterns()
+                            .into_iter()
+                            .map(|(_, layer)| layer),
+                        "custom_patterns",
+                        project_path.as_deref(),
+                        global_path.as_deref(),
+                    )
+                    .into_iter()
+                    .nth(index)
+                    .unwrap_or_else(|| format!("custom_patterns[{index}]"))
+                )),
+                None => ConfigError::Config(
+                    "invalid custom pattern configuration (bisection found no failing prefix)"
+                        .to_string(),
+                ),
+            })
+        })
     }
 }
 
@@ -491,6 +525,16 @@ fn config_load_error_code(err: &ConfigError) -> &'static str {
         ConfigError::ParseFailed { .. } => "config_parse_error",
         _ => "config_load_error",
     }
+}
+
+fn source_paths(
+    current_dir: Option<&Path>,
+    home_dir: Option<&Path>,
+) -> (Option<PathBuf>, Option<PathBuf>) {
+    (
+        current_dir.map(|dir| dir.join(PROJECT_CONFIG_FILE)),
+        home_dir.map(|home| home.join(GLOBAL_CONFIG_DIR).join(GLOBAL_CONFIG_FILE)),
+    )
 }
 
 fn vector_locations(

@@ -1,6 +1,6 @@
 use aegis::error::AegisError;
 use aegis_audit::{AuditEntry, AuditLogger, AuditSnapshot, SnapshotLedger};
-use aegis_config::{AegisConfig, PruneConfig};
+use aegis_config::AegisConfig;
 use aegis_snapshot::{Clock, PrunableRecord, RetentionPolicy, SnapshotRegistry, SystemClock};
 use aegis_types::Decision;
 use aegis_types::RiskLevel;
@@ -8,15 +8,15 @@ use aegis_types::RiskLevel;
 pub(crate) async fn execute(args: crate::PruneArgs) -> Result<Vec<PrunableRecord>, AegisError> {
     let config = AegisConfig::load().map_err(AegisError::from)?;
     let registry = SnapshotRegistry::for_rollback().map_err(AegisError::from)?;
-    let logger = AuditLogger::from_audit_config(&config.audit);
+    let logger = AuditLogger::from_config(&config);
     let ledger = SnapshotLedger::load(&logger)?;
     let records = registry.resolve_prunable_records(&ledger.into_live_snapshots());
-    let policy = RetentionPolicy::from_config(&config.prune);
+    let policy = RetentionPolicy::from_config(&config);
     let now = SystemClock.now();
     let candidates = policy.apply(&records, now);
 
     if !args.yes || args.dry_run {
-        preview_candidates(&candidates, &config.prune);
+        preview_candidates(&candidates, config.prune.enabled);
         return Ok(Vec::new());
     }
 
@@ -68,13 +68,13 @@ pub(crate) async fn execute(args: crate::PruneArgs) -> Result<Vec<PrunableRecord
     Ok(pruned)
 }
 
-fn preview_candidates(candidates: &[PrunableRecord], prune_config: &PruneConfig) {
+fn preview_candidates(candidates: &[PrunableRecord], prune_enabled: bool) {
     if candidates.is_empty() {
         out!("No snapshots are eligible for pruning.");
         return;
     }
 
-    if !prune_config.enabled {
+    if !prune_enabled {
         out!("Note: prune is currently disabled in config; this is a dry-run preview.");
     }
 

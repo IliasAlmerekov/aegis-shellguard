@@ -1,8 +1,8 @@
 use std::fs;
 
 use super::{
-    ConfigSourceMap, GLOBAL_CONFIG_DIR, GLOBAL_CONFIG_FILE, PROJECT_CONFIG_FILE,
-    locate_invalid_custom_pattern, validate_config, validate_config_layers,
+    ConfigSourceMap, GLOBAL_CONFIG_DIR, GLOBAL_CONFIG_FILE, PROJECT_CONFIG_FILE, validate_config,
+    validate_config_layers,
 };
 use crate::error::ConfigError;
 use crate::model::ConfigSourceLayer;
@@ -25,7 +25,7 @@ fn user_pattern(id: &str, pattern: &str) -> UserPattern {
 }
 
 #[test]
-fn locate_invalid_custom_pattern_attributes_the_layer_that_completes_the_conflict() {
+fn scanner_attributes_the_layer_that_completes_the_conflict() {
     let home = TempDir::new().unwrap();
     let workspace = TempDir::new().unwrap();
 
@@ -35,10 +35,14 @@ fn locate_invalid_custom_pattern_attributes_the_layer_that_completes_the_conflic
             user_pattern("USR-DUP", "custom-beta-only-pattern"),
         ],
         custom_pattern_layers: vec![ConfigSourceLayer::Global, ConfigSourceLayer::Project],
+        source_current_dir: Some(workspace.path().to_path_buf()),
+        source_home_dir: Some(home.path().to_path_buf()),
         ..AegisConfig::defaults()
     };
 
-    let err = locate_invalid_custom_pattern(&config, Some(workspace.path()), Some(home.path()));
+    let Err(err) = config.scanner() else {
+        panic!("duplicate custom pattern ids must fail scanner setup");
+    };
 
     let project_config_path = workspace.path().join(PROJECT_CONFIG_FILE);
     let message = err.to_string();
@@ -47,6 +51,22 @@ fn locate_invalid_custom_pattern_attributes_the_layer_that_completes_the_conflic
         "error must attribute the pattern to the project config file that completed the \
          conflict, got: {message}"
     );
+}
+
+#[test]
+fn scanner_without_layer_provenance_reports_the_scanner_error() {
+    let config = AegisConfig {
+        custom_patterns: vec![
+            user_pattern("USR-DUP", "custom-alpha-only-pattern"),
+            user_pattern("USR-DUP", "custom-beta-only-pattern"),
+        ],
+        ..AegisConfig::defaults()
+    };
+
+    assert!(matches!(
+        config.scanner(),
+        Err(super::ScannerSetupError::Scanner(_))
+    ));
 }
 
 #[test]

@@ -130,6 +130,7 @@ strip = "symbols"
 codegen-units = 1
 
 [dev-dependencies]
+aegis-audit = { workspace = true, features = ["testing"] }
 aegis-snapshot = { workspace = true, features = ["testing"] }
 aegis-tui = { workspace = true, features = ["testing"] }
 async-trait = "0.1"

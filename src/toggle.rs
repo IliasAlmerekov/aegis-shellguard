@@ -184,7 +184,7 @@ fn disabled_flag_contents() -> Result<String> {
 
 fn audit_logger() -> Result<AuditLogger> {
     let config = AegisConfig::load_inspection()?;
-    Ok(AuditLogger::from_audit_config(&config.audit))
+    Ok(AuditLogger::from_config(&config))
 }
 
 fn config_status_for_layers(layers: &[ConfigLayerPath]) -> String {

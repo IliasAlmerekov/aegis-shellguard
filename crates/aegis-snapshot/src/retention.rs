@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use time::OffsetDateTime;
 
-use aegis_config::PruneConfig;
+use aegis_config::AegisConfig;
 use aegis_types::RecordedSnapshot;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,10 +35,10 @@ impl RetentionPolicy {
         }
     }
 
-    pub fn from_config(config: &PruneConfig) -> Self {
+    pub fn from_config(config: &AegisConfig) -> Self {
         Self {
-            max_count_per_provider: config.max_count_per_provider,
-            max_age_days: config.max_age_days,
+            max_count_per_provider: config.prune.max_count_per_provider,
+            max_age_days: config.prune.max_age_days,
         }
     }
 
