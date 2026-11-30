@@ -1,63 +1,62 @@
 use aegis_snapshot::SnapshotCoverage;
 use aegis_types::{Mode, RecoveryDegradation, RiskLevel};
 
-use crate::planning::{CwdState, InterceptionPlan};
+use crate::planning::InterceptionPlan;
 use crate::runtime::{RecoveryStatus, recovery_status};
 
-#[must_use]
-pub fn plan_recovery_degradation(
-    plan: &InterceptionPlan,
-    unattended: bool,
-    coverage: &SnapshotCoverage,
-) -> Option<RecoveryDegradation> {
-    let context = plan.decision_context();
-    if context.mode() != Mode::Audit
-        && matches!(context.cwd_state(), CwdState::Unavailable)
-        && !plan.explanation().context.recovery_opt_out
-        && (plan.assessment().risk == RiskLevel::Danger || plan.assessment().effect_opaque)
-    {
-        return Some(RecoveryDegradation::UnavailableCwd);
+impl InterceptionPlan {
+    #[must_use]
+    pub(super) fn plan_recovery_degradation(
+        &self,
+        unattended: bool,
+        coverage: &SnapshotCoverage,
+    ) -> Option<RecoveryDegradation> {
+        let context = &self.decision_context;
+        if context.unavailable_cwd_gap(&self.assessment) {
+            return Some(RecoveryDegradation::UnavailableCwd);
+        }
+        if unattended && context.mode() != Mode::Audit && context.git_targets().has_unresolved() {
+            return Some(RecoveryDegradation::UnresolvedGitTarget);
+        }
+        let assessment = &self.assessment;
+        let obligated =
+            assessment.effect_opaque || (unattended && assessment.risk == RiskLevel::Danger);
+        match recovery_status(
+            obligated,
+            self.policy_decision().snapshots_required,
+            coverage,
+        ) {
+            Some(RecoveryStatus::Degraded(degradation)) => Some(degradation),
+            Some(RecoveryStatus::Ready) | None => None,
+        }
     }
-    if unattended && context.mode() != Mode::Audit && context.git_targets().has_unresolved() {
-        return Some(RecoveryDegradation::UnresolvedGitTarget);
-    }
-    let assessment = plan.assessment();
-    let obligated =
-        assessment.effect_opaque || (unattended && assessment.risk == RiskLevel::Danger);
-    match recovery_status(
-        obligated,
-        plan.policy_decision().snapshots_required,
-        coverage,
-    ) {
-        Some(RecoveryStatus::Degraded(degradation)) => Some(degradation),
-        Some(RecoveryStatus::Ready) | None => None,
-    }
-}
 
-#[must_use]
-pub fn allow_rule_persistence_degradation(
-    plan: &InterceptionPlan,
-    coverage: &SnapshotCoverage,
-) -> Option<RecoveryDegradation> {
-    if matches!(plan.decision_context().cwd_state(), CwdState::Unavailable) {
-        return Some(RecoveryDegradation::UnavailableCwd);
-    }
-    let assessment = plan.assessment();
-    if !(assessment.effect_opaque || assessment.risk == RiskLevel::Danger) {
-        return None;
-    }
-    if plan.decision_context().git_targets().has_unresolved() {
-        return Some(RecoveryDegradation::UnresolvedGitTarget);
-    }
-    match recovery_status(true, true, coverage) {
-        Some(RecoveryStatus::Degraded(degradation)) => Some(degradation),
-        Some(RecoveryStatus::Ready) | None => None,
+    #[must_use]
+    pub(super) fn allow_rule_persistence_degradation(
+        &self,
+        coverage: &SnapshotCoverage,
+    ) -> Option<RecoveryDegradation> {
+        if self.cwd().is_none() {
+            return Some(RecoveryDegradation::UnavailableCwd);
+        }
+        let assessment = &self.assessment;
+        if !(assessment.effect_opaque || assessment.risk == RiskLevel::Danger) {
+            return None;
+        }
+        if self.decision_context.git_targets().has_unresolved() {
+            return Some(RecoveryDegradation::UnresolvedGitTarget);
+        }
+        match recovery_status(true, true, coverage) {
+            Some(RecoveryStatus::Degraded(degradation)) => Some(degradation),
+            Some(RecoveryStatus::Ready) | None => None,
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::planning::CwdState;
     use aegis_types::SnapshotRecord;
 
     fn record(plugin: &'static str) -> SnapshotRecord {
@@ -111,7 +110,7 @@ mod tests {
     fn unavailable_cwd_halts_unattended_danger() {
         let plan = plan_with_unavailable_cwd();
         assert_eq!(
-            plan_recovery_degradation(&plan, true, &SnapshotCoverage::default()),
+            plan.plan_recovery_degradation(true, &SnapshotCoverage::default()),
             Some(RecoveryDegradation::UnavailableCwd)
         );
     }
@@ -145,7 +144,7 @@ mod tests {
         let coverage = SnapshotCoverage::complete(vec![record("git")]);
 
         assert_eq!(
-            plan_recovery_degradation(&plan, true, &coverage),
+            plan.plan_recovery_degradation(true, &coverage),
             Some(RecoveryDegradation::UnresolvedGitTarget)
         );
     }
@@ -155,7 +154,7 @@ mod tests {
         let plan = plan_for(UNRESOLVED, Mode::Protect);
 
         assert_eq!(
-            plan_recovery_degradation(&plan, false, &SnapshotCoverage::default()),
+            plan.plan_recovery_degradation(false, &SnapshotCoverage::default()),
             None
         );
     }
@@ -165,7 +164,7 @@ mod tests {
         let plan = plan_for(UNRESOLVED, Mode::Audit);
 
         assert_eq!(
-            plan_recovery_degradation(&plan, true, &SnapshotCoverage::default()),
+            plan.plan_recovery_degradation(true, &SnapshotCoverage::default()),
             None
         );
     }
@@ -181,7 +180,7 @@ mod tests {
         let plan = plan_for(&command, Mode::Protect);
 
         assert_eq!(
-            plan_recovery_degradation(&plan, true, &SnapshotCoverage::default()),
+            plan.plan_recovery_degradation(true, &SnapshotCoverage::default()),
             None
         );
     }

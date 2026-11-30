@@ -177,11 +177,10 @@ pub(super) fn append_watch_execution_audit(
     decision: Decision,
     sandbox_status: SandboxStatus,
 ) -> Result<(), crate::error::AegisError> {
-    execution.context.append_audit_entry(
-        execution.plan.assessment(),
+    execution.plan.append_audit(
+        execution.context,
         decision,
         execution.snapshots,
-        execution.plan.explanation(),
         AuditWriteOptions {
             snapshot_attempts: execution.attempts,
             recovery_degradation: execution.recovery_degradation,

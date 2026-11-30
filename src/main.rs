@@ -16,7 +16,6 @@ mod cli_dispatch;
 mod diagnostics;
 mod execution;
 mod install;
-mod policy_output;
 mod prune;
 mod rollback;
 mod rollback_last;

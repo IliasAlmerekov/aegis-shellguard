@@ -8,11 +8,8 @@ use aegis::planning::{
 };
 use aegis::runtime_gate::is_ci_environment;
 use aegis::toggle;
-use aegis_config::AllowlistMatch;
 use aegis_policy::ExecutionTransport;
-use aegis_types::{Assessment, DecisionSource};
 
-use crate::policy_output;
 use crate::shell_compat::{self, ShellLaunchOptions};
 use crate::{CommandOutputFormat, EXIT_INTERNAL, OutputVerbosity};
 
@@ -64,7 +61,7 @@ pub(crate) fn run_shell_wrapper(
             );
         }
         if let PlanningOutcome::Planned(plan) = &outcome {
-            log_assessment(plan.assessment(), plan.decision_context().allowlist_match());
+            plan.log_scan();
         }
     }
 
@@ -122,46 +119,11 @@ fn maybe_offer_update_notice() {
     aegis::update::maybe_spawn_background_check();
 }
 
-fn log_assessment(assessment: &Assessment, allowlist_match: Option<&AllowlistMatch>) {
-    let source_label = match assessment.decision_source() {
-        DecisionSource::BuiltinPattern => "built-in pattern",
-        DecisionSource::CustomPattern => "custom pattern",
-        DecisionSource::Fallback => "fallback",
-    };
-
-    err!(
-        "scan: risk={:?}, executable={}, matched={}, source={}",
-        assessment.risk,
-        assessment.command.program.as_deref().unwrap_or("<none>"),
-        assessment.matched.len(),
-        source_label,
-    );
-
-    for m in &assessment.matched {
-        err!(
-            "match: id={}, category={:?}, risk={:?}, matched={:?}, description={}",
-            m.pattern.id,
-            m.pattern.category,
-            m.pattern.risk,
-            m.public_matched_text(),
-            m.pattern.description
-        );
-
-        if let Some(safe_alt) = &m.pattern.safe_alt {
-            err!("safe alternative: {safe_alt}");
-        }
-    }
-
-    if let Some(rule) = allowlist_match {
-        err!("allowlist: matched rule {:?}", rule.pattern);
-    }
-}
-
 fn emit_policy_evaluation_json(plan: &InterceptionPlan, ci_policy: aegis_types::CiPolicy) -> i32 {
-    match policy_output::render_planned(plan, ci_policy) {
+    match plan.evaluation_json(ci_policy) {
         Ok(json) => {
             out!("{json}");
-            policy_output::exit_code_for(plan.policy_decision().decision)
+            plan.evaluation_exit_code()
         }
         Err(err) => {
             err!("error: failed to serialize policy evaluation output: {err}");
