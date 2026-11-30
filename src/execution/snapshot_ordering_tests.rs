@@ -113,6 +113,15 @@ fn unavailable_cwd_cannot_persist_shell_rules() {
         let handle = test_handle();
         let context = RuntimeContext::new(AegisConfig::default(), handle.clone()).unwrap();
         let prepared = aegis::planning::PreparedPlanner::Ready(Box::new(context));
+        let direct = aegis::planning::PreparedPlanner::SetupFailure(
+            aegis::planning::setup_failure_from_runtime_error(
+                &aegis::error::AegisError::Internal {
+                    detail: "test".into(),
+                },
+                "",
+                ExecutionTransport::Shell,
+            ),
+        );
         let renderer = aegis_tui::TestRenderer::new();
         for decision in [
             aegis_tui::PromptDecision::ApproveAlways,
@@ -133,10 +142,9 @@ fn unavailable_cwd_cannot_persist_shell_rules() {
             let exit = super::ShellRun {
                 handle: &handle,
                 cmd: "git stash clear",
-                prepared: &prepared,
+                prepared: &direct,
                 plan: &plan,
                 launch: &crate::shell_compat::ShellLaunchOptions::default(),
-                sandbox_config: None,
                 renderer: &renderer,
             }
             .run();

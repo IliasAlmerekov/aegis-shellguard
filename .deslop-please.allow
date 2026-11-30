@@ -1,6 +1,5 @@
 # Existing architectural debt suppressed by `deslop-please --allow`.
 # Fixing an entry here never fails CI; new issues not listed here fail.
-field-leak aegis::runtime::context::RuntimeContext::runtime_config
 wide-directory crates/aegis-config/src/
 wide-directory crates/aegis-parser/src/
 wide-directory crates/aegis-scanner/src/scanner/tests/
