@@ -6,7 +6,7 @@ use flate2::write::GzEncoder;
 
 use super::*;
 use crate::secure_fs::{create_new, open_read_if_exists, parent_exists_and_is_safe};
-use aegis_config::AuditConfig;
+use aegis_config::AegisConfig;
 
 #[cfg(test)]
 thread_local! {
@@ -19,11 +19,14 @@ pub(crate) fn inject_gzip_failure() {
 }
 
 impl AuditRotationPolicy {
-    pub fn from_config(config: &AuditConfig) -> Option<Self> {
-        config.rotation_enabled.then_some(Self {
-            max_file_size_bytes: config.max_file_size_bytes,
-            retention_files: config.retention_files,
-            compress_rotated: config.compress_rotated,
+    pub(super) fn from_config(config: &AegisConfig) -> Option<Self> {
+        if !config.audit.rotation_enabled {
+            return None;
+        }
+        Some(Self {
+            max_file_size_bytes: config.audit.max_file_size_bytes,
+            retention_files: config.audit.retention_files,
+            compress_rotated: config.audit.compress_rotated,
         })
     }
 }

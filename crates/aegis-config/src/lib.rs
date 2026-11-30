@@ -25,7 +25,7 @@ pub use amend::{
 pub use model::{
     AegisConfig, AllowlistRule, AuditConfig, AuditIntegrityMode, BlockRule, ConfigSourceLayer,
     LayeredAllowlistRule, LayeredBlocklistRule, PolicyPatternToken, PolicyRule, PruneConfig,
-    SandboxSettings, UserPattern, WhenClause, policy_pattern_matches,
+    SandboxSettings, TrustedAlias, UserPattern, WhenClause, policy_pattern_matches,
 };
 pub use snapshot::{
     DockerScope, DockerScopeMode, MysqlSnapshotConfig, PostgresSnapshotConfig,
@@ -34,6 +34,6 @@ pub use snapshot::{
 #[cfg(test)]
 pub use validate::validation_load_error;
 pub use validate::{
-    ValidationIssue, ValidationReport, locate_invalid_custom_pattern, reject_policy_star,
+    ScannerSetupError, ValidationIssue, ValidationReport, reject_policy_star,
     reject_policy_star_at, validate_config_layers,
 };

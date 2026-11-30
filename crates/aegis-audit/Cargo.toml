@@ -31,6 +31,7 @@ testing = []
 [dev-dependencies]
 aegis-audit = { workspace = true, features = ["testing"] }
 tempfile = "3"
+toml = "1.1"
 aegis-policy.workspace = true
 
 [lints]

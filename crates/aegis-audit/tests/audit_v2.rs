@@ -2,7 +2,7 @@
 use std::fs;
 
 use aegis_audit::{AuditEntry, AuditLogger, AuditQuery, MatchedPattern};
-use aegis_config::{AuditConfig, AuditIntegrityMode};
+use aegis_config::{AegisConfig, AuditIntegrityMode};
 use aegis_types::Decision;
 use aegis_types::RiskLevel;
 use serde_json::Value;
@@ -198,14 +198,11 @@ fn mixed_v1_v2_log_query_returns_both_entries() {
 fn mixed_v1_v2_log_survives_rotation_into_archive() {
     let home = TempDir::new().unwrap();
     let path = home.path().join("audit.jsonl");
-    let config = AuditConfig {
-        rotation_enabled: true,
-        max_file_size_bytes: 1,
-        retention_files: 3,
-        compress_rotated: false,
-        integrity_mode: AuditIntegrityMode::ChainSha256,
-    };
-    let logger = AuditLogger::from_audit_config(&config).with_path(&path);
+    let config: AegisConfig = toml::from_str(
+        "[audit]\nrotation_enabled = true\nmax_file_size_bytes = 1\nretention_files = 3\ncompress_rotated = false\nintegrity_mode = \"ChainSha256\"\n",
+    )
+    .unwrap();
+    let logger = AuditLogger::from_config(&config).with_path(&path);
 
     let v1_entry = || {
         AuditEntry::new(

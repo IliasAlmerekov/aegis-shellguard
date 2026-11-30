@@ -362,17 +362,8 @@ impl AegisConfig {
             .map_err(|error| ConfigError::Config(format!("failed to serialize config: {error}")))
     }
 
-    pub fn has_full_custom_pattern_provenance(&self) -> bool {
-        !self.custom_patterns.is_empty()
-            && self.custom_pattern_layers.len() == self.custom_patterns.len()
-    }
-
     pub fn source_current_dir(&self) -> Option<&Path> {
         self.source_current_dir.as_deref()
-    }
-
-    pub fn source_home_dir(&self) -> Option<&Path> {
-        self.source_home_dir.as_deref()
     }
 
     pub(crate) fn merge_layer_path_with_warnings(

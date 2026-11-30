@@ -40,7 +40,7 @@ pub(crate) enum Preflight {
 
 pub(crate) async fn execute(snapshot_id: String, yes: bool) -> Result<RollbackOutcome> {
     let config = AegisConfig::load()?;
-    let audit_logger = AuditLogger::from_audit_config(&config.audit);
+    let audit_logger = AuditLogger::from_config(&config);
     let target = find_snapshot_target(&audit_logger, &snapshot_id)?;
 
     let registry = SnapshotRegistry::from_runtime_config(

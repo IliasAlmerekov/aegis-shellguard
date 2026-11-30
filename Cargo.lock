@@ -60,6 +60,7 @@ dependencies = [
  "tempfile",
  "thiserror",
  "time",
+ "toml",
 ]
 
 [[package]]
@@ -160,6 +161,7 @@ dependencies = [
  "thiserror",
  "time",
  "tokio",
+ "toml",
  "tracing",
 ]
 

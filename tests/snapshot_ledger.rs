@@ -150,15 +150,12 @@ fn missing_repo_git_id(home: &Path, hash: &str) -> String {
 }
 
 fn append_after_rotating_into_gzip_archive(audit_path: &Path, entry: AuditEntry) {
-    let rotation = aegis_config::AuditConfig {
-        rotation_enabled: true,
-        max_file_size_bytes: 1,
-        retention_files: 5,
-        compress_rotated: true,
-        ..aegis_config::AuditConfig::default()
-    };
-    AuditLogger::new(audit_path)
-        .with_rotation(aegis_audit::AuditRotationPolicy::from_config(&rotation).unwrap())
+    let config: aegis_config::AegisConfig = toml::from_str(
+        "[audit]\nrotation_enabled = true\nmax_file_size_bytes = 1\nretention_files = 5\ncompress_rotated = true\n",
+    )
+    .unwrap();
+    AuditLogger::from_config(&config)
+        .with_path(audit_path)
         .append(entry)
         .unwrap();
 }
