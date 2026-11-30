@@ -1,7 +1,8 @@
 use time::OffsetDateTime;
 
-use super::{CompiledRule, ConfigSourceLayer, LayeredAllowlistRule, LayeredBlocklistRule};
+use super::CompiledRule;
 use crate::error::ConfigError;
+use crate::model::{ConfigSourceLayer, LayeredAllowlistRule, LayeredBlocklistRule};
 
 type Result<T> = std::result::Result<T, ConfigError>;
 

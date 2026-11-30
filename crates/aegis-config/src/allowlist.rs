@@ -1,11 +1,10 @@
 use std::path::Path;
 
 use regex::Regex;
-use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
 use crate::error::ConfigError;
-use crate::{AllowlistRule, BlockRule};
+use crate::model::{ConfigSourceLayer, LayeredAllowlistRule, LayeredBlocklistRule};
 
 type Result<T> = std::result::Result<T, ConfigError>;
 
@@ -17,12 +16,6 @@ pub use analysis::analyze_allowlist_rule;
 pub use analysis::analyze_blocklist_rule;
 use compile::{compile_block_rule, compile_rule};
 pub(crate) use compile::{validate_single_block_rule, validate_single_rule};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ConfigSourceLayer {
-    Global,
-    Project,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AllowlistContext<'a> {
@@ -57,34 +50,6 @@ impl<'a> AllowlistContext<'a> {
             user: Some(user),
             ..self
         }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LayeredAllowlistRule {
-    pub rule: AllowlistRule,
-    pub source_layer: ConfigSourceLayer,
-}
-
-impl LayeredAllowlistRule {
-    pub fn global(rule: AllowlistRule) -> Self {
-        Self {
-            rule,
-            source_layer: ConfigSourceLayer::Global,
-        }
-    }
-
-    pub fn project(rule: AllowlistRule) -> Self {
-        Self {
-            rule,
-            source_layer: ConfigSourceLayer::Project,
-        }
-    }
-}
-
-impl From<AllowlistRule> for LayeredAllowlistRule {
-    fn from(rule: AllowlistRule) -> Self {
-        Self::project(rule)
     }
 }
 
@@ -198,34 +163,6 @@ impl CompiledRule {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LayeredBlocklistRule {
-    pub rule: BlockRule,
-    pub source_layer: ConfigSourceLayer,
-}
-
-impl LayeredBlocklistRule {
-    pub fn global(rule: BlockRule) -> Self {
-        Self {
-            rule,
-            source_layer: ConfigSourceLayer::Global,
-        }
-    }
-
-    pub fn project(rule: BlockRule) -> Self {
-        Self {
-            rule,
-            source_layer: ConfigSourceLayer::Project,
-        }
-    }
-}
-
-impl From<BlockRule> for LayeredBlocklistRule {
-    fn from(rule: BlockRule) -> Self {
-        Self::project(rule)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BlocklistMatch {
     pub pattern: String,
     pub reason: String,
@@ -308,11 +245,10 @@ mod tests {
 
     use time::{Duration, OffsetDateTime};
 
-    use super::{
-        Allowlist, AllowlistContext, AllowlistMatch, ConfigSourceLayer, LayeredAllowlistRule,
-        analyze_allowlist_rule,
-    };
+    use super::{Allowlist, AllowlistContext, AllowlistMatch, analyze_allowlist_rule};
     use crate::AllowlistRule;
+    use crate::model::ConfigSourceLayer;
+    use crate::model::LayeredAllowlistRule;
 
     #[test]
     fn exact_pattern_matches_only_the_same_command() {
@@ -571,8 +507,9 @@ mod tests {
         OffsetDateTime::now_utc()
     }
 
-    use super::{Blocklist, BlocklistMatch, LayeredBlocklistRule, analyze_blocklist_rule};
+    use super::{Blocklist, BlocklistMatch, analyze_blocklist_rule};
     use crate::BlockRule;
+    use crate::model::LayeredBlocklistRule;
 
     fn block_rule(pattern: &str, reason: &str) -> BlockRule {
         BlockRule {

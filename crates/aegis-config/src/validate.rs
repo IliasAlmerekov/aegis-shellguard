@@ -5,17 +5,14 @@ use time::OffsetDateTime;
 
 use crate::AegisConfig;
 use crate::allowlist::{
-    Allowlist, ConfigSourceLayer, analyze_allowlist_rule, validate_single_block_rule,
-    validate_single_rule,
+    Allowlist, analyze_allowlist_rule, validate_single_block_rule, validate_single_rule,
 };
 use crate::ceiling::{CeilingWarning, compute_trusted_ceiling};
 use crate::error::ConfigError;
-use crate::model::PolicyRule;
-use crate::pattern_match::policy_pattern_matches;
-
-const PROJECT_CONFIG_FILE: &str = ".aegis.toml";
-const GLOBAL_CONFIG_DIR: &str = ".config/aegis";
-const GLOBAL_CONFIG_FILE: &str = "config.toml";
+use crate::model::{
+    ConfigSourceLayer, GLOBAL_CONFIG_DIR, GLOBAL_CONFIG_FILE, PROJECT_CONFIG_FILE,
+    validate_policy_rules,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ValidationIssue {
@@ -569,42 +566,6 @@ fn scalar_field_location(
 
 fn path_string(path: &Path) -> String {
     path.to_string_lossy().into_owned()
-}
-
-pub fn validate_policy_rules(rules: &[PolicyRule]) -> Result<(), (usize, ConfigError)> {
-    for (index, rule) in rules.iter().enumerate() {
-        if rule.pattern.is_empty() {
-            return Err((
-                index,
-                ConfigError::Config("pattern must not be empty".to_string()),
-            ));
-        }
-
-        for example in &rule.match_examples {
-            let tokens: Vec<&str> = example.split_whitespace().collect();
-            if !policy_pattern_matches(&rule.pattern, &tokens) {
-                return Err((
-                    index,
-                    ConfigError::Config(format!(
-                        "match_example `{example}` does not match the rule pattern"
-                    )),
-                ));
-            }
-        }
-
-        for example in &rule.not_match_examples {
-            let tokens: Vec<&str> = example.split_whitespace().collect();
-            if policy_pattern_matches(&rule.pattern, &tokens) {
-                return Err((
-                    index,
-                    ConfigError::Config(format!(
-                        "not_match_example `{example}` unexpectedly matches the rule pattern"
-                    )),
-                ));
-            }
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 use super::AppendOutcome;
 use crate::AegisConfig;
-use crate::allowlist::ConfigSourceLayer;
+use crate::model::ConfigSourceLayer;
 
 pub(super) fn config_layer_from_path(config_path: &std::path::Path) -> ConfigSourceLayer {
     if config_path.file_name().is_some_and(|n| n == ".aegis.toml") {

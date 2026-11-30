@@ -8,7 +8,7 @@ use time::format_description::well_known::Rfc3339;
 
 use crate::error::AegisError;
 use aegis_audit::{AuditEntry, AuditLogger};
-use aegis_config::allowlist::ConfigSourceLayer;
+use aegis_config::ConfigSourceLayer;
 use aegis_config::{AegisConfig, model::ConfigLayerPath};
 use aegis_types::Decision;
 use aegis_types::RiskLevel;

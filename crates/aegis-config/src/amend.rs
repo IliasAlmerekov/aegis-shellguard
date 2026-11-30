@@ -4,8 +4,8 @@ use std::path::Path;
 use time::OffsetDateTime;
 
 use crate::AegisConfig;
-use crate::allowlist::ConfigSourceLayer;
 use crate::error::ConfigError;
+use crate::model::ConfigSourceLayer;
 
 type Result<T> = std::result::Result<T, ConfigError>;
 

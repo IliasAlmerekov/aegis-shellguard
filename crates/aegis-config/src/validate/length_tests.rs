@@ -1,5 +1,5 @@
 use super::{ConfigSourceMap, ValidationReport, validate_config};
-use crate::allowlist::ConfigSourceLayer;
+use crate::model::ConfigSourceLayer;
 use crate::model::UserPattern;
 use crate::{AegisConfig, AllowlistRule};
 use aegis_types::{Category, RiskLevel};

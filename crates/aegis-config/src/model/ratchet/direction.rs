@@ -1,4 +1,4 @@
-use crate::allowlist::ConfigSourceLayer;
+use crate::model::ConfigSourceLayer;
 
 use super::warning::{RatchetSink, is_project};
 

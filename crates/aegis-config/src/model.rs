@@ -1,12 +1,7 @@
-use std::env;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use time::OffsetDateTime;
 
-use super::allowlist::{
-    Allowlist, Blocklist, ConfigSourceLayer, LayeredAllowlistRule, LayeredBlocklistRule,
-};
 use super::snapshot::{
     DockerScope, MysqlSnapshotConfig, PostgresSnapshotConfig, SupabaseSnapshotConfig,
 };
@@ -37,24 +32,29 @@ mod ratchet;
 mod rules;
 mod serde_helpers;
 mod template;
+mod write_root;
 
 use aegis_types::{AllowlistOverrideLevel, CiPolicy, Mode, PolicyRuleDecision, SnapshotPolicy};
-pub use enums::AuditIntegrityMode;
+pub use enums::{AuditIntegrityMode, ConfigSourceLayer};
 pub use rules::{
     AllowlistRule, AuditConfig, BlockRule, LANGUAGE_ANALYSIS_SCRIPT_FILE_HARD_CEILING_BYTES,
-    LanguageAnalysisConfig, PolicyPatternToken, PolicyRule, TrustedAlias, UserPattern, WhenClause,
+    LanguageAnalysisConfig, LayeredAllowlistRule, LayeredBlocklistRule, PolicyPatternToken,
+    PolicyRule, TrustedAlias, UserPattern, WhenClause, policy_pattern_matches,
+    validate_policy_rules,
 };
+pub use write_root::WriteRoot;
+pub(crate) use write_root::{contains, has_parent_dir, intersect, is_lexically_invalid};
 
-use partial::PartialConfig;
+pub(crate) use partial::PartialConfig;
 #[cfg(test)]
 use partial::{PartialSupabaseDb, PartialSupabaseSnapshotConfig};
 use serde_helpers::{
     default_config_version, deserialize_allowlist_rules, deserialize_config_version,
 };
-use template::PROJECT_CONFIG_FILE;
+pub(crate) use template::PROJECT_CONFIG_FILE;
 
-const GLOBAL_CONFIG_DIR: &str = ".config/aegis";
-const GLOBAL_CONFIG_FILE: &str = "config.toml";
+pub(crate) const GLOBAL_CONFIG_DIR: &str = ".config/aegis";
+pub(crate) const GLOBAL_CONFIG_FILE: &str = "config.toml";
 pub const CURRENT_CONFIG_VERSION: u32 = 1;
 
 type Result<T> = std::result::Result<T, ConfigError>;
@@ -144,6 +144,7 @@ fn integrity_mode_rank(mode: AuditIntegrityMode) -> u8 {
 }
 
 use ratchet::SecurityRatchetWarning;
+pub(crate) use rules::validate_trusted_aliases;
 
 #[derive(Debug, Clone)]
 pub struct ConfigLayerPath {
@@ -164,7 +165,7 @@ that default, and an explicit `[]` means zero writable roots."
     )]
     #[schemars(with = "Option<Vec<PathBuf>>")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub allow_write: Option<Vec<crate::ceiling::WriteRoot>>,
+    pub allow_write: Option<Vec<WriteRoot>>,
     #[schemars(
         description = "True when `allow_write` is a project list over an absent trusted list:
 it can only narrow the computed default, which is intersected at
@@ -178,7 +179,7 @@ canonical containment against it. `None` when no project list narrowed
 a present trusted list. Not part of the wire format."
     )]
     #[serde(skip)]
-    pub allow_write_trusted: Option<Vec<crate::ceiling::WriteRoot>>,
+    pub allow_write_trusted: Option<Vec<WriteRoot>>,
     #[schemars(description = "Whether the sandboxed process may access the network.")]
     pub allow_network: bool,
 }
@@ -319,20 +320,6 @@ impl Default for AegisConfig {
 }
 
 impl AegisConfig {
-    pub fn load() -> Result<Self> {
-        let current_dir = env::current_dir()?;
-        let home_dir = crate::home_dir();
-
-        Self::load_for(&current_dir, home_dir.as_deref())
-    }
-
-    pub fn load_inspection() -> Result<Self> {
-        let current_dir = env::current_dir()?;
-        let home_dir = crate::home_dir();
-
-        Self::load_for_inspection(&current_dir, home_dir.as_deref())
-    }
-
     pub fn defaults() -> Self {
         Self {
             config_version: CURRENT_CONFIG_VERSION,
@@ -387,54 +374,6 @@ impl AegisConfig {
         self.source_home_dir.as_deref()
     }
 
-    pub fn validate_runtime_requirements(&self) -> Result<()> {
-        self.validate()?;
-        Allowlist::from_layered_rules(&self.layered_allowlist_rules()).map(|_| ())?;
-        Blocklist::from_layered_rules(&self.layered_blocklist_rules()).map(|_| ())?;
-        Ok(())
-    }
-
-    fn validate_runtime_requirements_selective(&self) -> Result<()> {
-        self.validate()?;
-        Allowlist::from_layered_rules(&self.layered_allowlist_rules()).map(|_| ())?;
-        Blocklist::from_layered_rules(&self.layered_blocklist_rules()).map(|_| ())?;
-        Ok(())
-    }
-
-    pub fn load_for(current_dir: &Path, home_dir: Option<&Path>) -> Result<Self> {
-        Self::load_for_internal(current_dir, home_dir, true)
-    }
-
-    pub fn load_for_inspection(current_dir: &Path, home_dir: Option<&Path>) -> Result<Self> {
-        Self::load_for_internal(current_dir, home_dir, false)
-    }
-
-    pub fn layer_paths_for(current_dir: &Path, home_dir: Option<&Path>) -> Vec<ConfigLayerPath> {
-        let global_path = home_dir.map(|h| h.join(GLOBAL_CONFIG_DIR).join(GLOBAL_CONFIG_FILE));
-        let project_path = current_dir.join(PROJECT_CONFIG_FILE);
-        let mut layers = Vec::new();
-
-        if let Some(path) = global_path.filter(|path| path.is_file()) {
-            layers.push(ConfigLayerPath {
-                source_layer: ConfigSourceLayer::Global,
-                path,
-            });
-        }
-
-        if project_path.is_file() {
-            layers.push(ConfigLayerPath {
-                source_layer: ConfigSourceLayer::Project,
-                path: project_path,
-            });
-        }
-
-        layers
-    }
-
-    pub fn merge_layer_path_unvalidated(base: Self, layer: &ConfigLayerPath) -> Result<Self> {
-        Self::merge_layer_path_with_warnings(base, layer).map(|(config, _)| config)
-    }
-
     pub(crate) fn merge_layer_path_with_warnings(
         base: Self,
         layer: &ConfigLayerPath,
@@ -446,104 +385,6 @@ impl AegisConfig {
             layer.source_layer,
             &layer.path.to_string_lossy(),
         ))
-    }
-
-    fn load_for_internal(
-        current_dir: &Path,
-        home_dir: Option<&Path>,
-        validate_runtime_requirements: bool,
-    ) -> Result<Self> {
-        let global_path = home_dir.map(|h| h.join(GLOBAL_CONFIG_DIR).join(GLOBAL_CONFIG_FILE));
-        let project_path = current_dir.join(PROJECT_CONFIG_FILE);
-
-        let mut merged = Self::defaults();
-
-        if let Some(path) = global_path.as_deref().filter(|p| p.is_file()) {
-            let global = PartialConfig::from_path(path)?;
-            (merged, _) = Self::merge_layer(
-                merged,
-                global,
-                ConfigSourceLayer::Global,
-                &path.to_string_lossy(),
-            );
-            if validate_runtime_requirements {
-                merged.validate_runtime_requirements_for_path(path)?;
-            }
-        }
-
-        if project_path.is_file() {
-            let project = PartialConfig::from_path(&project_path)?;
-            (merged, _) = Self::merge_layer(
-                merged,
-                project,
-                ConfigSourceLayer::Project,
-                &project_path.to_string_lossy(),
-            );
-            if validate_runtime_requirements {
-                merged.validate_runtime_requirements_for_path(&project_path)?;
-            }
-        }
-
-        merged.source_current_dir = Some(current_dir.to_path_buf());
-        merged.source_home_dir = home_dir.map(Path::to_path_buf);
-
-        Ok(merged)
-    }
-
-    fn validate(&self) -> Result<()> {
-        if self.audit.rotation_enabled && self.audit.max_file_size_bytes == 0 {
-            return Err(ConfigError::Config(
-                "audit.max_file_size_bytes must be greater than 0 when audit rotation is enabled"
-                    .to_string(),
-            ));
-        }
-
-        if self.audit.rotation_enabled && self.audit.retention_files == 0 {
-            return Err(ConfigError::Config(
-                "audit.retention_files must be greater than 0 when audit rotation is enabled"
-                    .to_string(),
-            ));
-        }
-
-        let now = OffsetDateTime::now_utc();
-        if let Some(rule) = self
-            .allowlist
-            .iter()
-            .find(|rule| rule.expires_at.is_some_and(|expires_at| expires_at <= now))
-        {
-            return Err(ConfigError::Config(format!(
-                "allowlist rule '{}' is expired and cannot be used at runtime",
-                rule.pattern
-            )));
-        }
-
-        if let Some(rule) = self
-            .blocklist
-            .iter()
-            .find(|rule| rule.expires_at.is_some_and(|expires_at| expires_at <= now))
-        {
-            return Err(ConfigError::Config(format!(
-                "blocklist rule '{}' is expired and cannot be used at runtime",
-                rule.pattern
-            )));
-        }
-
-        rules::validate_trusted_aliases(&self.language_analysis.trusted_aliases)?;
-
-        crate::validate::validate_policy_rules(&self.rules)
-            .map_err(|(index, err)| ConfigError::Config(format!("rules[{index}]: {err}")))?;
-
-        Ok(())
-    }
-
-    fn validate_runtime_requirements_for_path(&self, path: &Path) -> Result<()> {
-        self.validate_runtime_requirements_selective()
-            .map_err(|err| match err {
-                ConfigError::Config(message) => {
-                    ConfigError::Config(format!("invalid config {}: {message}", path.display()))
-                }
-                other => other,
-            })
     }
 
     pub fn layered_allowlist_rules(&self) -> Vec<LayeredAllowlistRule> {

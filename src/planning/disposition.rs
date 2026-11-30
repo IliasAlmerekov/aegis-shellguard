@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use aegis_config::allowlist::ConfigSourceLayer;
+use aegis_config::ConfigSourceLayer;
 use aegis_config::amend::{
     AppendOutcome, active_config_path_for_append, append_allow_rule, append_block_rule,
 };

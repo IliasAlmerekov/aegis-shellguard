@@ -237,7 +237,7 @@ mod tests {
         build_explanation_from_plan, from_plan_inputs_call_count_for_tests,
         reset_from_plan_inputs_call_count_for_tests,
     };
-    use aegis_config::allowlist::ConfigSourceLayer;
+    use aegis_config::ConfigSourceLayer;
     use aegis_policy::{PolicyAction, PolicyDecision, PolicyRationale};
     use std::path::PathBuf;
     #[test]

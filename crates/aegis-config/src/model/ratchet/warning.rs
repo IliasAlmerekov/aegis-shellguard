@@ -1,4 +1,4 @@
-use crate::allowlist::ConfigSourceLayer;
+use crate::model::ConfigSourceLayer;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct SecurityRatchetWarning {

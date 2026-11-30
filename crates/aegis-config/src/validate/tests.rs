@@ -4,8 +4,8 @@ use super::{
     ConfigSourceMap, GLOBAL_CONFIG_DIR, GLOBAL_CONFIG_FILE, PROJECT_CONFIG_FILE,
     locate_invalid_custom_pattern, validate_config, validate_config_layers,
 };
-use crate::allowlist::ConfigSourceLayer;
 use crate::error::ConfigError;
+use crate::model::ConfigSourceLayer;
 use crate::model::UserPattern;
 use crate::{AegisConfig, AllowlistRule};
 use aegis_types::{Category, RiskLevel};
@@ -208,7 +208,7 @@ fn validate_scanner_path_runs_when_no_custom_patterns() {
 
 #[test]
 fn test_validate_match_examples_pass() {
-    use super::validate_policy_rules;
+    use crate::model::validate_policy_rules;
     use crate::{PolicyPatternToken, PolicyRule};
     use aegis_types::PolicyRuleDecision;
 
@@ -233,7 +233,7 @@ fn test_validate_match_examples_pass() {
 
 #[test]
 fn test_validate_not_match_examples_pass() {
-    use super::validate_policy_rules;
+    use crate::model::validate_policy_rules;
     use crate::{PolicyPatternToken, PolicyRule};
     use aegis_types::PolicyRuleDecision;
 
@@ -258,7 +258,7 @@ fn test_validate_not_match_examples_pass() {
 
 #[test]
 fn test_validate_match_example_fails_when_no_match() {
-    use super::validate_policy_rules;
+    use crate::model::validate_policy_rules;
     use crate::{PolicyPatternToken, PolicyRule};
     use aegis_types::PolicyRuleDecision;
 
@@ -289,7 +289,7 @@ fn test_validate_match_example_fails_when_no_match() {
 
 #[test]
 fn test_validate_not_match_example_fails_when_matches() {
-    use super::validate_policy_rules;
+    use crate::model::validate_policy_rules;
     use crate::{PolicyPatternToken, PolicyRule};
     use aegis_types::PolicyRuleDecision;
 

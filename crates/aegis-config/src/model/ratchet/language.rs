@@ -1,4 +1,4 @@
-use crate::allowlist::ConfigSourceLayer;
+use crate::model::ConfigSourceLayer;
 
 use super::super::partial::PartialLanguageAnalysisConfig;
 use super::super::rules::{

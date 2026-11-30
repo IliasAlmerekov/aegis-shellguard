@@ -1,7 +1,7 @@
 #[cfg(test)]
 use super::{AegisConfig, ConfigLayerPath};
 #[cfg(test)]
-use crate::allowlist::ConfigSourceLayer;
+use crate::model::ConfigSourceLayer;
 
 mod audit;
 mod context;

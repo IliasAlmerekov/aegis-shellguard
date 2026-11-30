@@ -2,7 +2,8 @@ use std::path::Path;
 
 use time::OffsetDateTime;
 
-use super::{Allowlist, AllowlistContext, Blocklist, LayeredAllowlistRule, LayeredBlocklistRule};
+use super::{Allowlist, AllowlistContext, Blocklist};
+use crate::model::{LayeredAllowlistRule, LayeredBlocklistRule};
 use crate::{AllowlistRule, BlockRule};
 
 fn ctx(command: &str) -> AllowlistContext<'_> {

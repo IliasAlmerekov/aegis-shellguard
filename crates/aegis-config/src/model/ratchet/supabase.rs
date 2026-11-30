@@ -1,4 +1,4 @@
-use crate::allowlist::ConfigSourceLayer;
+use crate::model::ConfigSourceLayer;
 
 use super::super::partial::PartialSupabaseSnapshotConfig;
 use super::super::{PostgresSnapshotConfig, SupabaseSnapshotConfig};

@@ -5,7 +5,8 @@ use tempfile::TempDir;
 
 use super::compute::{CeilingOmitReason as Why, CeilingWarning as W, PathOmitted};
 use super::*;
-use crate::model::SandboxSettings;
+use crate::model::{SandboxSettings, WriteRoot};
+use aegis_types::CeilingLayer;
 
 struct Fixture {
     _tmp: TempDir,
