@@ -1,7 +1,12 @@
+use super::super::SnapshotPolicy;
 use crate::model::ConfigSourceLayer;
 
 use super::super::{MysqlSnapshotConfig, PostgresSnapshotConfig};
-use super::warning::{RatchetSink, is_project};
+use super::warning::RatchetSink;
+
+pub(super) fn provider_enabled(policy: SnapshotPolicy, auto_snapshot_flag: bool) -> bool {
+    policy != SnapshotPolicy::None && (policy == SnapshotPolicy::Full || auto_snapshot_flag)
+}
 
 fn ratchet_provider_target<T: Clone>(
     base: &T,
@@ -22,118 +27,105 @@ fn ratchet_provider_target<T: Clone>(
     }
 }
 
-pub(crate) fn custom_sqlite_snapshot(
-    base: String,
-    overlay: Option<String>,
-    layer: ConfigSourceLayer,
-    location: &str,
-    provider_enabled_in_base: bool,
-    sink: &mut RatchetSink,
-) -> String {
-    sink.touch("sqlite_snapshot_path");
-    let base_target_enabled = !base.is_empty();
-    let kept = ratchet_provider_target(
-        &base,
-        overlay.as_ref(),
-        layer,
-        provider_enabled_in_base,
-        base_target_enabled,
-    );
-    if is_project(layer)
-        && let Some(requested) = overlay
-    {
-        sink.warn(
-            "sqlite_snapshot_path",
-            format!("{requested:?}"),
-            format!("{kept:?}"),
-            location,
+impl RatchetSink {
+    pub(crate) fn custom_sqlite_snapshot(
+        &mut self,
+        base: String,
+        overlay: Option<String>,
+        base_snapshot_policy: SnapshotPolicy,
+        base_auto_snapshot: bool,
+    ) -> String {
+        let provider_enabled_in_base = provider_enabled(base_snapshot_policy, base_auto_snapshot);
+        self.touch("sqlite_snapshot_path");
+        let base_target_enabled = !base.is_empty();
+        let kept = ratchet_provider_target(
+            &base,
+            overlay.as_ref(),
+            self.layer(),
+            provider_enabled_in_base,
+            base_target_enabled,
         );
+        if let Some(requested) = overlay {
+            self.warn_debug("sqlite_snapshot_path", &requested, &kept);
+        }
+        kept
     }
-    kept
-}
 
-pub(crate) fn custom_postgres_snapshot(
-    base: PostgresSnapshotConfig,
-    overlay: Option<PostgresSnapshotConfig>,
-    layer: ConfigSourceLayer,
-    location: &str,
-    provider_enabled_in_base: bool,
-    sink: &mut RatchetSink,
-) -> PostgresSnapshotConfig {
-    sink.touch("postgres_snapshot");
-    let base_target_enabled = !base.database.is_empty();
-    let kept = ratchet_provider_target(
-        &base,
-        overlay.as_ref(),
-        layer,
-        provider_enabled_in_base,
-        base_target_enabled,
-    );
-    if is_project(layer)
-        && let Some(PostgresSnapshotConfig {
-            database,
-            host,
-            port,
-            user,
-        }) = overlay
-    {
-        sink.warn(
-            "postgres_snapshot.database",
-            database,
-            kept.database.clone(),
-            location,
+    pub(crate) fn custom_postgres_snapshot(
+        &mut self,
+        base: PostgresSnapshotConfig,
+        overlay: Option<PostgresSnapshotConfig>,
+        base_snapshot_policy: SnapshotPolicy,
+        base_auto_snapshot: bool,
+    ) -> PostgresSnapshotConfig {
+        let provider_enabled_in_base = provider_enabled(base_snapshot_policy, base_auto_snapshot);
+        self.touch("postgres_snapshot");
+        let base_target_enabled = !base.database.is_empty();
+        let kept = ratchet_provider_target(
+            &base,
+            overlay.as_ref(),
+            self.layer(),
+            provider_enabled_in_base,
+            base_target_enabled,
         );
-        sink.warn("postgres_snapshot.host", host, kept.host.clone(), location);
-        sink.warn(
-            "postgres_snapshot.port",
-            port.to_string(),
-            kept.port.to_string(),
-            location,
-        );
-        sink.warn("postgres_snapshot.user", user, kept.user.clone(), location);
+        if self.is_project()
+            && let Some(PostgresSnapshotConfig {
+                database,
+                host,
+                port,
+                user,
+            }) = overlay
+        {
+            self.warn(
+                "postgres_snapshot.database",
+                database,
+                kept.database.clone(),
+            );
+            self.warn("postgres_snapshot.host", host, kept.host.clone());
+            self.warn(
+                "postgres_snapshot.port",
+                port.to_string(),
+                kept.port.to_string(),
+            );
+            self.warn("postgres_snapshot.user", user, kept.user.clone());
+        }
+        kept
     }
-    kept
-}
 
-pub(crate) fn custom_mysql_snapshot(
-    base: MysqlSnapshotConfig,
-    overlay: Option<MysqlSnapshotConfig>,
-    layer: ConfigSourceLayer,
-    location: &str,
-    provider_enabled_in_base: bool,
-    sink: &mut RatchetSink,
-) -> MysqlSnapshotConfig {
-    sink.touch("mysql_snapshot");
-    let base_target_enabled = !base.database.is_empty();
-    let kept = ratchet_provider_target(
-        &base,
-        overlay.as_ref(),
-        layer,
-        provider_enabled_in_base,
-        base_target_enabled,
-    );
-    if is_project(layer)
-        && let Some(MysqlSnapshotConfig {
-            database,
-            host,
-            port,
-            user,
-        }) = overlay
-    {
-        sink.warn(
-            "mysql_snapshot.database",
-            database,
-            kept.database.clone(),
-            location,
+    pub(crate) fn custom_mysql_snapshot(
+        &mut self,
+        base: MysqlSnapshotConfig,
+        overlay: Option<MysqlSnapshotConfig>,
+        base_snapshot_policy: SnapshotPolicy,
+        base_auto_snapshot: bool,
+    ) -> MysqlSnapshotConfig {
+        let provider_enabled_in_base = provider_enabled(base_snapshot_policy, base_auto_snapshot);
+        self.touch("mysql_snapshot");
+        let base_target_enabled = !base.database.is_empty();
+        let kept = ratchet_provider_target(
+            &base,
+            overlay.as_ref(),
+            self.layer(),
+            provider_enabled_in_base,
+            base_target_enabled,
         );
-        sink.warn("mysql_snapshot.host", host, kept.host.clone(), location);
-        sink.warn(
-            "mysql_snapshot.port",
-            port.to_string(),
-            kept.port.to_string(),
-            location,
-        );
-        sink.warn("mysql_snapshot.user", user, kept.user.clone(), location);
+        if self.is_project()
+            && let Some(MysqlSnapshotConfig {
+                database,
+                host,
+                port,
+                user,
+            }) = overlay
+        {
+            self.warn("mysql_snapshot.database", database, kept.database.clone());
+            self.warn("mysql_snapshot.host", host, kept.host.clone());
+            self.warn(
+                "mysql_snapshot.port",
+                port.to_string(),
+                kept.port.to_string(),
+            );
+            self.warn("mysql_snapshot.user", user, kept.user.clone());
+        }
+        kept
     }
-    kept
 }

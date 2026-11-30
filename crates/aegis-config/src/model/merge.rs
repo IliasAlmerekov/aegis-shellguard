@@ -1,5 +1,5 @@
 use super::partial::PartialConfig;
-use super::ratchet::{self, Ratchet, RatchetSink, SecurityRatchetWarning, provider_enabled};
+use super::ratchet::{RatchetSink, SecurityRatchetWarning, bool_true_is_stricter};
 use super::{
     AegisConfig, ConfigSourceLayer, most_restrictive_allowlist_override_level,
     most_restrictive_ci_policy, most_restrictive_mode, most_restrictive_snapshot_policy,
@@ -32,7 +32,7 @@ impl AegisConfig {
         layer: ConfigSourceLayer,
         location: &str,
     ) -> (Self, RatchetSink) {
-        let mut sink = RatchetSink::default();
+        let mut sink = RatchetSink::new(layer, location);
 
         let Self {
             config_version: base_config_version,
@@ -98,188 +98,133 @@ impl AegisConfig {
         let req_max_file_size_bytes = req_audit.max_file_size_bytes;
         let req_retention_files = req_audit.retention_files;
 
-        let custom_pattern_count = req_custom_patterns.len();
-        let allowlist_count = req_allowlist.len();
-        let blocklist_count = req_blocklist.len();
+        let (custom_patterns, custom_pattern_layers) = sink.append(
+            "custom_patterns",
+            base_custom_patterns,
+            base_custom_pattern_layers,
+            req_custom_patterns,
+        );
+        let (allowlist, allowlist_layers) = sink.append(
+            "allow",
+            base_allowlist,
+            base_allowlist_layers,
+            req_allowlist,
+        );
+        let (blocklist, blocklist_layers) = sink.append(
+            "block",
+            base_blocklist,
+            base_blocklist_layers,
+            req_blocklist,
+        );
 
-        sink.touch("custom_patterns");
-        let custom_patterns = ratchet::append(base_custom_patterns, req_custom_patterns);
-        let custom_pattern_layers =
-            ratchet::Provenance::appended(base_custom_pattern_layers, layer, custom_pattern_count);
-
-        sink.touch("allow");
-        let allowlist = ratchet::append(base_allowlist, req_allowlist);
-        let allowlist_layers =
-            ratchet::Provenance::appended(base_allowlist_layers, layer, allowlist_count);
-
-        sink.touch("block");
-        let blocklist = ratchet::append(base_blocklist, req_blocklist);
-        let blocklist_layers =
-            ratchet::Provenance::appended(base_blocklist_layers, layer, blocklist_count);
-
-        let mode = ratchet::Tighten::new(most_restrictive_mode, ratchet::format_debug)
-            .merge("mode", base_mode, req_mode, layer, location, &mut sink);
-        let allowlist_override_level = ratchet::Tighten::new(
-            most_restrictive_allowlist_override_level,
-            ratchet::format_debug,
-        )
-        .merge(
+        let mode = sink.tighten("mode", base_mode, req_mode, most_restrictive_mode);
+        let allowlist_override_level = sink.tighten(
             "allowlist_override_level",
             base_allowlist_override_level,
             req_allowlist_override_level,
-            layer,
-            location,
-            &mut sink,
+            most_restrictive_allowlist_override_level,
         );
-        let snapshot_policy =
-            ratchet::Tighten::new(most_restrictive_snapshot_policy, ratchet::format_debug).merge(
-                "snapshot_policy",
-                base_snapshot_policy,
-                req_snapshot_policy,
-                layer,
-                location,
-                &mut sink,
-            );
-        let ci_policy = ratchet::Tighten::new(most_restrictive_ci_policy, ratchet::format_debug)
-            .merge(
-                "ci_policy",
-                base_ci_policy,
-                req_ci_policy,
-                layer,
-                location,
-                &mut sink,
-            );
+        let snapshot_policy = sink.tighten(
+            "snapshot_policy",
+            base_snapshot_policy,
+            req_snapshot_policy,
+            most_restrictive_snapshot_policy,
+        );
+        let ci_policy = sink.tighten(
+            "ci_policy",
+            base_ci_policy,
+            req_ci_policy,
+            most_restrictive_ci_policy,
+        );
 
-        let auto_snapshot_git =
-            ratchet::Tighten::new(ratchet::bool_true_is_stricter, ratchet::format_display).merge(
-                "auto_snapshot_git",
-                base_auto_snapshot_git,
-                req_auto_snapshot_git,
-                layer,
-                location,
-                &mut sink,
-            );
-        let auto_snapshot_docker =
-            ratchet::Tighten::new(ratchet::bool_true_is_stricter, ratchet::format_display).merge(
-                "auto_snapshot_docker",
-                base_auto_snapshot_docker,
-                req_auto_snapshot_docker,
-                layer,
-                location,
-                &mut sink,
-            );
-        let auto_snapshot_postgres =
-            ratchet::Tighten::new(ratchet::bool_true_is_stricter, ratchet::format_display).merge(
-                "auto_snapshot_postgres",
-                base_auto_snapshot_postgres,
-                req_auto_snapshot_postgres,
-                layer,
-                location,
-                &mut sink,
-            );
-        let auto_snapshot_mysql =
-            ratchet::Tighten::new(ratchet::bool_true_is_stricter, ratchet::format_display).merge(
-                "auto_snapshot_mysql",
-                base_auto_snapshot_mysql,
-                req_auto_snapshot_mysql,
-                layer,
-                location,
-                &mut sink,
-            );
-        let auto_snapshot_supabase =
-            ratchet::Tighten::new(ratchet::bool_true_is_stricter, ratchet::format_display).merge(
-                "auto_snapshot_supabase",
-                base_auto_snapshot_supabase,
-                req_auto_snapshot_supabase,
-                layer,
-                location,
-                &mut sink,
-            );
-        let auto_snapshot_sqlite =
-            ratchet::Tighten::new(ratchet::bool_true_is_stricter, ratchet::format_display).merge(
-                "auto_snapshot_sqlite",
-                base_auto_snapshot_sqlite,
-                req_auto_snapshot_sqlite,
-                layer,
-                location,
-                &mut sink,
-            );
+        let auto_snapshot_git = sink.tighten(
+            "auto_snapshot_git",
+            base_auto_snapshot_git,
+            req_auto_snapshot_git,
+            bool_true_is_stricter,
+        );
+        let auto_snapshot_docker = sink.tighten(
+            "auto_snapshot_docker",
+            base_auto_snapshot_docker,
+            req_auto_snapshot_docker,
+            bool_true_is_stricter,
+        );
+        let auto_snapshot_postgres = sink.tighten(
+            "auto_snapshot_postgres",
+            base_auto_snapshot_postgres,
+            req_auto_snapshot_postgres,
+            bool_true_is_stricter,
+        );
+        let auto_snapshot_mysql = sink.tighten(
+            "auto_snapshot_mysql",
+            base_auto_snapshot_mysql,
+            req_auto_snapshot_mysql,
+            bool_true_is_stricter,
+        );
+        let auto_snapshot_supabase = sink.tighten(
+            "auto_snapshot_supabase",
+            base_auto_snapshot_supabase,
+            req_auto_snapshot_supabase,
+            bool_true_is_stricter,
+        );
+        let auto_snapshot_sqlite = sink.tighten(
+            "auto_snapshot_sqlite",
+            base_auto_snapshot_sqlite,
+            req_auto_snapshot_sqlite,
+            bool_true_is_stricter,
+        );
 
-        let postgres_snapshot = ratchet::custom_postgres_snapshot(
+        let postgres_snapshot = sink.custom_postgres_snapshot(
             base_postgres_snapshot,
             req_postgres_snapshot,
-            layer,
-            location,
-            provider_enabled(base_snapshot_policy, base_auto_snapshot_postgres),
-            &mut sink,
+            base_snapshot_policy,
+            base_auto_snapshot_postgres,
         );
-        let mysql_snapshot = ratchet::custom_mysql_snapshot(
+        let mysql_snapshot = sink.custom_mysql_snapshot(
             base_mysql_snapshot,
             req_mysql_snapshot,
-            layer,
-            location,
-            provider_enabled(base_snapshot_policy, base_auto_snapshot_mysql),
-            &mut sink,
+            base_snapshot_policy,
+            base_auto_snapshot_mysql,
         );
-        let supabase_snapshot = ratchet::custom_supabase_snapshot(
+        let supabase_snapshot = sink.custom_supabase_snapshot(
             base_supabase_snapshot,
             req_supabase_snapshot,
-            layer,
-            location,
-            provider_enabled(base_snapshot_policy, base_auto_snapshot_supabase),
-            &mut sink,
+            base_snapshot_policy,
+            base_auto_snapshot_supabase,
         );
-        let sqlite_snapshot_path = ratchet::custom_sqlite_snapshot(
+        let sqlite_snapshot_path = sink.custom_sqlite_snapshot(
             base_sqlite_snapshot_path,
             req_sqlite_snapshot_path,
-            layer,
-            location,
-            provider_enabled(base_snapshot_policy, base_auto_snapshot_sqlite),
-            &mut sink,
+            base_snapshot_policy,
+            base_auto_snapshot_sqlite,
         );
-        let docker_scope = ratchet::custom_docker_scope(
+        let docker_scope = sink.custom_docker_scope(
             base_docker_scope,
             req_docker_scope,
-            layer,
-            location,
-            provider_enabled(base_snapshot_policy, base_auto_snapshot_docker),
-            &mut sink,
+            base_snapshot_policy,
+            base_auto_snapshot_docker,
         );
 
-        let rules = ratchet::custom_rules(base_rules, req_rules, layer, location, &mut sink);
+        let rules = sink.custom_rules(base_rules, req_rules);
 
-        let audit = ratchet::merge_audit(base_audit, req_audit, layer, location, &mut sink);
-        let audit_max_file_size_bytes_source = ratchet::Provenance::scalar_source(
+        let audit = sink.merge_audit(base_audit, req_audit);
+        let audit_max_file_size_bytes_source = sink.scalar_source(
             base_audit_max_file_size_bytes_source,
             req_max_file_size_bytes,
             audit.max_file_size_bytes,
-            layer,
         );
-        let audit_retention_files_source = ratchet::Provenance::scalar_source(
+        let audit_retention_files_source = sink.scalar_source(
             base_audit_retention_files_source,
             req_retention_files,
             audit.retention_files,
-            layer,
         );
 
-        let sandbox = ratchet::merge_sandbox(base_sandbox, req_sandbox, layer, location, &mut sink);
-        let prune = ratchet::merge_prune(base_prune, req_prune, layer, location, &mut sink);
-        let language_analysis = ratchet::merge_language_analysis(
-            base_language_analysis,
-            req_language_analysis,
-            layer,
-            location,
-            &mut sink,
-        );
+        let sandbox = sink.merge_sandbox(base_sandbox, req_sandbox);
+        let prune = sink.merge_prune(base_prune, req_prune);
+        let language_analysis =
+            sink.merge_language_analysis(base_language_analysis, req_language_analysis);
 
-        let config_version = ratchet::Unratcheted::new().merge(
-            "config_version",
-            base_config_version,
-            req_config_version,
-            layer,
-            location,
-            &mut sink,
-        );
+        let config_version = sink.take("config_version", base_config_version, req_config_version);
 
         let config = Self {
             config_version,
