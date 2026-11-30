@@ -81,6 +81,10 @@ fn test_prune_default_shows_dry_run_preview() {
         stdout.contains(&snapshot_id),
         "default prune must name the candidate id: stdout=\n{stdout}"
     );
+    assert!(
+        !stdout.contains("prune is currently disabled"),
+        "an enabled prune policy must not print the disabled note: stdout=\n{stdout}"
+    );
 }
 
 #[test]

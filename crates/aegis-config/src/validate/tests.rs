@@ -54,6 +54,22 @@ fn scanner_attributes_the_layer_that_completes_the_conflict() {
 }
 
 #[test]
+fn scanner_without_layer_provenance_reports_the_scanner_error() {
+    let config = AegisConfig {
+        custom_patterns: vec![
+            user_pattern("USR-DUP", "custom-alpha-only-pattern"),
+            user_pattern("USR-DUP", "custom-beta-only-pattern"),
+        ],
+        ..AegisConfig::defaults()
+    };
+
+    assert!(matches!(
+        config.scanner(),
+        Err(super::ScannerSetupError::Scanner(_))
+    ));
+}
+
+#[test]
 fn validate_reports_warning_for_broad_rule_without_scope() {
     let config = AegisConfig {
         allowlist: vec![AllowlistRule {
