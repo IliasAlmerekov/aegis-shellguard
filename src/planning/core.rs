@@ -4,7 +4,7 @@ use crate::planning::CwdState;
 use crate::planning::git_target::{GitTargetPlan, GitTargetUnresolved};
 use crate::planning::prepare::PreparedPlanner;
 use crate::planning::types::{DecisionContext, InterceptionPlan, PlanningOutcome};
-use crate::runtime::RuntimeContext;
+use crate::runtime::{CommandFacts, RuntimeContext};
 use aegis_policy::{
     ExecutionTransport, PolicyAllowlistResult, PolicyBlocklistResult, PolicyCiState,
     PolicyConfigFlags, PolicyExecutionContext, PolicyInput, evaluate_policy,
@@ -40,16 +40,14 @@ pub async fn plan_with_context_async(
     context: &RuntimeContext,
     request: PlanningRequest<'_>,
 ) -> PlanningOutcome {
-    let assessment = context
-        .assess_with_language_analysis_async_in_cwd(
+    let facts = context
+        .command_facts_async(
             request.command,
             analysis_cwd(&request.cwd_state),
+            request.cwd_state.path(),
         )
         .await;
-    let allowlist_match =
-        context.allowlist_match_for_command(request.command, request.cwd_state.path());
-    let blocklist_match = context.is_blocked_for_command(request.command, request.cwd_state.path());
-    let backstop = recovery_backstop_applies(&assessment, context.config().snapshot_policy);
+    let backstop = recovery_backstop_applies(&facts.assessment, context.config().snapshot_policy);
     let mut applicable_snapshot_plugins = match (&request.cwd_state, backstop) {
         (CwdState::Resolved(path), true) => context.applicable_snapshot_plugins_async(path).await,
         _ => Vec::new(),
@@ -58,7 +56,7 @@ pub async fn plan_with_context_async(
     let mut git_targets = GitTargetPlan::default();
     let mut opportunistic_dirs = Vec::new();
     if backstop {
-        let report = context.git_stage_report(request.command, &assessment);
+        let report = context.git_stage_report(request.command, &facts.assessment);
         (git_targets, opportunistic_dirs) = GitTargetPlan::resolve(&report, &request.cwd_state);
     }
     if backstop && matches!(request.cwd_state, CwdState::Resolved(_)) {
@@ -118,9 +116,7 @@ pub async fn plan_with_context_async(
     build_planning_outcome(
         context,
         request,
-        assessment,
-        allowlist_match,
-        blocklist_match,
+        facts,
         applicable_snapshot_plugins,
         git_targets,
     )
@@ -145,14 +141,12 @@ fn analysis_cwd(cwd_state: &CwdState) -> crate::analysis::AnalysisCwd<'_> {
 fn build_planning_outcome(
     context: &RuntimeContext,
     request: PlanningRequest<'_>,
-    assessment: aegis_types::Assessment,
-    allowlist_match: Option<aegis_config::AllowlistMatch>,
-    blocklist_match: bool,
+    facts: CommandFacts,
     applicable_snapshot_plugins: Vec<&'static str>,
     git_targets: GitTargetPlan,
 ) -> PlanningOutcome {
     let recovery_opt_out = recovery_opted_out(
-        &assessment,
+        &facts.assessment,
         context.config().mode,
         context.config().snapshot_policy,
     );
@@ -161,14 +155,14 @@ fn build_planning_outcome(
         request.transport,
         request.ci_detected,
         request.cwd_state,
-        allowlist_match,
+        facts.allowlist_match,
         applicable_snapshot_plugins,
     )
     .with_git_targets(git_targets)
     .with_recovery_opt_out(recovery_opt_out);
 
     let policy_decision = evaluate_policy(PolicyInput {
-        assessment: &assessment,
+        assessment: &facts.assessment,
         mode: decision_context.mode(),
         ci_state: PolicyCiState {
             detected: decision_context.ci_detected(),
@@ -177,7 +171,7 @@ fn build_planning_outcome(
             matched: decision_context.allowlist_match().is_some(),
         },
         blocklist: PolicyBlocklistResult {
-            matched: blocklist_match,
+            matched: facts.blocked,
         },
         config_flags: PolicyConfigFlags {
             ci_policy: context.config().ci_policy,
@@ -188,11 +182,11 @@ fn build_planning_outcome(
             transport: decision_context.transport(),
             applicable_snapshot_plugins: decision_context.applicable_snapshot_plugins(),
         },
-        rules: context.evaluate_policy_rules(request.command),
+        rules: facts.policy_rules,
     });
 
     PlanningOutcome::Planned(InterceptionPlan::from_policy(
-        assessment,
+        facts.assessment,
         decision_context,
         policy_decision,
     ))

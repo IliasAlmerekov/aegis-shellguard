@@ -7,7 +7,7 @@ use aegis_types::SandboxStatus;
 use clap::Parser;
 
 use crate::{Cli, EXIT_INTERNAL};
-pub(crate) use aegis::runtime::shell::{resolve_shell, same_file};
+pub(crate) use aegis::watch::shell::{resolve_shell, same_file};
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct ShellLaunchOptions {
