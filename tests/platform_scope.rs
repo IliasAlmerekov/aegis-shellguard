@@ -44,7 +44,7 @@ fn sandbox_crate_should_not_dispatch_to_native_windows_module() {
 }
 
 #[test]
-fn shell_compat_should_not_execute_native_windows_shells() {
+fn runtime_should_not_execute_native_windows_shells() {
     let sandbox_rs = read("src/runtime/sandbox.rs");
 
     assert!(

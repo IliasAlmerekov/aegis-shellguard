@@ -262,4 +262,12 @@ mod status_tests {
             SandboxStatus::NotAttempted
         );
     }
+
+    #[test]
+    fn prepare_shell_runs_direct_without_sandbox_config() {
+        let (prepared, status) =
+            super::prepare_shell(None, std::path::Path::new("/bin/sh"), &[]).unwrap();
+        assert!(matches!(prepared, super::PreparedShellCommand::Direct(_)));
+        assert_eq!(status, SandboxStatus::NotConfigured);
+    }
 }

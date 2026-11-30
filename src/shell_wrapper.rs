@@ -101,9 +101,12 @@ fn run_shell_text_outcome(
 ) -> i32 {
     let exit_code = match outcome {
         PlanningOutcome::SetupFailure(plan) => report_setup_failure(&plan),
-        PlanningOutcome::Planned(plan) => {
-            crate::execution::run_planned_shell_command(handle, cmd, prepared, &plan, launch)
-        }
+        PlanningOutcome::Planned(plan) => match prepared {
+            PreparedPlanner::Ready(context) => {
+                crate::execution::run_planned_shell_command(handle, cmd, context, &plan, launch)
+            }
+            PreparedPlanner::SetupFailure(failure) => report_setup_failure(failure),
+        },
     };
 
     maybe_offer_update_notice();
