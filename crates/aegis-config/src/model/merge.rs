@@ -1,5 +1,5 @@
 use super::partial::PartialConfig;
-use super::ratchet::{self, Ratchet, RatchetContext, RatchetSink, SecurityRatchetWarning};
+use super::ratchet::{self, Ratchet, RatchetSink, SecurityRatchetWarning, provider_enabled};
 use super::{
     AegisConfig, ConfigSourceLayer, most_restrictive_allowlist_override_level,
     most_restrictive_ci_policy, most_restrictive_mode, most_restrictive_snapshot_policy,
@@ -33,7 +33,6 @@ impl AegisConfig {
         location: &str,
     ) -> (Self, RatchetSink) {
         let mut sink = RatchetSink::default();
-        let ctx = RatchetContext::compute(&base);
 
         let Self {
             config_version: base_config_version,
@@ -211,7 +210,7 @@ impl AegisConfig {
             req_postgres_snapshot,
             layer,
             location,
-            ctx.postgres_enabled,
+            provider_enabled(base_snapshot_policy, base_auto_snapshot_postgres),
             &mut sink,
         );
         let mysql_snapshot = ratchet::custom_mysql_snapshot(
@@ -219,7 +218,7 @@ impl AegisConfig {
             req_mysql_snapshot,
             layer,
             location,
-            ctx.mysql_enabled,
+            provider_enabled(base_snapshot_policy, base_auto_snapshot_mysql),
             &mut sink,
         );
         let supabase_snapshot = ratchet::custom_supabase_snapshot(
@@ -227,7 +226,7 @@ impl AegisConfig {
             req_supabase_snapshot,
             layer,
             location,
-            ctx.supabase_enabled,
+            provider_enabled(base_snapshot_policy, base_auto_snapshot_supabase),
             &mut sink,
         );
         let sqlite_snapshot_path = ratchet::custom_sqlite_snapshot(
@@ -235,7 +234,7 @@ impl AegisConfig {
             req_sqlite_snapshot_path,
             layer,
             location,
-            ctx.sqlite_enabled,
+            provider_enabled(base_snapshot_policy, base_auto_snapshot_sqlite),
             &mut sink,
         );
         let docker_scope = ratchet::custom_docker_scope(
@@ -243,7 +242,7 @@ impl AegisConfig {
             req_docker_scope,
             layer,
             location,
-            ctx.docker_enabled,
+            provider_enabled(base_snapshot_policy, base_auto_snapshot_docker),
             &mut sink,
         );
 
