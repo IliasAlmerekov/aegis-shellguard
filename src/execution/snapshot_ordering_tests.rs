@@ -26,9 +26,10 @@ fn effect_opaque_non_danger_plan_requests_recovery_snapshot() {
     config.snapshot_policy = SnapshotPolicy::Selective;
     config.auto_snapshot_git = false;
     config.auto_snapshot_docker = false;
-    let context = RuntimeContext::new(config, test_handle()).unwrap();
+    let handle = test_handle();
+    let context = RuntimeContext::new(config, handle.clone()).unwrap();
 
-    let outcome = aegis::planning::plan_with_context(
+    let outcome = handle.block_on(aegis::planning::plan_with_context_async(
         &context,
         PlanningRequest {
             command: "sh ./cleanup.sh",
@@ -36,7 +37,7 @@ fn effect_opaque_non_danger_plan_requests_recovery_snapshot() {
             transport: ExecutionTransport::Shell,
             ci_detected: false,
         },
-    );
+    ));
 
     let PlanningOutcome::Planned(plan) = outcome else {
         panic!("effect-opaque command must produce a plan");
@@ -109,7 +110,8 @@ fn unavailable_cwd_cannot_persist_shell_rules() {
             |line| line == "warning: cannot persist block rule: working directory unavailable"
         ));
     } else {
-        let context = RuntimeContext::new(AegisConfig::default(), test_handle()).unwrap();
+        let handle = test_handle();
+        let context = RuntimeContext::new(AegisConfig::default(), handle.clone()).unwrap();
         let prepared = aegis::planning::PreparedPlanner::Ready(Box::new(context));
         let renderer = aegis_tui::TestRenderer::new();
         for decision in [
@@ -117,12 +119,14 @@ fn unavailable_cwd_cannot_persist_shell_rules() {
             aegis_tui::PromptDecision::Approve,
             aegis_tui::PromptDecision::DenyAlways,
         ] {
-            let PlanningOutcome::Planned(plan) = prepared.plan(PlanningRequest {
-                command: "git stash clear",
-                cwd_state: CwdState::Unavailable,
-                transport: ExecutionTransport::Shell,
-                ci_detected: false,
-            }) else {
+            let PlanningOutcome::Planned(plan) =
+                handle.block_on(prepared.plan_async(PlanningRequest {
+                    command: "git stash clear",
+                    cwd_state: CwdState::Unavailable,
+                    transport: ExecutionTransport::Shell,
+                    ci_detected: false,
+                }))
+            else {
                 panic!("expected plan")
             };
             renderer.set_confirmation_decision(decision);
@@ -188,14 +192,17 @@ fn unavailable_cwd_denies_unattended_shell_without_snapshot_plugin() {
             expires_at: None,
             reason: "test".into(),
         });
-        let context = RuntimeContext::new(config, test_handle()).unwrap();
+        let handle = test_handle();
+        let context = RuntimeContext::new(config, handle.clone()).unwrap();
         let prepared = aegis::planning::PreparedPlanner::Ready(Box::new(context));
-        let PlanningOutcome::Planned(plan) = prepared.plan(PlanningRequest {
-            command: &command,
-            cwd_state: CwdState::Unavailable,
-            transport: ExecutionTransport::Shell,
-            ci_detected: false,
-        }) else {
+        let PlanningOutcome::Planned(plan) =
+            handle.block_on(prepared.plan_async(PlanningRequest {
+                command: &command,
+                cwd_state: CwdState::Unavailable,
+                transport: ExecutionTransport::Shell,
+                ci_detected: false,
+            }))
+        else {
             panic!("expected plan")
         };
         assert_eq!(plan.execution_disposition(), ExecutionDisposition::Execute);

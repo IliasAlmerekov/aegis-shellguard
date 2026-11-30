@@ -9,7 +9,7 @@ use tempfile::TempDir;
 use crate::planning::CwdState;
 use crate::planning::git_target::{GitTarget, GitTargetUnresolved};
 use crate::planning::types::{PlanningOutcome, SnapshotPlan};
-use crate::planning::{PlanningRequest, plan_with_context};
+use crate::planning::{PlanningRequest, plan_with_context_async};
 use crate::runtime::RuntimeContext;
 use crate::test_git::git_init;
 
@@ -70,7 +70,7 @@ fn plan_with_mode(
     let outcome = std::thread::scope(|scope| {
         scope
             .spawn(|| {
-                plan_with_context(
+                rt.handle().block_on(plan_with_context_async(
                     &context,
                     PlanningRequest {
                         command,
@@ -78,7 +78,7 @@ fn plan_with_mode(
                         transport: ExecutionTransport::Shell,
                         ci_detected: false,
                     },
-                )
+                ))
             })
             .join()
             .unwrap()
@@ -686,7 +686,7 @@ fn docker_and_database_providers_keep_using_the_process_cwd_after_cd() {
         let outcome = std::thread::scope(|scope| {
             scope
                 .spawn(|| {
-                    plan_with_context(
+                    rt.handle().block_on(plan_with_context_async(
                         &context,
                         PlanningRequest {
                             command,
@@ -694,7 +694,7 @@ fn docker_and_database_providers_keep_using_the_process_cwd_after_cd() {
                             transport: ExecutionTransport::Shell,
                             ci_detected: false,
                         },
-                    )
+                    ))
                 })
                 .join()
                 .unwrap()

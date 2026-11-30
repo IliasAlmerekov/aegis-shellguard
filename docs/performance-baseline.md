@@ -385,7 +385,7 @@ command) and therefore the most sensitive to host differences.
 
 ### Router planning (`benches/router_bench.rs`)
 
-Four rows time one `PreparedPlanner::plan()` call, the work `aegis --output
+Four rows time one `PreparedPlanner::plan_async()` call, the work `aegis --output
 json -c` does once the runtime context exists. They were added when #437
 made the router walk every segment of a compound command instead of only the
 first one.
@@ -410,7 +410,7 @@ capture from 2026-09-24:
 | `evaluate_safe_compound_gh_pr_create` | 589 µs | 1,200,000 | 1.5 ms |
 | `evaluate_long_chain_50_echo` | 317 µs | 650,000 | 813 µs |
 
-No row carries `budget_ns`. `plan()` includes one `assess()` call per routed
+No row carries `budget_ns`. `plan_async()` includes one `assess()` call per routed
 command, but it has no published per-call budget of its own, so these rows
 gate regressions only. The bench also records `route_*` results and the
 remaining `evaluate_*` fixtures, which no policy row reads.
