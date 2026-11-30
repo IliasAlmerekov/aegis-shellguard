@@ -5,7 +5,7 @@ use time::OffsetDateTime;
 
 use aegis_types::{Category, Pattern, PatternSource, PolicyRuleDecision, RiskLevel};
 
-use super::AuditIntegrityMode;
+use super::{AuditIntegrityMode, ConfigSourceLayer};
 use crate::error::ConfigError;
 
 type Result<T> = std::result::Result<T, ConfigError>;
@@ -284,7 +284,7 @@ impl Default for LanguageAnalysisConfig {
     }
 }
 
-pub(super) fn validate_trusted_aliases(aliases: &[TrustedAlias]) -> Result<()> {
+pub(crate) fn validate_trusted_aliases(aliases: &[TrustedAlias]) -> Result<()> {
     let mut seen_aliases = std::collections::HashSet::with_capacity(aliases.len());
     for entry in aliases {
         if entry.alias.trim().is_empty() || entry.canonical.trim().is_empty() {
@@ -310,9 +310,122 @@ pub(super) fn validate_trusted_aliases(aliases: &[TrustedAlias]) -> Result<()> {
     Ok(())
 }
 
+pub fn validate_policy_rules(
+    rules: &[PolicyRule],
+) -> std::result::Result<(), (usize, ConfigError)> {
+    for (index, rule) in rules.iter().enumerate() {
+        if rule.pattern.is_empty() {
+            return Err((
+                index,
+                ConfigError::Config("pattern must not be empty".to_string()),
+            ));
+        }
+
+        for example in &rule.match_examples {
+            let tokens: Vec<&str> = example.split_whitespace().collect();
+            if !policy_pattern_matches(&rule.pattern, &tokens) {
+                return Err((
+                    index,
+                    ConfigError::Config(format!(
+                        "match_example `{example}` does not match the rule pattern"
+                    )),
+                ));
+            }
+        }
+
+        for example in &rule.not_match_examples {
+            let tokens: Vec<&str> = example.split_whitespace().collect();
+            if policy_pattern_matches(&rule.pattern, &tokens) {
+                return Err((
+                    index,
+                    ConfigError::Config(format!(
+                        "not_match_example `{example}` unexpectedly matches the rule pattern"
+                    )),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+pub fn policy_pattern_matches(pattern: &[PolicyPatternToken], cmd_tokens: &[&str]) -> bool {
+    if pattern.is_empty() {
+        return false;
+    }
+    if pattern.len() > cmd_tokens.len() {
+        return false;
+    }
+    pattern
+        .iter()
+        .zip(cmd_tokens.iter())
+        .all(|(pat, tok)| match pat {
+            PolicyPatternToken::Single(s) => s == tok,
+            PolicyPatternToken::Alts(alts) => alts.iter().any(|a| a == tok),
+        })
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LayeredAllowlistRule {
+    pub rule: AllowlistRule,
+    pub source_layer: ConfigSourceLayer,
+}
+
+impl LayeredAllowlistRule {
+    pub fn global(rule: AllowlistRule) -> Self {
+        Self {
+            rule,
+            source_layer: ConfigSourceLayer::Global,
+        }
+    }
+
+    pub fn project(rule: AllowlistRule) -> Self {
+        Self {
+            rule,
+            source_layer: ConfigSourceLayer::Project,
+        }
+    }
+}
+
+impl From<AllowlistRule> for LayeredAllowlistRule {
+    fn from(rule: AllowlistRule) -> Self {
+        Self::project(rule)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LayeredBlocklistRule {
+    pub rule: BlockRule,
+    pub source_layer: ConfigSourceLayer,
+}
+
+impl LayeredBlocklistRule {
+    pub fn global(rule: BlockRule) -> Self {
+        Self {
+            rule,
+            source_layer: ConfigSourceLayer::Global,
+        }
+    }
+
+    pub fn project(rule: BlockRule) -> Self {
+        Self {
+            rule,
+            source_layer: ConfigSourceLayer::Project,
+        }
+    }
+}
+
+impl From<BlockRule> for LayeredBlocklistRule {
+    fn from(rule: BlockRule) -> Self {
+        Self::project(rule)
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{PolicyPatternToken, PolicyRule, PolicyRuleDecision, WhenClause};
+    use super::{
+        PolicyPatternToken, PolicyRule, PolicyRuleDecision, WhenClause, policy_pattern_matches,
+        validate_policy_rules,
+    };
 
     #[test]
     fn test_policy_rule_deserializes_with_single_tokens() {
@@ -398,7 +511,6 @@ decision = "block"
         match result {
             Err(_) => {}
             Ok(rule) => {
-                use crate::validate::validate_policy_rules;
                 let validation = validate_policy_rules(&[rule]);
                 assert!(
                     validation.is_err(),
@@ -406,5 +518,66 @@ decision = "block"
                 );
             }
         }
+    }
+
+    fn single(s: &str) -> PolicyPatternToken {
+        PolicyPatternToken::Single(s.to_string())
+    }
+
+    fn alts(v: &[&str]) -> PolicyPatternToken {
+        PolicyPatternToken::Alts(v.iter().map(|s| s.to_string()).collect())
+    }
+
+    #[test]
+    fn empty_pattern_never_matches() {
+        assert!(!policy_pattern_matches(&[], &["git", "push"]));
+    }
+
+    #[test]
+    fn pattern_longer_than_tokens_does_not_match() {
+        assert!(!policy_pattern_matches(
+            &[single("git"), single("push")],
+            &["git"]
+        ));
+    }
+
+    #[test]
+    fn exact_prefix_matches() {
+        assert!(policy_pattern_matches(
+            &[single("git"), single("push")],
+            &["git", "push", "origin", "main"]
+        ));
+    }
+
+    #[test]
+    fn exact_case_required_for_single_tokens() {
+        assert!(!policy_pattern_matches(
+            &[single("Git"), single("Push")],
+            &["git", "push"]
+        ));
+        assert!(!policy_pattern_matches(
+            &[single("git"), single("push")],
+            &["Git", "Push"]
+        ));
+    }
+
+    #[test]
+    fn alts_matches_any_exact_alternative() {
+        assert!(policy_pattern_matches(
+            &[single("git"), single("push"), alts(&["--force", "-f"])],
+            &["git", "push", "--force"]
+        ));
+        assert!(policy_pattern_matches(
+            &[single("git"), single("push"), alts(&["--force", "-f"])],
+            &["git", "push", "-f"]
+        ));
+    }
+
+    #[test]
+    fn alts_case_sensitive() {
+        assert!(!policy_pattern_matches(
+            &[single("git"), single("push"), alts(&["--force", "-f"])],
+            &["git", "push", "--Force"]
+        ));
     }
 }

@@ -5,7 +5,7 @@ use crate::error::ConfigError;
 
 use super::AegisConfig;
 
-pub(super) const PROJECT_CONFIG_FILE: &str = ".aegis.toml";
+pub(crate) const PROJECT_CONFIG_FILE: &str = ".aegis.toml";
 
 const INIT_TEMPLATE: &str = r#"# Aegis project configuration.
 config_version = 1 # Schema version. An omitted value means the current version.

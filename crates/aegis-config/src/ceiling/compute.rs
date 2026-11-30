@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 use super::workspace::{
     ResolverInputs, WorkspaceResolution, WorkspaceUnresolvedReason, resolve_workspace_with,
 };
-use super::{CeilingLayer, WriteRoot, contains, has_parent_dir, intersect};
-use crate::model::SandboxSettings;
+use crate::model::{SandboxSettings, WriteRoot, contains, has_parent_dir, intersect};
+use aegis_types::CeilingLayer;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CeilingOmitReason {

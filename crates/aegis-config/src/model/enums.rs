@@ -12,3 +12,9 @@ pub enum AuditIntegrityMode {
     #[default]
     ChainSha256,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ConfigSourceLayer {
+    Global,
+    Project,
+}

@@ -1,4 +1,4 @@
-use crate::allowlist::ConfigSourceLayer;
+use crate::model::ConfigSourceLayer;
 use crate::snapshot::DockerScopeMode;
 
 use super::super::DockerScope;

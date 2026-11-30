@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ---
 
 ## [Unreleased]
+- Changed: in `aegis-config`, `ConfigSourceLayer`, `WriteRoot`, the layered rule types and the policy-rule checks move into `model`, loading moves into a private `load` module, and the `pattern_match` module is removed. `WriteRoot` is now at `aegis_config::model::WriteRoot`; the other moved items stay re-exported from the crate root (#706).
 - Changed: the sync planning wrappers `aegis::planning::plan_with_context` and `PreparedPlanner::plan` and the `RuntimeContext::async_handle` getter are removed. Callers block on `plan_with_context_async` or `PreparedPlanner::plan_async` with their own tokio handle. Command behaviour is unchanged (#706).
 - Changed: `evaluate_policy_rules` moves from `aegis::planning` to `aegis::runtime`, and `RuntimeContext::policy_rules` is replaced by `RuntimeContext::evaluate_policy_rules`. Command behaviour is unchanged (#706).
 - Changed: the `aegis` library now layers `runtime` below `planning`. The plan disposition flow moves from `aegis::runtime::disposition` to `aegis::planning::disposition`, `SandboxFailure` and `setup_failed_message` move to `aegis::runtime`, and `AuditWriteOptions::for_plan` becomes `InterceptionPlan::audit_options`. Command behaviour is unchanged (#706).

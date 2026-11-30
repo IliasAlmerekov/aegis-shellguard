@@ -367,7 +367,7 @@ mod tests {
 
     #[test]
     fn missing_frame_cwd_never_grants_configured_non_temp_roots() {
-        use aegis_config::ceiling::WriteRoot;
+        use aegis_config::model::WriteRoot;
         use aegis_types::CeilingLayer;
         let mut config = aegis_config::AegisConfig::default();
         config.sandbox.allow_write = Some(vec![WriteRoot::new(

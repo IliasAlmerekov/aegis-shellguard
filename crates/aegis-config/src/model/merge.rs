@@ -6,7 +6,7 @@ use super::{
 };
 
 impl AegisConfig {
-    pub(super) fn merge_layer(
+    pub(crate) fn merge_layer(
         base: Self,
         overlay: PartialConfig,
         layer: ConfigSourceLayer,

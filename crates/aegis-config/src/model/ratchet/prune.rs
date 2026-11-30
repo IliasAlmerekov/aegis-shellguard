@@ -1,6 +1,6 @@
 use std::fmt::Display;
 
-use crate::allowlist::ConfigSourceLayer;
+use crate::model::ConfigSourceLayer;
 
 use super::super::PruneConfig;
 use super::super::partial::PartialPruneConfig;

@@ -2,7 +2,7 @@ use serde_json::Value;
 
 use super::AegisConfig;
 use super::partial::PartialConfig;
-use crate::allowlist::ConfigSourceLayer;
+use crate::model::ConfigSourceLayer;
 
 fn resolve<'a>(node: &'a Value, defs: Option<&'a Value>) -> &'a Value {
     let Some(reference) = node.get("$ref").and_then(Value::as_str) else {

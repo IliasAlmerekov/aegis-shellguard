@@ -61,7 +61,7 @@ pub(super) struct PartialLanguageAnalysisConfig {
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub(super) struct PartialConfig {
+pub(crate) struct PartialConfig {
     #[serde(default, deserialize_with = "deserialize_optional_config_version")]
     pub(super) config_version: Option<u32>,
     pub(super) mode: Option<Mode>,
@@ -108,7 +108,7 @@ pub(super) struct PartialAuditConfig {
 }
 
 impl PartialConfig {
-    pub(super) fn from_path(path: &Path) -> Result<Self> {
+    pub(crate) fn from_path(path: &Path) -> Result<Self> {
         let contents = fs::read_to_string(path)?;
         let config: Self = toml::from_str(&contents).map_err(|error| ConfigError::ParseFailed {
             path: path.display().to_string(),

@@ -1,4 +1,4 @@
-use crate::allowlist::ConfigSourceLayer;
+use crate::model::ConfigSourceLayer;
 
 use super::super::partial::PartialAuditConfig;
 use super::super::{AuditConfig, most_restrictive_integrity_mode};
