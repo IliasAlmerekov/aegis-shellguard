@@ -209,9 +209,6 @@ fn frame_sandbox(
     config: &aegis_config::AegisConfig,
     cwd: Option<&std::path::Path>,
 ) -> Option<aegis_sandbox::SandboxConfig> {
-    if config.mode == aegis_types::Mode::Audit {
-        return None;
-    }
     let canonical = cwd.and_then(|path| std::fs::canonicalize(path).ok());
     let mut sandbox = crate::runtime::sandbox_ceiling(
         config,
@@ -219,9 +216,11 @@ fn frame_sandbox(
     )?
     .config;
     if canonical.is_none() {
-        let mut default = config.clone();
-        default.sandbox.allow_write = None;
-        let temporary = crate::runtime::sandbox_ceiling(&default, std::path::Path::new(""))?.config;
+        let temporary = crate::runtime::sandbox_ceiling(
+            &aegis_config::AegisConfig::defaults(),
+            std::path::Path::new(""),
+        )?
+        .config;
         sandbox.allow_write = sandbox
             .allow_write
             .into_iter()

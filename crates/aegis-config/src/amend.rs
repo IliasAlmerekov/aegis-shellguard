@@ -13,7 +13,7 @@ mod formatting;
 mod validation;
 
 use formatting::{allow_reason_for_date, append_config_table_entry, block_reason_for_date};
-use validation::{check_dedup_and_conflict, config_layer_from_path};
+use validation::config_layer_from_path;
 
 #[derive(Clone, Copy)]
 enum TableKind {
@@ -64,8 +64,7 @@ fn append_rule(
             TableKind::Blocklist => "blocklist",
         });
 
-        if let Some(outcome) = check_dedup_and_conflict(
-            &config,
+        if let Some(outcome) = config.rule_clash(
             &pattern,
             &cwd_str,
             kind,
@@ -745,5 +744,32 @@ reason = "Approved by user on 2025-01-01"
             allowlist_count, 2,
             "must append a second [[allow]] entry for different cwd; got:\n{contents}"
         );
+    }
+
+    #[test]
+    fn block_pattern_in_other_cwd_is_neither_duplicate_nor_conflict() {
+        let dir_a = TempDir::new().unwrap();
+        let dir_b = TempDir::new().unwrap();
+        let path = dir_a.path().join("config.toml");
+        let cwd_a = dir_a.path().to_string_lossy();
+        let existing = make_toml_config(vec![
+            (
+                "block",
+                vec![("rm -rf /", &cwd_a, "Blocked by user on 2025-01-01")],
+            ),
+            (
+                "allow",
+                vec![("rm -rf /", &cwd_a, "Approved by user on 2025-01-01")],
+            ),
+        ]);
+        fs::write(&path, &existing).unwrap();
+
+        let outcome = append_block_rule(
+            &path,
+            &["rm".to_string(), "-rf".to_string(), "/".to_string()],
+            dir_b.path(),
+        )
+        .unwrap();
+        assert_eq!(outcome, AppendOutcome::Appended);
     }
 }

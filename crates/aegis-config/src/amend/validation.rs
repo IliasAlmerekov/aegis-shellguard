@@ -10,52 +10,50 @@ pub(super) fn config_layer_from_path(config_path: &std::path::Path) -> ConfigSou
     }
 }
 
-pub(super) fn check_dedup_and_conflict(
-    config: &AegisConfig,
-    pattern: &str,
-    cwd: &str,
-    target_table: super::TableKind,
-    location: ConfigSourceLayer,
-) -> Option<AppendOutcome> {
-    match target_table {
-        super::TableKind::Allow => {
-            if config
-                .allowlist
-                .iter()
-                .any(|r| r.pattern == pattern && r.cwd.as_deref() == Some(cwd) && r.user.is_none())
-            {
-                return Some(AppendOutcome::SkippedDuplicate);
+impl AegisConfig {
+    pub(super) fn rule_clash(
+        &self,
+        pattern: &str,
+        cwd: &str,
+        target_table: super::TableKind,
+        location: ConfigSourceLayer,
+    ) -> Option<AppendOutcome> {
+        match target_table {
+            super::TableKind::Allow => {
+                if self.allowlist.iter().any(|r| {
+                    r.pattern == pattern && r.cwd.as_deref() == Some(cwd) && r.user.is_none()
+                }) {
+                    return Some(AppendOutcome::SkippedDuplicate);
+                }
+                if self
+                    .blocklist
+                    .iter()
+                    .any(|r| r.pattern == pattern && r.cwd.as_deref() == Some(cwd))
+                {
+                    return Some(AppendOutcome::Conflict {
+                        pattern: pattern.to_string(),
+                        existing_location: location,
+                    });
+                }
             }
-            if config
-                .blocklist
-                .iter()
-                .any(|r| r.pattern == pattern && r.cwd.as_deref() == Some(cwd))
-            {
-                return Some(AppendOutcome::Conflict {
-                    pattern: pattern.to_string(),
-                    existing_location: location,
-                });
-            }
-        }
-        super::TableKind::Blocklist => {
-            if config
-                .blocklist
-                .iter()
-                .any(|r| r.pattern == pattern && r.cwd.as_deref() == Some(cwd) && r.user.is_none())
-            {
-                return Some(AppendOutcome::SkippedDuplicate);
-            }
-            if config
-                .allowlist
-                .iter()
-                .any(|r| r.pattern == pattern && r.cwd.as_deref() == Some(cwd))
-            {
-                return Some(AppendOutcome::Conflict {
-                    pattern: pattern.to_string(),
-                    existing_location: location,
-                });
+            super::TableKind::Blocklist => {
+                if self.blocklist.iter().any(|r| {
+                    r.pattern == pattern && r.cwd.as_deref() == Some(cwd) && r.user.is_none()
+                }) {
+                    return Some(AppendOutcome::SkippedDuplicate);
+                }
+                if self
+                    .allowlist
+                    .iter()
+                    .any(|r| r.pattern == pattern && r.cwd.as_deref() == Some(cwd))
+                {
+                    return Some(AppendOutcome::Conflict {
+                        pattern: pattern.to_string(),
+                        existing_location: location,
+                    });
+                }
             }
         }
+        None
     }
-    None
 }

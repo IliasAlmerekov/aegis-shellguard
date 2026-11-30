@@ -36,11 +36,12 @@ mod write_root;
 
 use aegis_types::{AllowlistOverrideLevel, CiPolicy, Mode, PolicyRuleDecision, SnapshotPolicy};
 pub use enums::{AuditIntegrityMode, ConfigSourceLayer};
+#[cfg(test)]
+pub(crate) use rules::validate_policy_rules;
 pub use rules::{
     AllowlistRule, AuditConfig, BlockRule, LANGUAGE_ANALYSIS_SCRIPT_FILE_HARD_CEILING_BYTES,
     LanguageAnalysisConfig, LayeredAllowlistRule, LayeredBlocklistRule, PolicyPatternToken,
     PolicyRule, TrustedAlias, UserPattern, WhenClause, policy_pattern_matches,
-    validate_policy_rules,
 };
 pub use write_root::WriteRoot;
 pub(crate) use write_root::{contains, has_parent_dir, intersect, is_lexically_invalid};
@@ -388,38 +389,48 @@ impl AegisConfig {
     }
 
     pub fn layered_allowlist_rules(&self) -> Vec<LayeredAllowlistRule> {
-        self.allowlist
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, rule)| {
-                let source_layer = self
-                    .allowlist_layers
-                    .get(index)
-                    .copied()
-                    .unwrap_or(ConfigSourceLayer::Project);
-
-                LayeredAllowlistRule { rule, source_layer }
+        layered(&self.allowlist, &self.allowlist_layers)
+            .map(|(rule, source_layer)| LayeredAllowlistRule {
+                rule: rule.clone(),
+                source_layer,
             })
             .collect()
     }
 
     pub fn layered_blocklist_rules(&self) -> Vec<LayeredBlocklistRule> {
-        self.blocklist
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, rule)| {
-                let source_layer = self
-                    .blocklist_layers
-                    .get(index)
-                    .copied()
-                    .unwrap_or(ConfigSourceLayer::Project);
-
-                LayeredBlocklistRule { rule, source_layer }
+        layered(&self.blocklist, &self.blocklist_layers)
+            .map(|(rule, source_layer)| LayeredBlocklistRule {
+                rule: rule.clone(),
+                source_layer,
             })
             .collect()
     }
+
+    pub(crate) fn layered_custom_patterns(&self) -> Vec<(&UserPattern, ConfigSourceLayer)> {
+        layered(&self.custom_patterns, &self.custom_pattern_layers).collect()
+    }
+
+    pub(crate) fn invalid_custom_pattern(&self) -> Option<(usize, ConfigError)> {
+        validate_custom_patterns(&self.custom_patterns).err()?;
+        (0..self.custom_patterns.len()).find_map(|index| {
+            validate_custom_patterns(&self.custom_patterns[..=index])
+                .err()
+                .map(|err| (index, err))
+        })
+    }
+}
+
+fn layered<'a, T>(
+    items: &'a [T],
+    layers: &'a [ConfigSourceLayer],
+) -> impl Iterator<Item = (&'a T, ConfigSourceLayer)> + 'a {
+    items.iter().enumerate().map(|(index, item)| {
+        let layer = layers
+            .get(index)
+            .copied()
+            .unwrap_or(ConfigSourceLayer::Project);
+        (item, layer)
+    })
 }
 
 #[cfg(test)]

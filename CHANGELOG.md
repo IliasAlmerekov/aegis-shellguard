@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ---
 
 ## [Unreleased]
+- Changed: `aegis-config` no longer exports `ConfigSourceMap`, `validate_config` or `validate_policy_rules`. `AegisConfig::trusted_ceiling(cwd)` replaces the Audit-mode check that callers wrote around `compute_trusted_ceiling`. Command behaviour is unchanged (#706).
 - Changed: in `aegis-config`, `ConfigSourceLayer`, `WriteRoot`, the layered rule types and the policy-rule checks move into `model`, loading moves into a private `load` module, and the `pattern_match` module is removed. `WriteRoot` is now at `aegis_config::model::WriteRoot`; the other moved items stay re-exported from the crate root (#706).
 - Changed: the sync planning wrappers `aegis::planning::plan_with_context` and `PreparedPlanner::plan` and the `RuntimeContext::async_handle` getter are removed. Callers block on `plan_with_context_async` or `PreparedPlanner::plan_async` with their own tokio handle. Command behaviour is unchanged (#706).
 - Changed: `evaluate_policy_rules` moves from `aegis::planning` to `aegis::runtime`, and `RuntimeContext::policy_rules` is replaced by `RuntimeContext::evaluate_policy_rules`. Command behaviour is unchanged (#706).

@@ -48,13 +48,9 @@ pub struct SandboxCeiling {
 }
 
 pub fn sandbox_ceiling(config: &aegis_config::AegisConfig, cwd: &Path) -> Option<SandboxCeiling> {
-    use aegis_config::ceiling::compute_trusted_ceiling;
     use aegis_config::model::WriteRoot;
 
-    if config.mode == aegis_types::Mode::Audit {
-        return None;
-    }
-    let ceiling = compute_trusted_ceiling(&config.sandbox, cwd);
+    let ceiling = config.trusted_ceiling(cwd)?;
     let to_sandbox = |roots: &[WriteRoot]| {
         roots
             .iter()

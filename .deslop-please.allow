@@ -4,17 +4,10 @@ field-leak aegis::planning::types::InterceptionPlan::assessment
 field-leak aegis::planning::types::InterceptionPlan::decision_context
 field-leak aegis::planning::types::InterceptionPlan::explanation
 field-leak aegis::runtime::context::RuntimeContext::runtime_config
-field-leak aegis_config::model::AegisConfig::allowlist
-field-leak aegis_config::model::AegisConfig::allowlist_layers
 field-leak aegis_config::model::AegisConfig::audit
-field-leak aegis_config::model::AegisConfig::blocklist
-field-leak aegis_config::model::AegisConfig::blocklist_layers
-field-leak aegis_config::model::AegisConfig::custom_pattern_layers
 field-leak aegis_config::model::AegisConfig::custom_patterns
 field-leak aegis_config::model::AegisConfig::language_analysis
 field-leak aegis_config::model::AegisConfig::prune
-field-leak aegis_config::model::AegisConfig::rules
-field-leak aegis_config::model::AegisConfig::sandbox
 shallow-module aegis_config::model::ratchet
 wide-directory crates/aegis-config/src/
 wide-directory crates/aegis-parser/src/

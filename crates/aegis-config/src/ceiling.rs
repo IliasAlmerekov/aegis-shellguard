@@ -13,3 +13,9 @@ pub use workspace::{
     DeviceFn, ResolverInputs, Workspace, WorkspaceResolution, WorkspaceUnresolvedReason,
     resolve_workspace, resolve_workspace_with,
 };
+
+impl crate::AegisConfig {
+    pub fn trusted_ceiling(&self, cwd: &std::path::Path) -> Option<TrustedCeiling> {
+        (self.mode != aegis_types::Mode::Audit).then(|| compute_trusted_ceiling(&self.sandbox, cwd))
+    }
+}
