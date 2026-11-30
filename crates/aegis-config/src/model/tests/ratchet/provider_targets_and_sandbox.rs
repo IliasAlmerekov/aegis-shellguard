@@ -336,6 +336,34 @@ fn project_docker_scope_cannot_introduce_noop_names_empty_when_enabled() {
 }
 
 #[test]
+fn project_docker_scope_can_narrow_all_when_docker_snapshots_are_off() {
+    let workspace = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
+    let global_dir = home.path().join(GLOBAL_CONFIG_DIR);
+    fs::create_dir_all(&global_dir).unwrap();
+
+    fs::write(
+        global_dir.join(GLOBAL_CONFIG_FILE),
+        "auto_snapshot_docker = false\n[docker_scope]\nmode = \"All\"\n",
+    )
+    .unwrap();
+    fs::write(
+        workspace.path().join(PROJECT_CONFIG_FILE),
+        "[docker_scope]\nmode = \"Labeled\"\n",
+    )
+    .unwrap();
+
+    let config = AegisConfig::load_for(workspace.path(), Some(home.path())).unwrap();
+
+    assert_eq!(
+        config.docker_scope.mode,
+        crate::snapshot::DockerScopeMode::Labeled,
+        "with docker snapshots off in the base, project may set any docker_scope; got {:?}",
+        config.docker_scope.mode
+    );
+}
+
+#[test]
 fn project_docker_scope_can_broaden_labeled_to_all() {
     let workspace = TempDir::new().unwrap();
     let home = TempDir::new().unwrap();

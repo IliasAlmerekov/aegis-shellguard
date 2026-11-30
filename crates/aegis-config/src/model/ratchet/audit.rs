@@ -1,75 +1,59 @@
-use crate::model::ConfigSourceLayer;
-
 use super::super::partial::PartialAuditConfig;
 use super::super::{AuditConfig, most_restrictive_integrity_mode};
-use super::direction::{
-    Ratchet, Tighten, Unratcheted, bool_false_is_stricter, format_debug, format_display,
-    keep_larger,
-};
+use super::direction::{bool_false_is_stricter, keep_larger};
 use super::warning::RatchetSink;
 
-pub(crate) fn merge_audit(
-    base: AuditConfig,
-    overlay: PartialAuditConfig,
-    layer: ConfigSourceLayer,
-    location: &str,
-    sink: &mut RatchetSink,
-) -> AuditConfig {
-    let AuditConfig {
-        rotation_enabled: base_rotation_enabled,
-        max_file_size_bytes: base_max_file_size_bytes,
-        retention_files: base_retention_files,
-        compress_rotated: base_compress_rotated,
-        integrity_mode: base_integrity_mode,
-    } = base;
-    let PartialAuditConfig {
-        rotation_enabled: req_rotation_enabled,
-        max_file_size_bytes: req_max_file_size_bytes,
-        retention_files: req_retention_files,
-        compress_rotated: req_compress_rotated,
-        integrity_mode: req_integrity_mode,
-    } = overlay;
+impl RatchetSink {
+    pub(crate) fn merge_audit(
+        &mut self,
+        base: AuditConfig,
+        overlay: PartialAuditConfig,
+    ) -> AuditConfig {
+        let AuditConfig {
+            rotation_enabled: base_rotation_enabled,
+            max_file_size_bytes: base_max_file_size_bytes,
+            retention_files: base_retention_files,
+            compress_rotated: base_compress_rotated,
+            integrity_mode: base_integrity_mode,
+        } = base;
+        let PartialAuditConfig {
+            rotation_enabled: req_rotation_enabled,
+            max_file_size_bytes: req_max_file_size_bytes,
+            retention_files: req_retention_files,
+            compress_rotated: req_compress_rotated,
+            integrity_mode: req_integrity_mode,
+        } = overlay;
 
-    AuditConfig {
-        rotation_enabled: Tighten::new(bool_false_is_stricter, format_display).merge(
-            "audit.rotation_enabled",
-            base_rotation_enabled,
-            req_rotation_enabled,
-            layer,
-            location,
-            sink,
-        ),
-        max_file_size_bytes: Tighten::new(keep_larger::<u64>, format_display).merge(
-            "audit.max_file_size_bytes",
-            base_max_file_size_bytes,
-            req_max_file_size_bytes,
-            layer,
-            location,
-            sink,
-        ),
-        retention_files: Tighten::new(keep_larger::<usize>, format_display).merge(
-            "audit.retention_files",
-            base_retention_files,
-            req_retention_files,
-            layer,
-            location,
-            sink,
-        ),
-        compress_rotated: Unratcheted::new().merge(
-            "audit.compress_rotated",
-            base_compress_rotated,
-            req_compress_rotated,
-            layer,
-            location,
-            sink,
-        ),
-        integrity_mode: Tighten::new(most_restrictive_integrity_mode, format_debug).merge(
-            "audit.integrity_mode",
-            base_integrity_mode,
-            req_integrity_mode,
-            layer,
-            location,
-            sink,
-        ),
+        AuditConfig {
+            rotation_enabled: self.tighten(
+                "audit.rotation_enabled",
+                base_rotation_enabled,
+                req_rotation_enabled,
+                bool_false_is_stricter,
+            ),
+            max_file_size_bytes: self.tighten(
+                "audit.max_file_size_bytes",
+                base_max_file_size_bytes,
+                req_max_file_size_bytes,
+                keep_larger::<u64>,
+            ),
+            retention_files: self.tighten(
+                "audit.retention_files",
+                base_retention_files,
+                req_retention_files,
+                keep_larger::<usize>,
+            ),
+            compress_rotated: self.take(
+                "audit.compress_rotated",
+                base_compress_rotated,
+                req_compress_rotated,
+            ),
+            integrity_mode: self.tighten(
+                "audit.integrity_mode",
+                base_integrity_mode,
+                req_integrity_mode,
+                most_restrictive_integrity_mode,
+            ),
+        }
     }
 }

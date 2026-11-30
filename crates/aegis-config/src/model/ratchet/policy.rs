@@ -1,30 +1,36 @@
-use crate::model::ConfigSourceLayer;
+use super::super::{PolicyRule, PolicyRuleDecision};
+use super::warning::RatchetSink;
 
-use super::super::PolicyRule;
-use super::context::is_untrusted_allow;
-use super::direction::append;
-use super::warning::{RatchetSink, is_project};
-
-pub(crate) fn custom_rules(
-    base: Vec<PolicyRule>,
-    overlay: Vec<PolicyRule>,
-    layer: ConfigSourceLayer,
-    location: &str,
-    sink: &mut RatchetSink,
-) -> Vec<PolicyRule> {
-    sink.touch("rules");
-    if is_project(layer) {
-        let (dropped, kept): (Vec<_>, Vec<_>) = overlay.into_iter().partition(is_untrusted_allow);
-        for rule in &dropped {
-            sink.warn(
-                "rules",
-                format!("Allow({:?})", rule.pattern),
-                "dropped".to_string(),
-                location,
-            );
+impl RatchetSink {
+    pub(crate) fn custom_rules(
+        &mut self,
+        base: Vec<PolicyRule>,
+        overlay: Vec<PolicyRule>,
+    ) -> Vec<PolicyRule> {
+        self.touch("rules");
+        let mut merged = base;
+        if self.is_project() {
+            let (dropped, kept): (Vec<_>, Vec<_>) =
+                overlay.into_iter().partition(is_untrusted_allow);
+            for rule in &dropped {
+                self.warn(
+                    "rules",
+                    format!("Allow({:?})", rule.pattern),
+                    "dropped".to_string(),
+                );
+            }
+            merged.extend(kept);
+        } else {
+            merged.extend(overlay);
         }
-        append(base, kept)
-    } else {
-        append(base, overlay)
+        merged
     }
+}
+
+fn is_untrusted_allow(rule: &PolicyRule) -> bool {
+    rule.decision == PolicyRuleDecision::Allow
+        || rule
+            .when
+            .as_ref()
+            .is_some_and(|w| w.then == PolicyRuleDecision::Allow)
 }

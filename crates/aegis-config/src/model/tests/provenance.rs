@@ -1,13 +1,14 @@
 use super::partial::PartialConfig;
 use super::*;
-use crate::model::ratchet::Provenance;
+use crate::model::ratchet::RatchetSink;
 
 #[test]
 fn provenance_stamps_the_merging_layer_on_appended_entries() {
-    let recorded = Provenance::appended(
+    let (_, recorded) = RatchetSink::new(ConfigSourceLayer::Project, "t").append(
+        "x",
+        Vec::<u8>::new(),
         vec![ConfigSourceLayer::Global],
-        ConfigSourceLayer::Project,
-        2,
+        vec![1, 2],
     );
 
     assert_eq!(
@@ -23,10 +24,11 @@ fn provenance_stamps_the_merging_layer_on_appended_entries() {
 
 #[test]
 fn provenance_leaves_the_record_untouched_when_a_layer_appends_nothing() {
-    let recorded = Provenance::appended(
+    let (_, recorded) = RatchetSink::new(ConfigSourceLayer::Project, "t").append(
+        "x",
+        Vec::<u8>::new(),
         vec![ConfigSourceLayer::Global],
-        ConfigSourceLayer::Project,
-        0,
+        vec![],
     );
 
     assert_eq!(recorded, vec![ConfigSourceLayer::Global]);
@@ -34,11 +36,10 @@ fn provenance_leaves_the_record_untouched_when_a_layer_appends_nothing() {
 
 #[test]
 fn provenance_records_the_layer_whose_scalar_the_merge_kept() {
-    let recorded = Provenance::scalar_source(
+    let recorded = RatchetSink::new(ConfigSourceLayer::Project, "t").scalar_source(
         Some(ConfigSourceLayer::Global),
         Some(42_u64),
         42_u64,
-        ConfigSourceLayer::Project,
     );
 
     assert_eq!(recorded, Some(ConfigSourceLayer::Project));
@@ -46,11 +47,10 @@ fn provenance_records_the_layer_whose_scalar_the_merge_kept() {
 
 #[test]
 fn provenance_keeps_the_earlier_source_when_the_ratchet_refused_the_request() {
-    let recorded = Provenance::scalar_source(
+    let recorded = RatchetSink::new(ConfigSourceLayer::Project, "t").scalar_source(
         Some(ConfigSourceLayer::Global),
         Some(1_u64),
         42_u64,
-        ConfigSourceLayer::Project,
     );
 
     assert_eq!(
@@ -62,11 +62,10 @@ fn provenance_keeps_the_earlier_source_when_the_ratchet_refused_the_request() {
 
 #[test]
 fn provenance_keeps_the_earlier_source_when_the_layer_is_silent() {
-    let recorded = Provenance::scalar_source(
+    let recorded = RatchetSink::new(ConfigSourceLayer::Project, "t").scalar_source(
         Some(ConfigSourceLayer::Global),
         None::<u64>,
         42_u64,
-        ConfigSourceLayer::Project,
     );
 
     assert_eq!(recorded, Some(ConfigSourceLayer::Global));
@@ -89,6 +88,6 @@ fn provenance_fields_declare_no_ratchet_path() {
 
     assert!(
         bookkeeping.is_empty(),
-        "the Provenance marker is not a Ratchet direction and must claim no field path: {bookkeeping:?}"
+        "provenance bookkeeping is not a ratchet direction and must claim no field path: {bookkeeping:?}"
     );
 }
