@@ -1,12 +1,11 @@
 use aegis::error::AegisError;
-use aegis::planning::disposition::{
-    DispositionOutput, RecoveryGate, decide, persist_allow_rule, recovery_gate, snapshot_request,
-};
+use aegis::explanation::CommandExplanation;
+use aegis::planning::disposition::{DispositionOutput, RecoveryGate, persist_allow_rule};
 use aegis::planning::{InterceptionPlan, PreparedPlanner};
 use aegis::runtime::{AuditWriteOptions, SandboxFailure, setup_failed_message};
 use aegis_snapshot::SnapshotCoverage;
 use aegis_tui::{ExecutionRenderer, PromptDecision, RecoveryPromptDecision, TerminalRenderer};
-use aegis_types::{Decision, RecoveryDegradation, SandboxStatus, SnapshotRecord};
+use aegis_types::{Assessment, Decision, RecoveryDegradation, SandboxStatus, SnapshotRecord};
 use tokio::runtime::Handle;
 
 use crate::shell_compat::{ShellLaunchOptions, exec_prepared_command, prepare_command};
@@ -15,23 +14,24 @@ use crate::{EXIT_BLOCKED, EXIT_DENIED, EXIT_INTERNAL};
 struct ShellOutput<'a, R>(&'a R);
 
 impl<R: ExecutionRenderer> DispositionOutput for ShellOutput<'_, R> {
-    fn confirm(&mut self, plan: &InterceptionPlan) -> PromptDecision {
-        self.0
-            .show_confirmation(plan.assessment(), plan.explanation(), &[])
+    fn confirm(
+        &mut self,
+        assessment: &Assessment,
+        explanation: &CommandExplanation,
+    ) -> PromptDecision {
+        self.0.show_confirmation(assessment, explanation, &[])
     }
 
     fn recovery_override(&mut self, degradation: RecoveryDegradation) -> RecoveryPromptDecision {
         self.0.show_recovery_override(degradation)
     }
 
-    fn show_policy_block(&mut self, plan: &InterceptionPlan) {
-        self.0
-            .show_policy_block(plan.assessment(), plan.explanation());
+    fn show_policy_block(&mut self, assessment: &Assessment, explanation: &CommandExplanation) {
+        self.0.show_policy_block(assessment, explanation);
     }
 
-    fn show_intrinsic_block(&mut self, plan: &InterceptionPlan) {
-        self.0
-            .show_intrinsic_block(plan.assessment(), plan.explanation(), &[]);
+    fn show_intrinsic_block(&mut self, assessment: &Assessment, explanation: &CommandExplanation) {
+        self.0.show_intrinsic_block(assessment, explanation, &[]);
     }
 
     fn warn(&mut self, message: &str) {
@@ -89,7 +89,7 @@ pub(crate) fn run_planned_shell_command_with_renderer<R: ExecutionRenderer>(
 
 impl<R: ExecutionRenderer> ShellRun<'_, R> {
     fn run(&self) -> i32 {
-        let verdict = decide(self.cmd, self.plan, &mut ShellOutput(self.renderer));
+        let verdict = self.plan.decide(self.cmd, &mut ShellOutput(self.renderer));
         match verdict.decision {
             Decision::Denied => self.refuse(Decision::Denied, EXIT_DENIED),
             Decision::Blocked => self.refuse(Decision::Blocked, EXIT_BLOCKED),
@@ -110,9 +110,8 @@ impl<R: ExecutionRenderer> ShellRun<'_, R> {
 
     fn execute(&self, verdict: aegis::planning::disposition::Verdict) -> i32 {
         let coverage = self.create_snapshots();
-        let gate = recovery_gate(
+        let gate = self.plan.recovery_gate(
             self.cmd,
-            self.plan,
             &coverage,
             verdict,
             &mut ShellOutput(self.renderer),
@@ -165,20 +164,16 @@ impl<R: ExecutionRenderer> ShellRun<'_, R> {
         options: AuditWriteOptions<'_>,
     ) -> Result<(), AegisError> {
         match self.prepared {
-            PreparedPlanner::Ready(context) => context.append_audit_entry(
-                self.plan.assessment(),
-                decision,
-                snapshots,
-                self.plan.explanation(),
-                options,
-            ),
+            PreparedPlanner::Ready(context) => self
+                .plan
+                .append_audit(context, decision, snapshots, options),
             PreparedPlanner::SetupFailure(_) => Ok(()),
         }
     }
 
     fn create_snapshots(&self) -> SnapshotCoverage {
         let (PreparedPlanner::Ready(context), Some(request)) =
-            (self.prepared, snapshot_request(self.plan))
+            (self.prepared, self.plan.snapshot_request())
         else {
             return SnapshotCoverage::default();
         };

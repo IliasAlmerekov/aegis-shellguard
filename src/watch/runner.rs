@@ -2,9 +2,7 @@ use std::path::PathBuf;
 
 use tokio::io::BufReader as TokioBufReader;
 
-use crate::planning::disposition::{
-    DispositionOutput, RecoveryGate, decide, persist_allow_rule, recovery_gate, snapshot_request,
-};
+use crate::planning::disposition::{DispositionOutput, RecoveryGate, persist_allow_rule};
 use crate::planning::{
     CwdState, InterceptionPlan, PlanningOutcome, PreparedPlanner, SetupFailurePlan,
 };
@@ -217,8 +215,12 @@ where
     R: FnMut(aegis_types::RecoveryDegradation) -> RecoveryPromptDecision,
     P: FnMut(&str, &std::path::Path),
 {
-    fn confirm(&mut self, plan: &InterceptionPlan) -> PromptDecision {
-        (self.confirmation_prompt)(plan.assessment(), plan.explanation())
+    fn confirm(
+        &mut self,
+        assessment: &aegis_types::Assessment,
+        explanation: &aegis_explanation::CommandExplanation,
+    ) -> PromptDecision {
+        (self.confirmation_prompt)(assessment, explanation)
     }
 
     fn recovery_override(
@@ -228,14 +230,20 @@ where
         (self.recovery_prompt)(degradation)
     }
 
-    fn show_policy_block(&mut self, plan: &InterceptionPlan) {
-        tokio::task::block_in_place(|| {
-            show_policy_block_via_tty(plan.assessment(), plan.explanation());
-        });
+    fn show_policy_block(
+        &mut self,
+        assessment: &aegis_types::Assessment,
+        explanation: &aegis_explanation::CommandExplanation,
+    ) {
+        tokio::task::block_in_place(|| show_policy_block_via_tty(assessment, explanation));
     }
 
-    fn show_intrinsic_block(&mut self, plan: &InterceptionPlan) {
-        tokio::task::block_in_place(|| show_block_via_tty(plan.assessment(), plan.explanation()));
+    fn show_intrinsic_block(
+        &mut self,
+        assessment: &aegis_types::Assessment,
+        explanation: &aegis_explanation::CommandExplanation,
+    ) {
+        tokio::task::block_in_place(|| show_block_via_tty(assessment, explanation));
     }
 
     fn warn(&mut self, message: &str) {
@@ -260,14 +268,14 @@ async fn run_watch_plan_with_persistence<C, R, P>(
     P: FnMut(&str, &std::path::Path),
 {
     let id = frame.id.clone();
-    let cwd = plan.decision_context().cwd_state().path();
+    let cwd = plan.cwd();
     let mut out = WatchOutput {
         confirmation_prompt,
         recovery_prompt,
         persist_allow,
     };
 
-    let verdict = decide(&frame.cmd, &plan, &mut out);
+    let verdict = plan.decide(&frame.cmd, &mut out);
     let refused = |decision: Decision, output: OutputDecision, exit_code: i32| {
         let execution = WatchExecution {
             frame: &frame,
@@ -288,7 +296,7 @@ async fn run_watch_plan_with_persistence<C, R, P>(
         Decision::Denied => refused(Decision::Denied, OutputDecision::Denied, EXIT_DENIED),
         Decision::Blocked => refused(Decision::Blocked, OutputDecision::Blocked, EXIT_BLOCKED),
         _ => {
-            let coverage = match snapshot_request(&plan) {
+            let coverage = match plan.snapshot_request() {
                 Some(request) => {
                     context
                         .create_snapshots_for_plan_async(
@@ -311,7 +319,7 @@ async fn run_watch_plan_with_persistence<C, R, P>(
                 attempts: attempts.as_slice(),
                 recovery_degradation,
             };
-            match recovery_gate(&frame.cmd, &plan, &coverage, verdict, &mut out) {
+            match plan.recovery_gate(&frame.cmd, &coverage, verdict, &mut out) {
                 RecoveryGate::Deny(degradation) => {
                     let status = context.sandbox_status_before_preparation();
                     match append_watch_execution_audit(

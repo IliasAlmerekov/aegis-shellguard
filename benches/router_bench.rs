@@ -153,7 +153,7 @@ fn assert_worker_free_plan(
         panic!("router benchmark command did not produce a plan: {cmd}");
     };
     assert!(
-        plan.assessment().analysis.is_none(),
+        !plan.analysis_started(),
         "router benchmark command unexpectedly started language analysis: {cmd}"
     );
 }

@@ -1,11 +1,13 @@
+use crate::error::AegisError;
 use crate::explanation::CommandExplanation;
 use crate::explanation::formatter::build_explanation_from_plan;
 use crate::planning::cwd::CwdState;
 use crate::planning::git_target::GitTargetPlan;
-use crate::runtime::AuditWriteOptions;
+use crate::runtime::{AuditWriteOptions, RuntimeContext};
 use aegis_config::AllowlistMatch;
 use aegis_policy::{ExecutionTransport, PolicyAction, PolicyDecision};
-use aegis_types::{Assessment, Mode, SandboxStatus};
+use aegis_types::{Assessment, Decision, Mode, RiskLevel, SandboxStatus, SnapshotRecord};
+use std::path::Path;
 
 pub enum PlanningOutcome {
     Planned(InterceptionPlan),
@@ -13,20 +15,20 @@ pub enum PlanningOutcome {
 }
 
 pub struct InterceptionPlan {
-    assessment: Box<Assessment>,
-    decision_context: Box<DecisionContext>,
+    pub(super) assessment: Box<Assessment>,
+    pub(super) decision_context: Box<DecisionContext>,
     policy_decision: PolicyDecision,
     snapshot_plan: SnapshotPlan,
     execution_disposition: ExecutionDisposition,
-    explanation: Box<CommandExplanation>,
+    pub(super) explanation: Box<CommandExplanation>,
 }
 
 impl InterceptionPlan {
     pub fn audit_options(&self, sandbox_status: SandboxStatus) -> AuditWriteOptions<'_> {
         AuditWriteOptions {
-            allowlist_match: self.decision_context().allowlist_match(),
-            allowlist_effective: self.policy_decision().allowlist_effective,
-            ci_detected: self.decision_context().ci_detected(),
+            allowlist_match: self.decision_context.allowlist_match(),
+            allowlist_effective: self.policy_decision.allowlist_effective,
+            ci_detected: self.decision_context.ci_detected(),
             sandbox_status,
             snapshot_attempts: &[],
             recovery_degradation: None,
@@ -41,10 +43,7 @@ impl InterceptionPlan {
     ) -> Self {
         let unresolved_gap =
             decision_context.git_targets.has_unresolved() && decision_context.mode != Mode::Audit;
-        let unavailable_gap = matches!(decision_context.cwd_state, CwdState::Unavailable)
-            && decision_context.mode != Mode::Audit
-            && !decision_context.recovery_opt_out
-            && (assessment.risk == aegis_types::RiskLevel::Danger || assessment.effect_opaque);
+        let unavailable_gap = decision_context.unavailable_cwd_gap(&assessment);
         let snapshot_plan =
             if policy_decision.snapshots_required || unresolved_gap || unavailable_gap {
                 SnapshotPlan::Required {
@@ -70,7 +69,7 @@ impl InterceptionPlan {
         );
         explanation.context.git_targets = decision_context.git_targets.explain();
         explanation.context.recovery_opt_out = decision_context.recovery_opt_out;
-        if assessment.risk == aegis_types::RiskLevel::Danger
+        if assessment.risk == RiskLevel::Danger
             && policy_decision.decision == PolicyAction::Prompt
             && !matches!(
                 policy_decision.rationale,
@@ -94,12 +93,28 @@ impl InterceptionPlan {
         }
     }
 
-    pub fn assessment(&self) -> &Assessment {
-        self.assessment.as_ref()
+    pub fn cwd(&self) -> Option<&Path> {
+        self.decision_context.cwd_state().path()
     }
 
-    pub fn decision_context(&self) -> &DecisionContext {
-        &self.decision_context
+    pub fn append_audit(
+        &self,
+        context: &RuntimeContext,
+        decision: Decision,
+        snapshots: &[SnapshotRecord],
+        options: AuditWriteOptions<'_>,
+    ) -> Result<(), AegisError> {
+        context.append_audit_entry(
+            &self.assessment,
+            decision,
+            snapshots,
+            &self.explanation,
+            options,
+        )
+    }
+
+    pub fn analysis_started(&self) -> bool {
+        self.assessment.analysis.is_some()
     }
 
     pub fn policy_decision(&self) -> PolicyDecision {
@@ -112,10 +127,6 @@ impl InterceptionPlan {
 
     pub fn execution_disposition(&self) -> ExecutionDisposition {
         self.execution_disposition
-    }
-
-    pub fn explanation(&self) -> &CommandExplanation {
-        self.explanation.as_ref()
     }
 }
 
@@ -183,6 +194,17 @@ impl DecisionContext {
     pub(crate) fn with_recovery_opt_out(mut self, recovery_opt_out: bool) -> Self {
         self.recovery_opt_out = recovery_opt_out;
         self
+    }
+
+    pub(super) fn unavailable_cwd_gap(&self, assessment: &Assessment) -> bool {
+        matches!(self.cwd_state, CwdState::Unavailable)
+            && self.mode != Mode::Audit
+            && !self.recovery_opt_out
+            && (assessment.risk == RiskLevel::Danger || assessment.effect_opaque)
+    }
+
+    pub(super) fn recovery_opt_out(&self) -> bool {
+        self.recovery_opt_out
     }
 
     pub fn git_targets(&self) -> &GitTargetPlan {
@@ -289,7 +311,7 @@ mod tests {
             allowlist_effective: false,
         };
         let plan = InterceptionPlan::from_policy(assessment, context, decision);
-        let json = serde_json::to_value(plan.explanation()).unwrap();
+        let json = serde_json::to_value(&*plan.explanation).unwrap();
         assert_eq!(
             json["context"]["no_rollback_disclosure"],
             "No Snapshot provider applies: this command cannot be rolled back."
@@ -329,7 +351,7 @@ mod tests {
             }
             let assessment = aegis_scanner::assess("rm -rf ./tmp").unwrap();
             let plan = InterceptionPlan::from_policy(assessment, context, decision);
-            assert!(plan.explanation().context.no_rollback_disclosure.is_none());
+            assert!(plan.explanation.context.no_rollback_disclosure.is_none());
         }
     }
 
@@ -365,7 +387,7 @@ mod tests {
 
         let plan = InterceptionPlan::from_policy(assessment, decision_context, policy_decision);
 
-        assert_eq!(plan.explanation(), &expected_explanation);
+        assert_eq!(&*plan.explanation, &expected_explanation);
         assert_eq!(from_plan_inputs_call_count_for_tests(), 1);
     }
 
@@ -396,7 +418,7 @@ mod tests {
 
         let plan = InterceptionPlan::from_policy(assessment, decision_context, policy_decision);
 
-        let explanation = plan.explanation();
+        let explanation = &plan.explanation;
         let allowlist_explanation = explanation
             .context
             .allowlist_match

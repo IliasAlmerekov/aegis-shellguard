@@ -8,21 +8,23 @@ use aegis_parser::{extract_prefix, split_tokens};
 use aegis_policy::BlockReason;
 use aegis_snapshot::SnapshotCoverage;
 use aegis_tui::{PromptDecision, RecoveryPromptDecision};
-use aegis_types::{Decision, RecoveryDegradation};
+use aegis_types::{Assessment, Decision, RecoveryDegradation};
 
-use super::recovery::{allow_rule_persistence_degradation, plan_recovery_degradation};
-use crate::planning::{
-    CwdState, ExecutionDisposition, GitTargetPlan, InterceptionPlan, SnapshotPlan,
-};
+use crate::explanation::CommandExplanation;
+use crate::planning::{ExecutionDisposition, GitTargetPlan, InterceptionPlan, SnapshotPlan};
 
 pub trait DispositionOutput {
-    fn confirm(&mut self, plan: &InterceptionPlan) -> PromptDecision;
+    fn confirm(
+        &mut self,
+        assessment: &Assessment,
+        explanation: &CommandExplanation,
+    ) -> PromptDecision;
 
     fn recovery_override(&mut self, degradation: RecoveryDegradation) -> RecoveryPromptDecision;
 
-    fn show_policy_block(&mut self, plan: &InterceptionPlan);
+    fn show_policy_block(&mut self, assessment: &Assessment, explanation: &CommandExplanation);
 
-    fn show_intrinsic_block(&mut self, plan: &InterceptionPlan);
+    fn show_intrinsic_block(&mut self, assessment: &Assessment, explanation: &CommandExplanation);
 
     fn warn(&mut self, message: &str);
 
@@ -35,53 +37,6 @@ pub struct Verdict {
     pub approve_always: bool,
 }
 
-pub fn decide(cmd: &str, plan: &InterceptionPlan, out: &mut impl DispositionOutput) -> Verdict {
-    match plan.execution_disposition() {
-        ExecutionDisposition::Execute => Verdict {
-            decision: Decision::AutoApproved,
-            approve_always: false,
-        },
-        ExecutionDisposition::RequiresApproval => {
-            let prompt = out.confirm(plan);
-            if prompt == PromptDecision::DenyAlways {
-                persist_block_rule(cmd, plan);
-            }
-            let approved = matches!(
-                prompt,
-                PromptDecision::Approve | PromptDecision::ApproveAlways
-            );
-            Verdict {
-                decision: if approved {
-                    Decision::Approved
-                } else {
-                    Decision::Denied
-                },
-                approve_always: prompt == PromptDecision::ApproveAlways,
-            }
-        }
-        ExecutionDisposition::Block => {
-            show_block(plan, out);
-            Verdict {
-                decision: Decision::Blocked,
-                approve_always: false,
-            }
-        }
-    }
-}
-
-fn show_block(plan: &InterceptionPlan, out: &mut impl DispositionOutput) {
-    match plan.policy_decision().block_reason() {
-        Some(BlockReason::IntrinsicRiskBlock) => out.show_intrinsic_block(plan),
-        Some(
-            BlockReason::ProtectCiPolicy
-            | BlockReason::StrictPolicy
-            | BlockReason::BlocklistOverride
-            | BlockReason::PolicyRulesOverride,
-        ) => out.show_policy_block(plan),
-        None => {}
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RecoveryGate {
     Run {
@@ -91,72 +46,129 @@ pub enum RecoveryGate {
     Deny(RecoveryDegradation),
 }
 
-pub fn recovery_gate(
-    cmd: &str,
-    plan: &InterceptionPlan,
-    coverage: &SnapshotCoverage,
-    verdict: Verdict,
-    out: &mut impl DispositionOutput,
-) -> RecoveryGate {
-    let Verdict {
-        decision,
-        approve_always,
-    } = verdict;
-    let cwd = plan.decision_context().cwd_state().path();
-    if approve_always && cwd.is_none() {
-        err!("warning: cannot persist allow rule: working directory unavailable");
-    }
-    let approve_always =
-        approve_always && cwd.is_some() && !plan.explanation().context.recovery_opt_out;
-    let persistence_block = if approve_always {
-        allow_rule_persistence_degradation(plan, coverage)
-    } else {
-        None
-    };
-    if persistence_block.is_some() {
-        out.warn("allow rule not saved: Recovery is not ready for this run");
-    }
-    let degradation = plan_recovery_degradation(plan, decision == Decision::AutoApproved, coverage)
-        .or(persistence_block);
-    if approve_always
-        && degradation.is_none()
-        && let Some(cwd) = cwd
-    {
-        out.persist_allow(cmd, cwd);
-    }
-    let Some(degradation) = degradation else {
-        return RecoveryGate::Run {
-            decision,
-            degradation: None,
-        };
-    };
-    match out.recovery_override(degradation) {
-        RecoveryPromptDecision::RunOnceWithoutRecovery => RecoveryGate::Run {
-            decision: Decision::Approved,
-            degradation: Some(degradation),
-        },
-        RecoveryPromptDecision::Deny => RecoveryGate::Deny(degradation),
-    }
-}
-
 pub struct SnapshotRequest<'a> {
     pub cwd: &'a Path,
     pub command: &'a str,
     pub git_targets: GitTargetPlan,
 }
 
-pub fn snapshot_request(plan: &InterceptionPlan) -> Option<SnapshotRequest<'_>> {
-    let SnapshotPlan::Required { git_targets, .. } = plan.snapshot_plan() else {
-        return None;
-    };
-    let CwdState::Resolved(cwd) = plan.decision_context().cwd_state() else {
-        return None;
-    };
-    Some(SnapshotRequest {
-        cwd,
-        command: &plan.assessment().command.raw,
-        git_targets,
-    })
+impl InterceptionPlan {
+    pub fn decide(&self, cmd: &str, out: &mut impl DispositionOutput) -> Verdict {
+        match self.execution_disposition() {
+            ExecutionDisposition::Execute => Verdict {
+                decision: Decision::AutoApproved,
+                approve_always: false,
+            },
+            ExecutionDisposition::RequiresApproval => {
+                let prompt = out.confirm(&self.assessment, &self.explanation);
+                if prompt == PromptDecision::DenyAlways {
+                    self.persist_block_rule(cmd);
+                }
+                let approved = matches!(
+                    prompt,
+                    PromptDecision::Approve | PromptDecision::ApproveAlways
+                );
+                Verdict {
+                    decision: if approved {
+                        Decision::Approved
+                    } else {
+                        Decision::Denied
+                    },
+                    approve_always: prompt == PromptDecision::ApproveAlways,
+                }
+            }
+            ExecutionDisposition::Block => {
+                self.show_block(out);
+                Verdict {
+                    decision: Decision::Blocked,
+                    approve_always: false,
+                }
+            }
+        }
+    }
+
+    fn show_block(&self, out: &mut impl DispositionOutput) {
+        match self.policy_decision().block_reason() {
+            Some(BlockReason::IntrinsicRiskBlock) => {
+                out.show_intrinsic_block(&self.assessment, &self.explanation);
+            }
+            Some(
+                BlockReason::ProtectCiPolicy
+                | BlockReason::StrictPolicy
+                | BlockReason::BlocklistOverride
+                | BlockReason::PolicyRulesOverride,
+            ) => out.show_policy_block(&self.assessment, &self.explanation),
+            None => {}
+        }
+    }
+
+    fn persist_block_rule(&self, cmd: &str) {
+        let Some(cwd) = self.cwd() else {
+            err!("warning: cannot persist block rule: working directory unavailable");
+            return;
+        };
+        persist_rule(RuleKind::Block, cmd, cwd);
+    }
+
+    pub fn recovery_gate(
+        &self,
+        cmd: &str,
+        coverage: &SnapshotCoverage,
+        verdict: Verdict,
+        out: &mut impl DispositionOutput,
+    ) -> RecoveryGate {
+        let Verdict {
+            decision,
+            approve_always,
+        } = verdict;
+        let cwd = self.cwd();
+        if approve_always && cwd.is_none() {
+            err!("warning: cannot persist allow rule: working directory unavailable");
+        }
+        let approve_always =
+            approve_always && cwd.is_some() && !self.decision_context.recovery_opt_out();
+        let persistence_block = if approve_always {
+            self.allow_rule_persistence_degradation(coverage)
+        } else {
+            None
+        };
+        if persistence_block.is_some() {
+            out.warn("allow rule not saved: Recovery is not ready for this run");
+        }
+        let degradation = self
+            .plan_recovery_degradation(decision == Decision::AutoApproved, coverage)
+            .or(persistence_block);
+        if approve_always
+            && degradation.is_none()
+            && let Some(cwd) = cwd
+        {
+            out.persist_allow(cmd, cwd);
+        }
+        let Some(degradation) = degradation else {
+            return RecoveryGate::Run {
+                decision,
+                degradation: None,
+            };
+        };
+        match out.recovery_override(degradation) {
+            RecoveryPromptDecision::RunOnceWithoutRecovery => RecoveryGate::Run {
+                decision: Decision::Approved,
+                degradation: Some(degradation),
+            },
+            RecoveryPromptDecision::Deny => RecoveryGate::Deny(degradation),
+        }
+    }
+
+    pub fn snapshot_request(&self) -> Option<SnapshotRequest<'_>> {
+        let SnapshotPlan::Required { git_targets, .. } = self.snapshot_plan() else {
+            return None;
+        };
+        Some(SnapshotRequest {
+            cwd: self.cwd()?,
+            command: &self.assessment.command.raw,
+            git_targets,
+        })
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -167,14 +179,6 @@ enum RuleKind {
 
 pub fn persist_allow_rule(cmd: &str, cwd: &Path) {
     persist_rule(RuleKind::Allow, cmd, cwd);
-}
-
-fn persist_block_rule(cmd: &str, plan: &InterceptionPlan) {
-    let CwdState::Resolved(cwd) = plan.decision_context().cwd_state() else {
-        err!("warning: cannot persist block rule: working directory unavailable");
-        return;
-    };
-    persist_rule(RuleKind::Block, cmd, cwd);
 }
 
 fn persist_rule(kind: RuleKind, cmd: &str, cwd: &Path) {

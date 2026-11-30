@@ -1,4 +1,5 @@
 use super::*;
+use crate::planning::SnapshotPlan;
 
 struct ForbiddenPlugin;
 
@@ -66,12 +67,10 @@ async fn unavailable_cwd_denies_watch_and_audits_recovery_degradation() {
     else {
         panic!("expected shell plan")
     };
-    assert!(
-        shell_plan
-            .decision_context()
-            .applicable_snapshot_plugins()
-            .is_empty()
-    );
+    assert!(matches!(
+        shell_plan.snapshot_plan(),
+        SnapshotPlan::Required { applicable_plugins, .. } if applicable_plugins.is_empty()
+    ));
     let PlanningOutcome::Planned(plan) = plan_with_context_async(
         &context,
         PlanningRequest {
