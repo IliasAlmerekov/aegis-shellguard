@@ -503,6 +503,38 @@ fn uninstall_warns_when_shell_still_points_at_aegis_and_no_block_was_found() {
 }
 
 #[test]
+fn uninstall_does_not_warn_unless_shell_is_aegis_and_no_block_was_found() {
+    let home = TempDir::new().unwrap();
+    let output = uninstall(home.path(), &["--channel", "npm"]);
+    assert!(output.status.success());
+    assert!(output.stderr.is_empty(), "{output:?}");
+
+    fs::write(home.path().join(".zshrc"), RC_WITH_BLOCK).unwrap();
+    let output = Command::new(support::aegis_bin())
+        .env_clear()
+        .env("HOME", home.path())
+        .env("PATH", "/usr/bin:/bin")
+        .env("SHELL", support::aegis_bin())
+        .args(["uninstall", "--channel", "npm"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    assert!(output.stderr.is_empty(), "{output:?}");
+}
+
+#[test]
+fn uninstall_purge_data_reports_a_missing_data_directory() {
+    let home = TempDir::new().unwrap();
+    let output = uninstall(home.path(), &["--purge-data", "--channel", "npm"]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("No data directory at"));
+}
+
+#[test]
 fn uninstall_keeps_crlf_line_endings_of_the_lines_it_keeps() {
     let home = TempDir::new().unwrap();
     let rc = home.path().join(".bashrc");

@@ -173,3 +173,96 @@ async fn inline_source_limit_boundary_degrades_only_above_limit_on_default_build
         other => panic!("expected degraded Analyzed over inline limit, got {other:?}"),
     }
 }
+
+async fn analyzed_in(
+    command: &str,
+    cwd: AnalysisCwd<'_>,
+    max_script_files: usize,
+) -> (aegis_types::Assessment, usize) {
+    let baseline = safe_baseline();
+    let outcome = run_with_budget_in_cwd(
+        AnalysisRequest {
+            command,
+            baseline: &baseline,
+            aegis_path: None,
+            trusted_aliases: &[],
+            budget: OrchestrationBudget {
+                max_script_files,
+                total_timeout: std::time::Duration::from_secs(5),
+                ..OrchestrationBudget::L1_DEFAULT
+            },
+        },
+        cwd,
+        None,
+    )
+    .await;
+    match outcome {
+        Outcome::Analyzed {
+            assessment,
+            target_count,
+        } => (assessment, target_count),
+        other => panic!("expected Analyzed, got {other:?}"),
+    }
+}
+
+fn workspace_with(names: &[&str], dirs: bool) -> (TempDir, String) {
+    let workspace = TempDir::new().unwrap();
+    let mut operands = String::new();
+    for name in names {
+        let path = workspace.path().join(name);
+        if dirs {
+            fs::create_dir(&path).unwrap();
+        } else {
+            fs::write(&path, "#!/usr/bin/env python3\nprint('hi')\n").unwrap();
+        }
+        operands.push_str(&format!(" {}", path.display()));
+    }
+    (workspace, operands)
+}
+
+#[tokio::test]
+async fn launcher_operand_candidates_past_four_times_max_script_files_degrade_on_default_build() {
+    let (workspace, operands) = workspace_with(&["d1", "d2", "d3", "d4", "d5", "d6"], true);
+    let command = format!("du -sh{operands}");
+
+    let (assessment, target_count) =
+        analyzed_in(&command, AnalysisCwd::Resolved(workspace.path()), 1).await;
+
+    assert_eq!(target_count, 2, "{assessment:?}");
+    assert!(
+        assessment
+            .analysis
+            .is_some_and(|a| a.degradation_reasons == vec![DegradationReason::LimitExceeded])
+    );
+}
+
+#[tokio::test]
+async fn script_file_targets_past_max_script_files_degrade_on_default_build() {
+    let (workspace, _) = workspace_with(&["a.py", "b.py", "c.py"], false);
+    let command = "python3 a.py; python3 b.py; python3 c.py";
+
+    let (assessment, target_count) =
+        analyzed_in(command, AnalysisCwd::Resolved(workspace.path()), 1).await;
+
+    assert_eq!(target_count, 2, "{assessment:?}");
+}
+
+#[tokio::test]
+async fn resolved_launcher_operand_scripts_past_max_script_files_degrade_on_default_build() {
+    let (workspace, operands) = workspace_with(&["s1.py", "s2.py", "s3.py"], false);
+    let command = format!("du -sh{operands}");
+
+    let (assessment, target_count) =
+        analyzed_in(&command, AnalysisCwd::Resolved(workspace.path()), 1).await;
+
+    assert_eq!(target_count, 2, "{assessment:?}");
+}
+
+#[tokio::test]
+async fn script_without_a_resolvable_cwd_is_effect_opaque_on_default_build() {
+    let (assessment, target_count) =
+        analyzed_in("python3 script.py", AnalysisCwd::Unavailable, 8).await;
+
+    assert_eq!(target_count, 1, "{assessment:?}");
+    assert!(assessment.effect_opaque, "{assessment:?}");
+}

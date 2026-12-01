@@ -586,3 +586,19 @@ fn assess_h3_aws_global_flags_before_service_still_fire() {
         assert_assessment_matches_pattern(cmd, *risk, id);
     }
 }
+
+#[test]
+fn effective_command_match_is_not_duplicated_for_a_wrapped_command() {
+    let scanner = scanner();
+    let assessment = scanner.assess("sudo rm -rf /tmp/demo");
+    let mut ids: Vec<&str> = assessment
+        .matched
+        .iter()
+        .map(|m| m.pattern.id.as_ref())
+        .collect();
+    let total = ids.len();
+    ids.sort_unstable();
+    ids.dedup();
+    assert!(total > 0);
+    assert_eq!(ids.len(), total, "{ids:?}");
+}
