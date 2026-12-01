@@ -3,20 +3,12 @@ use std::path::PathBuf;
 use crate::planning::CwdState;
 use crate::planning::git_target::{GitTargetPlan, GitTargetUnresolved};
 use crate::planning::prepare::PreparedPlanner;
-use crate::planning::types::{DecisionContext, InterceptionPlan, PlanningOutcome};
+use crate::planning::types::{DecisionContext, InterceptionPlan, PlanningOutcome, PlanningRequest};
 use crate::runtime::{CommandFacts, RuntimeContext};
 use aegis_policy::{
-    ExecutionTransport, PolicyAllowlistResult, PolicyBlocklistResult, PolicyCiState,
-    PolicyConfigFlags, PolicyExecutionContext, PolicyInput, evaluate_policy,
+    PolicyAllowlistResult, PolicyBlocklistResult, PolicyCiState, PolicyConfigFlags,
+    PolicyExecutionContext, PolicyInput, evaluate_policy,
 };
-
-#[derive(Debug, Clone)]
-pub struct PlanningRequest<'a> {
-    pub command: &'a str,
-    pub cwd_state: CwdState,
-    pub transport: ExecutionTransport,
-    pub ci_detected: bool,
-}
 
 fn recovery_backstop_applies(
     assessment: &aegis_types::Assessment,

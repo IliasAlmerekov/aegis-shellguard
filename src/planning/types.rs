@@ -1,7 +1,6 @@
 use crate::error::AegisError;
 use crate::explanation::CommandExplanation;
-use crate::explanation::formatter::build_explanation_from_plan;
-use crate::planning::PlanningRequest;
+use crate::explanation::formatter::{build_explanation_from_plan, execution_context_explanation};
 use crate::planning::cwd::CwdState;
 use crate::planning::git_target::GitTargetPlan;
 use crate::runtime::{AuditWriteOptions, RuntimeContext};
@@ -64,8 +63,11 @@ impl InterceptionPlan {
             PolicyAction::Prompt => ExecutionDisposition::RequiresApproval,
             PolicyAction::Block => ExecutionDisposition::Block,
         };
-        let mut explanation =
-            build_explanation_from_plan(&assessment, &decision_context, policy_decision);
+        let mut explanation = build_explanation_from_plan(
+            &assessment,
+            decision_context.explanation_context(),
+            policy_decision,
+        );
         explanation.context.git_targets = decision_context.git_targets.explain();
         explanation.context.recovery_opt_out = decision_context.recovery_opt_out;
         if assessment.risk == RiskLevel::Danger
@@ -142,6 +144,14 @@ impl SetupFailurePlan {
 }
 
 #[derive(Debug, Clone)]
+pub struct PlanningRequest<'a> {
+    pub command: &'a str,
+    pub cwd_state: CwdState,
+    pub transport: ExecutionTransport,
+    pub ci_detected: bool,
+}
+
+#[derive(Debug, Clone)]
 pub struct DecisionContext {
     mode: Mode,
     transport: ExecutionTransport,
@@ -187,6 +197,16 @@ impl DecisionContext {
             && self.mode != Mode::Audit
             && !self.recovery_opt_out
             && (assessment.risk == RiskLevel::Danger || assessment.effect_opaque)
+    }
+
+    fn explanation_context(&self) -> aegis_explanation::ExecutionContextExplanation {
+        execution_context_explanation(
+            self.mode,
+            self.transport,
+            self.ci_detected,
+            self.allowlist_match.as_ref(),
+            &self.applicable_snapshot_plugins,
+        )
     }
 
     pub fn git_targets(&self) -> &GitTargetPlan {
@@ -368,8 +388,11 @@ mod tests {
             confinement_required: false,
             allowlist_effective: false,
         };
-        let expected_explanation =
-            build_explanation_from_plan(&assessment, &decision_context, policy_decision);
+        let expected_explanation = build_explanation_from_plan(
+            &assessment,
+            decision_context.explanation_context(),
+            policy_decision,
+        );
         reset_from_plan_inputs_call_count_for_tests();
 
         let plan = InterceptionPlan::from_policy(assessment, decision_context, policy_decision);

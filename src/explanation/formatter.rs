@@ -12,15 +12,14 @@ thread_local! {
     static FROM_PLAN_INPUTS_CALL_COUNT: Cell<usize> = const { Cell::new(0) };
 }
 
-use crate::planning::DecisionContext;
 use aegis_config::AllowlistMatch;
-use aegis_policy::PolicyDecision;
-use aegis_types::{Assessment, Decision, MatchResult, SnapshotRecord};
+use aegis_policy::{ExecutionTransport, PolicyDecision};
+use aegis_types::{Assessment, Decision, MatchResult, Mode, SnapshotRecord};
 
 #[must_use]
 pub fn build_explanation_from_plan(
     assessment: &Assessment,
-    context: &DecisionContext,
+    context: ExecutionContextExplanation,
     decision: PolicyDecision,
 ) -> CommandExplanation {
     #[cfg(test)]
@@ -45,21 +44,31 @@ pub fn build_explanation_from_plan(
             allowlist_effective: decision.allowlist_effective,
             block_reason: decision.block_reason(),
         },
-        context: ExecutionContextExplanation {
-            mode: context.mode(),
-            transport: context.transport(),
-            ci_detected: context.ci_detected(),
-            allowlist_match: context.allowlist_match().map(allowlist_explanation_from),
-            applicable_snapshot_plugins: context
-                .applicable_snapshot_plugins()
-                .iter()
-                .map(|plugin| (*plugin).to_string())
-                .collect(),
-            git_targets: Vec::new(),
-            recovery_opt_out: false,
-            no_rollback_disclosure: None,
-        },
+        context,
         outcome: None,
+    }
+}
+
+#[must_use]
+pub fn execution_context_explanation(
+    mode: Mode,
+    transport: ExecutionTransport,
+    ci_detected: bool,
+    allowlist_match: Option<&AllowlistMatch>,
+    applicable_snapshot_plugins: &[&'static str],
+) -> ExecutionContextExplanation {
+    ExecutionContextExplanation {
+        mode,
+        transport,
+        ci_detected,
+        allowlist_match: allowlist_match.map(allowlist_explanation_from),
+        applicable_snapshot_plugins: applicable_snapshot_plugins
+            .iter()
+            .map(|plugin| (*plugin).to_string())
+            .collect(),
+        git_targets: Vec::new(),
+        recovery_opt_out: false,
+        no_rollback_disclosure: None,
     }
 }
 
@@ -143,7 +152,6 @@ mod tests {
     };
 
     use super::*;
-    use crate::planning::{CwdState, PlanningRequest};
     use aegis_explanation::{
         CommandExplanation, ExecutionContextExplanation, ExecutionDecisionExplanation,
         ExecutionOutcomeExplanation, ExplainedPatternMatch, PolicyExplanation, ScanExplanation,
@@ -250,16 +258,12 @@ mod tests {
 
         let explanation = build_explanation_from_plan(
             &assessment,
-            &DecisionContext::new(
+            execution_context_explanation(
                 Mode::Protect,
-                PlanningRequest {
-                    command: "",
-                    cwd_state: CwdState::Unavailable,
-                    transport: ExecutionTransport::Watch,
-                    ci_detected: true,
-                },
-                Some(allowlist_match.clone()),
-                applicable_snapshot_plugins.clone(),
+                ExecutionTransport::Watch,
+                true,
+                Some(&allowlist_match),
+                &applicable_snapshot_plugins,
             ),
             decision,
         );
@@ -324,16 +328,12 @@ mod tests {
         let no_plugins: Vec<&'static str> = Vec::new();
         let _ = build_explanation_from_plan(
             &assessment,
-            &DecisionContext::new(
+            execution_context_explanation(
                 Mode::Protect,
-                PlanningRequest {
-                    command: "",
-                    cwd_state: CwdState::Unavailable,
-                    transport: ExecutionTransport::Shell,
-                    ci_detected: false,
-                },
+                ExecutionTransport::Shell,
+                false,
                 None,
-                no_plugins.clone(),
+                &no_plugins,
             ),
             decision,
         );
@@ -341,16 +341,12 @@ mod tests {
             let no_plugins: Vec<&'static str> = Vec::new();
             let _ = build_explanation_from_plan(
                 &assessment,
-                &DecisionContext::new(
+                execution_context_explanation(
                     Mode::Protect,
-                    PlanningRequest {
-                        command: "",
-                        cwd_state: CwdState::Unavailable,
-                        transport: ExecutionTransport::Shell,
-                        ci_detected: false,
-                    },
+                    ExecutionTransport::Shell,
+                    false,
                     None,
-                    no_plugins.clone(),
+                    &no_plugins,
                 ),
                 decision,
             );
