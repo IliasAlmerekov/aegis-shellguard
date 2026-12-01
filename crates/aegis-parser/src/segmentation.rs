@@ -164,14 +164,7 @@ pub(super) fn split_top_level_segments(cmd: &str) -> Vec<String> {
                 && paren_depth == 0
                 && command_subst_depth == 0 =>
             {
-                if chars.peek() == Some(&'&') {
-                    chars.next();
-                    finalize_segment(&mut current, &mut segments);
-                } else if chars.peek() != Some(&'>') && !ends_with_redirect_target(&current) {
-                    finalize_segment(&mut current, &mut segments);
-                } else {
-                    current.push(ch);
-                }
+                split_at_ampersand(&mut chars, &mut current, &mut segments);
             }
             '|' if !in_single_quote
                 && !in_double_quote
@@ -190,6 +183,21 @@ pub(super) fn split_top_level_segments(cmd: &str) -> Vec<String> {
 
     finalize_segment(&mut current, &mut segments);
     segments
+}
+
+fn split_at_ampersand(
+    chars: &mut std::iter::Peekable<std::str::Chars<'_>>,
+    current: &mut String,
+    segments: &mut Vec<String>,
+) {
+    if chars.peek() == Some(&'&') {
+        chars.next();
+        finalize_segment(current, segments);
+    } else if chars.peek() != Some(&'>') && !ends_with_redirect_target(current) {
+        finalize_segment(current, segments);
+    } else {
+        current.push('&');
+    }
 }
 
 fn split_top_level_command_groups(cmd: &str) -> Vec<String> {

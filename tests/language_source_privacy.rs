@@ -100,17 +100,11 @@ fn assert_does_not_disclose_source(label: &str, bytes: &[u8]) {
     );
 }
 
-#[tokio::test]
-async fn analyzed_script_source_is_absent_from_every_public_output_surface() {
-    let cwd = TempDir::new().expect("temporary command cwd");
-    let command = write_analyzed_script(cwd.path());
-
-    let scanner = Scanner::try_new(PatternSet::load().expect("built-ins load"))
-        .expect("built-in scanner compiles");
-    let baseline = scanner.assess(&command);
+async fn assert_assessment_surface(scanner: &Scanner, cwd: &Path, command: &str) {
+    let baseline = scanner.assess(command);
     let assessment = match run_with_budget_in_cwd(
         AnalysisRequest {
-            command: &command,
+            command,
             baseline: &baseline,
             aegis_path: Some(env!("CARGO_BIN_EXE_aegis")),
             trusted_aliases: &[],
@@ -119,8 +113,8 @@ async fn analyzed_script_source_is_absent_from_every_public_output_surface() {
                 ..OrchestrationBudget::L1_DEFAULT
             },
         },
-        AnalysisCwd::Resolved(cwd.path()),
-        Some(&scanner),
+        AnalysisCwd::Resolved(cwd),
+        Some(scanner),
     )
     .await
     {
@@ -144,6 +138,16 @@ async fn analyzed_script_source_is_absent_from_every_public_output_surface() {
             .join("\n")
             .as_bytes(),
     );
+}
+
+#[tokio::test]
+async fn analyzed_script_source_is_absent_from_every_public_output_surface() {
+    let cwd = TempDir::new().expect("temporary command cwd");
+    let command = write_analyzed_script(cwd.path());
+
+    let scanner = Scanner::try_new(PatternSet::load().expect("built-ins load"))
+        .expect("built-in scanner compiles");
+    assert_assessment_surface(&scanner, cwd.path(), &command).await;
 
     let (shell_home, shell) = until_match(
         "Shell",

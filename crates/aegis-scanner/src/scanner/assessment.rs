@@ -1,4 +1,4 @@
-use crate::nested::RecursiveScanLimit;
+use crate::nested::{RecursiveScanLimit, RecursiveScanReport};
 use aegis_parser::EndOfOptions;
 use aegis_types::ParsedCommand;
 use aegis_types::{Assessment, MatchResult, RiskLevel};
@@ -110,71 +110,7 @@ impl Scanner {
         }
 
         for target in &target_report.targets {
-            let tokens = aegis_parser::split_tokens(target);
-            let token_refs: Vec<&str> = tokens.iter().map(|s| s.as_str()).collect();
-
-            let prog = aegis_parser::effective_program(&token_refs).map(str::to_ascii_lowercase);
-            let mut regex_matched_for_target = [false; REGEX_SUPERSEDED_PREFIXES.len()];
-            for pattern in self.full_scan(target, prog.as_deref()) {
-                note_regex_match(&mut regex_matched_for_target, pattern.pattern.id.as_ref());
-                if !matched
-                    .iter()
-                    .any(|existing: &MatchResult| existing.pattern.id == pattern.pattern.id)
-                {
-                    matched.push(pattern);
-                }
-            }
-
-            let effective_slices = aegis_parser::effective_token_slices(&token_refs);
-            for candidate in &effective_slices {
-                let effective_target = candidate.tokens.join(" ");
-                if effective_target == *target {
-                    continue;
-                }
-                for pattern in self.full_scan(&effective_target, Some(candidate.program)) {
-                    note_regex_match(&mut regex_matched_for_target, pattern.pattern.id.as_ref());
-                    if !matched
-                        .iter()
-                        .any(|existing: &MatchResult| existing.pattern.id == pattern.pattern.id)
-                    {
-                        matched.push(pattern);
-                    }
-                }
-            }
-
-            if target == cmd && aegis_parser::has_multiple_top_level_segments(cmd) {
-                continue;
-            }
-
-            let prefix_start = matched.len();
-            for result in self.prefix_scan_effective_slices(&effective_slices, EndOfOptions::Ignore)
-            {
-                if prefix_id_superseded(&regex_matched_for_target, result.pattern.id.as_ref()) {
-                    continue;
-                }
-                if !matched
-                    .iter()
-                    .any(|existing: &MatchResult| existing.pattern.id == result.pattern.id)
-                {
-                    matched.push(result);
-                }
-            }
-
-            self.scan_git_option_candidates(
-                &effective_slices,
-                &mut matched,
-                &mut regex_matched_for_target,
-                EndOfOptions::Ignore,
-            );
-            self.scan_aegis_option_candidates(
-                &effective_slices,
-                &mut matched,
-                EndOfOptions::Ignore,
-            );
-
-            if let Some(quoted) = target_report.quoted_tokens(target) {
-                self.drop_quote_split_matches(&mut matched, prefix_start, quoted);
-            }
+            self.scan_target(cmd, target, &target_report, &mut matched);
         }
 
         if let Some(pipelines) = maybe_pipelines {
@@ -202,6 +138,74 @@ impl Scanner {
             highlight_ranges,
             command,
             analysis: None,
+        }
+    }
+
+    fn scan_target(
+        &self,
+        cmd: &str,
+        target: &str,
+        target_report: &RecursiveScanReport,
+        matched: &mut Vec<MatchResult>,
+    ) {
+        let tokens = aegis_parser::split_tokens(target);
+        let token_refs: Vec<&str> = tokens.iter().map(|s| s.as_str()).collect();
+
+        let prog = aegis_parser::effective_program(&token_refs).map(str::to_ascii_lowercase);
+        let mut regex_matched_for_target = [false; REGEX_SUPERSEDED_PREFIXES.len()];
+        for pattern in self.full_scan(target, prog.as_deref()) {
+            note_regex_match(&mut regex_matched_for_target, pattern.pattern.id.as_ref());
+            if !matched
+                .iter()
+                .any(|existing: &MatchResult| existing.pattern.id == pattern.pattern.id)
+            {
+                matched.push(pattern);
+            }
+        }
+
+        let effective_slices = aegis_parser::effective_token_slices(&token_refs);
+        for candidate in &effective_slices {
+            let effective_target = candidate.tokens.join(" ");
+            if effective_target == *target {
+                continue;
+            }
+            for pattern in self.full_scan(&effective_target, Some(candidate.program)) {
+                note_regex_match(&mut regex_matched_for_target, pattern.pattern.id.as_ref());
+                if !matched
+                    .iter()
+                    .any(|existing: &MatchResult| existing.pattern.id == pattern.pattern.id)
+                {
+                    matched.push(pattern);
+                }
+            }
+        }
+
+        if !(target == cmd && aegis_parser::has_multiple_top_level_segments(cmd)) {
+            let prefix_start = matched.len();
+            for result in self.prefix_scan_effective_slices(&effective_slices, EndOfOptions::Ignore)
+            {
+                if prefix_id_superseded(&regex_matched_for_target, result.pattern.id.as_ref()) {
+                    continue;
+                }
+                if !matched
+                    .iter()
+                    .any(|existing: &MatchResult| existing.pattern.id == result.pattern.id)
+                {
+                    matched.push(result);
+                }
+            }
+
+            self.scan_git_option_candidates(
+                &effective_slices,
+                matched,
+                &mut regex_matched_for_target,
+                EndOfOptions::Ignore,
+            );
+            self.scan_aegis_option_candidates(&effective_slices, matched, EndOfOptions::Ignore);
+
+            if let Some(quoted) = target_report.quoted_tokens(target) {
+                self.drop_quote_split_matches(matched, prefix_start, quoted);
+            }
         }
     }
 }

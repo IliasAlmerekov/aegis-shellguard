@@ -127,29 +127,10 @@ pub(super) fn unclaimed_interpreter_net(
     };
 
     let operands = slice.tokens[1..].iter().filter(|tok| !tok.starts_with('-'));
-    if operands.clone().next().is_some() {
-        if is_dynamic_program_word(slice.program) {
-            return vec![RoutedTarget::Unresolved {
-                reason: DegradationReason::DynamicSource,
-            }];
-        }
-        let alias_scope = ctx
-            .command
-            .get(..ctx.alias_scope_end.get())
-            .unwrap_or(ctx.command);
-        if let Some(value) = alias_value(alias_scope, slice.program) {
-            let replacement = value.trim();
-            if replacement.is_empty()
-                || is_dynamic_program_word(replacement)
-                || replacement
-                    .split_whitespace()
-                    .any(|word| token_names_an_interpreter(word, ctx.trusted_aliases))
-            {
-                return vec![RoutedTarget::Unresolved {
-                    reason: DegradationReason::DynamicSource,
-                }];
-            }
-        }
+    if operands.clone().next().is_some() && program_resolves_dynamically(slice.program, ctx) {
+        return vec![RoutedTarget::Unresolved {
+            reason: DegradationReason::DynamicSource,
+        }];
     }
 
     let (option_routes, option_consumed) =
@@ -195,29 +176,62 @@ pub(super) fn unclaimed_interpreter_net(
         .as_ref()
         .map_or(&slice.tokens[1..], |masked| &masked.tokens[1..]);
 
+    if let ControlFlow::Break(degraded) =
+        record_candidate_tokens(candidate_tokens, &option_consumed, home, ctx, &mut targets)
+    {
+        return degraded;
+    }
+    targets
+}
+
+fn program_resolves_dynamically(program: &str, ctx: &RouteContext<'_>) -> bool {
+    if is_dynamic_program_word(program) {
+        return true;
+    }
+    let alias_scope = ctx
+        .command
+        .get(..ctx.alias_scope_end.get())
+        .unwrap_or(ctx.command);
+    alias_value(alias_scope, program).is_some_and(|value| {
+        let replacement = value.trim();
+        replacement.is_empty()
+            || is_dynamic_program_word(replacement)
+            || replacement
+                .split_whitespace()
+                .any(|word| token_names_an_interpreter(word, ctx.trusted_aliases))
+    })
+}
+
+fn record_candidate_tokens(
+    candidate_tokens: &[&str],
+    option_consumed: &[&str],
+    home: HomeState,
+    ctx: &RouteContext<'_>,
+    targets: &mut Vec<RoutedTarget>,
+) -> ControlFlow<Vec<RoutedTarget>> {
     let mut seen = std::collections::HashSet::new();
     for token in candidate_tokens {
         if option_consumed.contains(token) {
             continue;
         }
         if token_is_home_assignment(token) {
-            return vec![RoutedTarget::Unresolved {
+            return ControlFlow::Break(vec![RoutedTarget::Unresolved {
                 reason: DegradationReason::DynamicSource,
-            }];
+            }]);
         }
         if let Some(value) = d4_value(token) {
             if let ControlFlow::Break(degraded) =
-                record_path_candidate(value, &mut seen, home, ctx, &mut targets)
+                record_path_candidate(value, &mut seen, home, ctx, targets)
             {
-                return degraded;
+                return ControlFlow::Break(degraded);
             }
             continue;
         }
         if !token.starts_with('-') {
             if let ControlFlow::Break(degraded) =
-                record_path_candidate(token, &mut seen, home, ctx, &mut targets)
+                record_path_candidate(token, &mut seen, home, ctx, targets)
             {
-                return degraded;
+                return ControlFlow::Break(degraded);
             }
             continue;
         }
@@ -228,18 +242,18 @@ pub(super) fn unclaimed_interpreter_net(
             if suffix.contains(char::is_whitespace)
                 && token_names_an_interpreter(suffix, ctx.trusted_aliases)
             {
-                return vec![RoutedTarget::Unresolved {
+                return ControlFlow::Break(vec![RoutedTarget::Unresolved {
                     reason: DegradationReason::DynamicSource,
-                }];
+                }]);
             }
             if let ControlFlow::Break(degraded) =
-                record_path_candidate(suffix, &mut seen, home, ctx, &mut targets)
+                record_path_candidate(suffix, &mut seen, home, ctx, targets)
             {
-                return degraded;
+                return ControlFlow::Break(degraded);
             }
         }
     }
-    targets
+    ControlFlow::Continue(())
 }
 
 enum CandidateOutcome {

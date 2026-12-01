@@ -70,6 +70,30 @@ fn query_scalar(db_path: &Path, sql: &str) -> String {
     String::from_utf8_lossy(&output.stdout).trim().to_string()
 }
 
+fn write_sqlite_project_config(workspace: &Path, workspace_cwd: &Path) {
+    fs::write(
+        workspace.join(".aegis.toml"),
+        format!(
+            r#"
+auto_snapshot_git = false
+auto_snapshot_docker = false
+auto_snapshot_postgres = false
+auto_snapshot_mysql = false
+auto_snapshot_supabase = false
+auto_snapshot_sqlite = true
+sqlite_snapshot_path = "app.db"
+
+[[allow]]
+pattern = "terraform destroy -target=module.test.*"
+cwd = "{}"
+reason = "live SQLite snapshot rollback test"
+"#,
+            workspace_cwd.display()
+        ),
+    )
+    .unwrap();
+}
+
 #[test]
 fn sqlite_snapshot_rollback_restores_database_file_through_aegis_cli() {
     require_sqlite3!();
@@ -96,27 +120,7 @@ sqlite3 "$AEGIS_TEST_SQLITE_DB" "INSERT INTO items(name) VALUES ('after');"
 
     let workspace_cwd = workspace.path().canonicalize().unwrap();
     write_global_config(home.path(), "allowlist_override_level = \"Danger\"\n");
-    fs::write(
-        workspace.path().join(".aegis.toml"),
-        format!(
-            r#"
-auto_snapshot_git = false
-auto_snapshot_docker = false
-auto_snapshot_postgres = false
-auto_snapshot_mysql = false
-auto_snapshot_supabase = false
-auto_snapshot_sqlite = true
-sqlite_snapshot_path = "app.db"
-
-[[allow]]
-pattern = "terraform destroy -target=module.test.*"
-cwd = "{}"
-reason = "live SQLite snapshot rollback test"
-"#,
-            workspace_cwd.display()
-        ),
-    )
-    .unwrap();
+    write_sqlite_project_config(workspace.path(), &workspace_cwd);
 
     let path = format!(
         "{}:{}",

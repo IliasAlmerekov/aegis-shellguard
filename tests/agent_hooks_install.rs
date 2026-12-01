@@ -7,6 +7,7 @@
 mod support;
 
 use std::fs;
+use std::path::{Path, PathBuf};
 
 use tempfile::TempDir;
 
@@ -15,16 +16,9 @@ use support::agent_hooks::{
     write_installed_plugin,
 };
 
-#[test]
-fn uninstall_prunes_claude_and_codex_hook_registrations() {
-    let home = TempDir::new().unwrap();
-    prepare_agent_dirs(home.path(), true, true);
-    let rc_file = home.path().join(".bashrc");
-    fs::write(&rc_file, "export FOO=bar\n").unwrap();
-
-    let claude_settings = home.path().join(".claude").join("settings.json");
+fn write_claude_settings_with_user_hook(settings: &Path) {
     fs::write(
-        &claude_settings,
+        settings,
         serde_json::json!({
             "theme": "dark",
             "hooks": {
@@ -41,31 +35,54 @@ fn uninstall_prunes_claude_and_codex_hook_registrations() {
         .to_string(),
     )
     .unwrap();
+}
+
+fn hook_path(home: &Path, agent_dir: &str, name: &str) -> PathBuf {
+    home.join(agent_dir).join("hooks").join(name)
+}
+
+fn run_uninstall_script(home: &Path, rc_file: &Path) {
+    let rc_file_str = rc_file.display().to_string();
+    let fake_bindir = home.join("bin");
+    fs::create_dir_all(&fake_bindir).unwrap();
+    let bindir_str = fake_bindir.display().to_string();
+    let uninstall_output = run_script_with_env(
+        "uninstall.sh",
+        home,
+        &[],
+        None,
+        &[
+            ("AEGIS_SHELL_RC", &rc_file_str),
+            ("SHELL", "/bin/bash"),
+            ("AEGIS_BINDIR", &bindir_str),
+        ],
+    );
+    assert!(
+        uninstall_output.status.success(),
+        "uninstall must succeed: stdout=\n{}\nstderr=\n{}",
+        String::from_utf8_lossy(&uninstall_output.stdout),
+        String::from_utf8_lossy(&uninstall_output.stderr)
+    );
+}
+
+#[test]
+fn uninstall_prunes_claude_and_codex_hook_registrations() {
+    let home = TempDir::new().unwrap();
+    prepare_agent_dirs(home.path(), true, true);
+    let rc_file = home.path().join(".bashrc");
+    fs::write(&rc_file, "export FOO=bar\n").unwrap();
+
+    let claude_settings = home.path().join(".claude").join("settings.json");
+    write_claude_settings_with_user_hook(&claude_settings);
 
     let install_output = run_script("agent-setup.sh", home.path(), &["--all"], None);
     assert!(install_output.status.success());
 
     let codex_hooks = home.path().join(".codex").join("hooks.json");
-    let session_hook = home
-        .path()
-        .join(".codex")
-        .join("hooks")
-        .join("aegis-session-start.sh");
-    let ptu_hook = home
-        .path()
-        .join(".codex")
-        .join("hooks")
-        .join("aegis-pre-tool-use.sh");
-    let claude_shim = home
-        .path()
-        .join(".claude")
-        .join("hooks")
-        .join("aegis-pre-tool-use.sh");
-    let claude_session_hook = home
-        .path()
-        .join(".claude")
-        .join("hooks")
-        .join("aegis-session-start.sh");
+    let session_hook = hook_path(home.path(), ".codex", "aegis-session-start.sh");
+    let ptu_hook = hook_path(home.path(), ".codex", "aegis-pre-tool-use.sh");
+    let claude_shim = hook_path(home.path(), ".claude", "aegis-pre-tool-use.sh");
+    let claude_session_hook = hook_path(home.path(), ".claude", "aegis-session-start.sh");
 
     assert!(claude_settings.exists());
     assert!(codex_hooks.exists());
@@ -95,27 +112,7 @@ fn uninstall_prunes_claude_and_codex_hook_registrations() {
         "Claude install must register the absolute shim, not the legacy bare command"
     );
 
-    let rc_file_str = rc_file.display().to_string();
-    let fake_bindir = home.path().join("bin");
-    fs::create_dir_all(&fake_bindir).unwrap();
-    let bindir_str = fake_bindir.display().to_string();
-    let uninstall_output = run_script_with_env(
-        "uninstall.sh",
-        home.path(),
-        &[],
-        None,
-        &[
-            ("AEGIS_SHELL_RC", &rc_file_str),
-            ("SHELL", "/bin/bash"),
-            ("AEGIS_BINDIR", &bindir_str),
-        ],
-    );
-    assert!(
-        uninstall_output.status.success(),
-        "uninstall must succeed: stdout=\n{}\nstderr=\n{}",
-        String::from_utf8_lossy(&uninstall_output.stdout),
-        String::from_utf8_lossy(&uninstall_output.stderr)
-    );
+    run_uninstall_script(home.path(), &rc_file);
 
     assert!(!session_hook.exists());
     assert!(!ptu_hook.exists());

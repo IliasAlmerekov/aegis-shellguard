@@ -52,6 +52,7 @@ unused_variables = "deny"
 
 [workspace.lints.clippy]
 too_many_arguments = "deny"
+too_many_lines = "deny"
 allow_attributes = "deny"
 allow_attributes_without_reason = "deny"
 exit = "deny"
