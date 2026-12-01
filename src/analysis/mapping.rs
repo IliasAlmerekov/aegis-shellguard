@@ -31,21 +31,13 @@ pub fn map_operation(op: &LangOp) -> Option<DetectedOperation> {
 #[must_use]
 pub fn map_adapter_result(
     adapter: &AdapterResult,
-    language: SourceLanguage,
-    source_origin: SourceOrigin,
-    file_path: Option<String>,
-    source_hash: Option<String>,
+    provenance_context: ProvenanceContext<'_>,
     parent_depth: u32,
 ) -> MappingOutcome {
+    let language = provenance_context.language;
     let mut matches = Vec::new();
     let mut recursive_targets = Vec::new();
     let mut reasons: Vec<DegradationReason> = Vec::new();
-    let provenance_context = ProvenanceContext {
-        language,
-        source_origin,
-        file_path: file_path.as_deref(),
-        source_hash: source_hash.as_deref(),
-    };
 
     for op in &adapter.operations {
         let Some(mapped) = map_operation(op) else {
@@ -78,7 +70,6 @@ pub fn map_adapter_result(
                 payload_language,
                 resolved_payload,
                 provenance,
-                None,
                 parent_depth,
             );
             matches.push(decision.sink_match);
@@ -129,11 +120,11 @@ pub fn map_adapter_result(
     }
 }
 
-struct ProvenanceContext<'a> {
-    language: SourceLanguage,
-    source_origin: SourceOrigin,
-    file_path: Option<&'a str>,
-    source_hash: Option<&'a str>,
+pub struct ProvenanceContext<'a> {
+    pub language: SourceLanguage,
+    pub source_origin: SourceOrigin,
+    pub file_path: Option<&'a str>,
+    pub source_hash: Option<&'a str>,
 }
 
 fn build_provenance(

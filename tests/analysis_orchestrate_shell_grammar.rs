@@ -10,7 +10,9 @@ mod support;
 
 use std::time::Duration;
 
-use aegis::analysis::{AnalysisCwd, OrchestrationBudget, Outcome, run_with_budget_in_cwd};
+use aegis::analysis::{
+    AnalysisCwd, AnalysisRequest, OrchestrationBudget, Outcome, run_with_budget_in_cwd,
+};
 use aegis_types::RiskLevel;
 use support::safe_baseline;
 
@@ -31,15 +33,17 @@ fn shell_grammar_workspace() -> tempfile::TempDir {
 async fn assert_recursive_delete_found_in(workspace: &tempfile::TempDir, command: &str) {
     let baseline = safe_baseline();
     let outcome = run_with_budget_in_cwd(
-        command,
-        AnalysisCwd::Resolved(workspace.path()),
-        &baseline,
-        Some(env!("CARGO_BIN_EXE_aegis")),
-        &[],
-        OrchestrationBudget {
-            total_timeout: Duration::from_secs(5),
-            ..OrchestrationBudget::L1_DEFAULT
+        AnalysisRequest {
+            command,
+            baseline: &baseline,
+            aegis_path: Some(env!("CARGO_BIN_EXE_aegis")),
+            trusted_aliases: &[],
+            budget: OrchestrationBudget {
+                total_timeout: Duration::from_secs(5),
+                ..OrchestrationBudget::L1_DEFAULT
+            },
         },
+        AnalysisCwd::Resolved(workspace.path()),
         None,
     )
     .await;

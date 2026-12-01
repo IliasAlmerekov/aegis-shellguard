@@ -10,7 +10,9 @@ mod support;
 
 use std::time::Duration;
 
-use aegis::analysis::{AnalysisCwd, OrchestrationBudget, Outcome, run_with_budget_in_cwd};
+use aegis::analysis::{
+    AnalysisCwd, AnalysisRequest, OrchestrationBudget, Outcome, run_with_budget_in_cwd,
+};
 use aegis_types::{AnalysisStatus, RiskLevel};
 use support::safe_baseline;
 
@@ -41,15 +43,17 @@ async fn run_joins_a_literal_cd_inside_a_subshell_and_reads_the_right_file() {
     let workspace = wrapper_cd_workspace();
     let baseline = safe_baseline();
     let outcome = run_with_budget_in_cwd(
-        "(cd -- d1 && python3 ./sub/evil.py)",
-        AnalysisCwd::Resolved(workspace.path()),
-        &baseline,
-        Some(env!("CARGO_BIN_EXE_aegis")),
-        &[],
-        OrchestrationBudget {
-            total_timeout: Duration::from_secs(5),
-            ..OrchestrationBudget::L1_DEFAULT
+        AnalysisRequest {
+            command: "(cd -- d1 && python3 ./sub/evil.py)",
+            baseline: &baseline,
+            aegis_path: Some(env!("CARGO_BIN_EXE_aegis")),
+            trusted_aliases: &[],
+            budget: OrchestrationBudget {
+                total_timeout: Duration::from_secs(5),
+                ..OrchestrationBudget::L1_DEFAULT
+            },
         },
+        AnalysisCwd::Resolved(workspace.path()),
         None,
     )
     .await;
@@ -81,15 +85,17 @@ async fn run_degrades_rather_than_auto_approving_a_non_literal_cd_inside_a_subsh
     let workspace = wrapper_cd_workspace();
     let baseline = safe_baseline();
     let outcome = run_with_budget_in_cwd(
-        "(cd d1 && python3 ./sub/evil.py)",
-        AnalysisCwd::Resolved(workspace.path()),
-        &baseline,
-        Some(env!("CARGO_BIN_EXE_aegis")),
-        &[],
-        OrchestrationBudget {
-            total_timeout: Duration::from_secs(5),
-            ..OrchestrationBudget::L1_DEFAULT
+        AnalysisRequest {
+            command: "(cd d1 && python3 ./sub/evil.py)",
+            baseline: &baseline,
+            aegis_path: Some(env!("CARGO_BIN_EXE_aegis")),
+            trusted_aliases: &[],
+            budget: OrchestrationBudget {
+                total_timeout: Duration::from_secs(5),
+                ..OrchestrationBudget::L1_DEFAULT
+            },
         },
+        AnalysisCwd::Resolved(workspace.path()),
         None,
     )
     .await;

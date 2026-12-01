@@ -191,9 +191,8 @@ fn protect_danger_does_not_request_snapshots_when_policy_disables_them() {
         PolicyRationale::RequiresConfirmation,
         true,
         false,
-        false,
-        None,
     );
+    assert_decision_flags(decision, false, None);
 }
 
 #[test]
@@ -216,9 +215,8 @@ fn protect_danger_does_not_request_snapshots_without_applicable_plugins() {
         PolicyRationale::RequiresConfirmation,
         true,
         false,
-        false,
-        None,
     );
+    assert_decision_flags(decision, false, None);
 }
 
 #[test]
@@ -241,9 +239,8 @@ fn protect_ci_policy_blocks_without_confirmation() {
         PolicyRationale::ProtectCiPolicy,
         false,
         false,
-        false,
-        Some(BlockReason::ProtectCiPolicy),
     );
+    assert_decision_flags(decision, false, Some(BlockReason::ProtectCiPolicy));
 }
 
 #[test]
@@ -266,9 +263,8 @@ fn protect_ci_block_still_respects_danger_allowlist_override() {
         PolicyRationale::AllowlistOverride,
         false,
         true,
-        true,
-        None,
     );
+    assert_decision_flags(decision, true, None);
 }
 
 #[test]
@@ -291,9 +287,8 @@ fn strict_mode_blocks_warn_without_override() {
         PolicyRationale::StrictPolicy,
         false,
         false,
-        false,
-        Some(BlockReason::StrictPolicy),
     );
+    assert_decision_flags(decision, false, Some(BlockReason::StrictPolicy));
 }
 
 #[test]
@@ -323,9 +318,8 @@ fn strict_language_aware_warn_requires_analysis_override() {
         PolicyRationale::AnalysisOverrideRequired,
         true,
         false,
-        false,
-        None,
     );
+    assert_decision_flags(decision, false, None);
 }
 
 #[test]
@@ -355,9 +349,8 @@ fn strict_degraded_language_aware_safe_requires_analysis_override() {
         PolicyRationale::AnalysisOverrideRequired,
         true,
         false,
-        false,
-        None,
     );
+    assert_decision_flags(decision, false, None);
 }
 
 #[test]
@@ -391,9 +384,8 @@ fn strict_policy_rule_allow_for_language_aware_warn_requires_analysis_override()
         PolicyRationale::AnalysisOverrideRequired,
         true,
         false,
-        false,
-        None,
     );
+    assert_decision_flags(decision, false, None);
 }
 
 #[test]
@@ -427,9 +419,8 @@ fn strict_policy_rule_prompt_for_language_aware_warn_requires_analysis_override(
         PolicyRationale::AnalysisOverrideRequired,
         true,
         false,
-        false,
-        None,
     );
+    assert_decision_flags(decision, false, None);
 }
 
 #[test]
@@ -459,9 +450,8 @@ fn strict_language_aware_danger_requires_override_and_snapshots() {
         PolicyRationale::AnalysisOverrideRequired,
         true,
         true,
-        false,
-        None,
     );
+    assert_decision_flags(decision, false, None);
 }
 
 #[test]
@@ -484,9 +474,8 @@ fn strict_allowlist_override_danger_autoapproves_and_keeps_snapshot_requirement(
         PolicyRationale::AllowlistOverride,
         false,
         true,
-        true,
-        None,
     );
+    assert_decision_flags(decision, true, None);
 }
 
 #[test]
@@ -509,9 +498,8 @@ fn block_risk_is_never_bypassable() {
         PolicyRationale::IntrinsicRiskBlock,
         false,
         false,
-        false,
-        Some(BlockReason::IntrinsicRiskBlock),
     );
+    assert_decision_flags(decision, false, Some(BlockReason::IntrinsicRiskBlock));
 }
 
 #[test]
@@ -534,9 +522,8 @@ fn audit_mode_cannot_bypass_intrinsic_block() {
         PolicyRationale::IntrinsicRiskBlock,
         false,
         false,
-        false,
-        Some(BlockReason::IntrinsicRiskBlock),
     );
+    assert_decision_flags(decision, false, Some(BlockReason::IntrinsicRiskBlock));
 }
 
 #[test]
@@ -570,9 +557,8 @@ fn strict_intrinsic_block_with_language_aware_analysis_remains_terminal() {
         PolicyRationale::IntrinsicRiskBlock,
         false,
         false,
-        false,
-        Some(BlockReason::IntrinsicRiskBlock),
     );
+    assert_decision_flags(decision, false, Some(BlockReason::IntrinsicRiskBlock));
 }
 
 #[test]
@@ -595,9 +581,8 @@ fn blocklist_override_blocks_in_protect_mode() {
         PolicyRationale::BlocklistOverride,
         false,
         false,
-        false,
-        Some(BlockReason::BlocklistOverride),
     );
+    assert_decision_flags(decision, false, Some(BlockReason::BlocklistOverride));
 }
 
 #[test]
@@ -620,9 +605,8 @@ fn blocklist_override_blocks_in_strict_mode() {
         PolicyRationale::BlocklistOverride,
         false,
         false,
-        false,
-        Some(BlockReason::BlocklistOverride),
     );
+    assert_decision_flags(decision, false, Some(BlockReason::BlocklistOverride));
 }
 
 #[test]
@@ -645,9 +629,8 @@ fn audit_mode_precedes_blocklist_for_safe_commands() {
         PolicyRationale::AuditMode,
         false,
         false,
-        false,
-        None,
     );
+    assert_decision_flags(decision, false, None);
 }
 
 fn evaluate_with_rules(

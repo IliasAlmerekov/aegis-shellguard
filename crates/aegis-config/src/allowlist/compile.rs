@@ -1,8 +1,6 @@
-use time::OffsetDateTime;
-
 use super::CompiledRule;
 use crate::error::ConfigError;
-use crate::model::{ConfigSourceLayer, LayeredAllowlistRule, LayeredBlocklistRule};
+use crate::model::{LayeredAllowlistRule, LayeredBlocklistRule};
 
 type Result<T> = std::result::Result<T, ConfigError>;
 
@@ -29,65 +27,71 @@ pub(crate) fn validate_single_block_rule(rule: LayeredBlocklistRule) -> Result<(
 }
 
 pub(super) fn compile_rule(rule: LayeredAllowlistRule) -> Result<CompiledRule> {
-    compile_fields(
-        "allowlist",
-        &rule.rule.pattern,
-        &rule.rule.reason,
-        rule.rule.cwd.as_deref(),
-        rule.rule.user.as_deref(),
-        rule.rule.expires_at,
-        rule.source_layer,
-    )
-}
-
-pub(super) fn compile_block_rule(rule: LayeredBlocklistRule) -> Result<CompiledRule> {
-    compile_fields(
-        "blocklist",
-        &rule.rule.pattern,
-        &rule.rule.reason,
-        rule.rule.cwd.as_deref(),
-        rule.rule.user.as_deref(),
-        rule.rule.expires_at,
-        rule.source_layer,
-    )
-}
-
-fn compile_fields(
-    rule_type: &str,
-    pattern: &str,
-    reason: &str,
-    cwd: Option<&str>,
-    user: Option<&str>,
-    expires_at: Option<OffsetDateTime>,
-    source_layer: ConfigSourceLayer,
-) -> Result<CompiledRule> {
-    let pattern = required_field(rule_type, "pattern", pattern)?;
-    let reason = required_field(rule_type, "reason", reason)?;
-    let cwd = optional_scope_field(rule_type, "cwd", cwd)?;
-    let user = optional_scope_field(rule_type, "user", user)?;
-
-    validate_scope_fields(rule_type, cwd.as_deref(), user.as_deref())?;
-
-    aegis_scanner::check_pattern_length(pattern).map_err(|error| {
-        ConfigError::Config(format!("invalid {rule_type} rule pattern: {error}"))
-    })?;
-
-    let regex =
-        aegis_scanner::compile_untrusted_regex(&glob_to_regex(pattern)).map_err(|error| {
-            ConfigError::Config(format!(
-                "invalid {rule_type} rule pattern {:?}: {error}",
-                pattern
-            ))
-        })?;
+    let fields = &rule.rule;
+    let (pattern, reason) = required_text("allowlist", &fields.pattern, &fields.reason)?;
+    let (cwd, user) = scope_fields("allowlist", fields.cwd.as_deref(), fields.user.as_deref())?;
+    let regex = compile_pattern("allowlist", pattern)?;
 
     Ok(CompiledRule {
         pattern: pattern.to_string(),
         cwd,
         user,
-        expires_at,
+        expires_at: fields.expires_at,
         reason: reason.to_string(),
-        source_layer,
+        source_layer: rule.source_layer,
         regex,
+    })
+}
+
+pub(super) fn compile_block_rule(rule: LayeredBlocklistRule) -> Result<CompiledRule> {
+    let fields = &rule.rule;
+    let (pattern, reason) = required_text("blocklist", &fields.pattern, &fields.reason)?;
+    let (cwd, user) = scope_fields("blocklist", fields.cwd.as_deref(), fields.user.as_deref())?;
+    let regex = compile_pattern("blocklist", pattern)?;
+
+    Ok(CompiledRule {
+        pattern: pattern.to_string(),
+        cwd,
+        user,
+        expires_at: fields.expires_at,
+        reason: reason.to_string(),
+        source_layer: rule.source_layer,
+        regex,
+    })
+}
+
+fn required_text<'a>(
+    rule_type: &str,
+    pattern: &'a str,
+    reason: &'a str,
+) -> Result<(&'a str, &'a str)> {
+    let pattern = required_field(rule_type, "pattern", pattern)?;
+    let reason = required_field(rule_type, "reason", reason)?;
+    Ok((pattern, reason))
+}
+
+fn scope_fields(
+    rule_type: &str,
+    cwd: Option<&str>,
+    user: Option<&str>,
+) -> Result<(Option<String>, Option<String>)> {
+    let cwd = optional_scope_field(rule_type, "cwd", cwd)?;
+    let user = optional_scope_field(rule_type, "user", user)?;
+
+    validate_scope_fields(rule_type, cwd.as_deref(), user.as_deref())?;
+    Ok((cwd, user))
+}
+
+fn compile_pattern(rule_type: &str, pattern: &str) -> Result<regex::Regex> {
+    aegis_scanner::check_pattern_length(pattern).map_err(|error| {
+        ConfigError::Config(format!("invalid {rule_type} rule pattern: {error}"))
+    })?;
+
+    aegis_scanner::compile_untrusted_regex(&glob_to_regex(pattern)).map_err(|error| {
+        ConfigError::Config(format!(
+            "invalid {rule_type} rule pattern {:?}: {error}",
+            pattern
+        ))
     })
 }
 

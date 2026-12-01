@@ -58,7 +58,7 @@ pub mod source_reader;
 #[cfg(feature = "language-analysis")]
 pub mod worker_client;
 
-pub use orchestrate::{Outcome, run_with_budget, run_with_budget_in_cwd};
+pub use orchestrate::{AnalysisRequest, Outcome, run_with_budget, run_with_budget_in_cwd};
 #[cfg(feature = "language-analysis")]
 pub use worker_client::{
     INTERNAL_LANGUAGE_WORKER_FLAG, RequestKind, TargetRequest, TargetResult, Worker, WorkerError,

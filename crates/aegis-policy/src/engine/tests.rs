@@ -155,13 +155,18 @@ fn assert_decision(
     expected_rationale: PolicyRationale,
     requires_confirmation: bool,
     snapshots_required: bool,
-    allowlist_effective: bool,
-    block_reason: Option<BlockReason>,
 ) {
     assert_eq!(decision.decision, expected_action);
     assert_eq!(decision.rationale, expected_rationale);
     assert_eq!(decision.requires_confirmation, requires_confirmation);
     assert_eq!(decision.snapshots_required, snapshots_required);
+}
+
+fn assert_decision_flags(
+    decision: PolicyDecision,
+    allowlist_effective: bool,
+    block_reason: Option<BlockReason>,
+) {
     assert_eq!(decision.allowlist_effective, allowlist_effective);
     assert_eq!(decision.block_reason(), block_reason);
 }
@@ -186,9 +191,8 @@ fn audit_mode_never_requires_confirmation_or_snapshots() {
         PolicyRationale::AuditMode,
         false,
         false,
-        false,
-        None,
     );
+    assert_decision_flags(decision, false, None);
 }
 
 #[test]
@@ -218,9 +222,8 @@ fn audit_mode_opts_out_of_effect_opaque_recovery() {
         PolicyRationale::AuditMode,
         false,
         false,
-        false,
-        None,
     );
+    assert_decision_flags(decision, false, None);
 }
 
 #[test]
@@ -243,9 +246,8 @@ fn protect_warn_without_override_requires_confirmation() {
         PolicyRationale::RequiresConfirmation,
         true,
         false,
-        false,
-        None,
     );
+    assert_decision_flags(decision, false, None);
 }
 
 #[test]
@@ -268,9 +270,8 @@ fn protect_allowlisted_warn_autoapproves_without_snapshots() {
         PolicyRationale::AllowlistOverride,
         false,
         false,
-        true,
-        None,
     );
+    assert_decision_flags(decision, true, None);
 }
 
 #[test]
@@ -300,9 +301,8 @@ fn audit_mode_autoapproves_degraded_language_aware_safe_assessment() {
         PolicyRationale::AuditMode,
         false,
         false,
-        false,
-        None,
     );
+    assert_decision_flags(decision, false, None);
 }
 
 #[test]
@@ -336,9 +336,8 @@ fn audit_mode_precedes_policy_rule_allow_for_degraded_language_aware_input() {
         PolicyRationale::AuditMode,
         false,
         false,
-        false,
-        None,
     );
+    assert_decision_flags(decision, false, None);
 }
 
 #[test]
@@ -368,9 +367,8 @@ fn audit_mode_precedes_blocklist_for_degraded_language_aware_input() {
         PolicyRationale::AuditMode,
         false,
         false,
-        false,
-        None,
     );
+    assert_decision_flags(decision, false, None);
 }
 
 #[test]
@@ -400,9 +398,8 @@ fn protect_degraded_language_aware_safe_requires_confirmation() {
         PolicyRationale::AnalysisConfirmationRequired,
         true,
         false,
-        false,
-        None,
     );
+    assert_decision_flags(decision, false, None);
 }
 
 #[test]
@@ -432,9 +429,8 @@ fn protect_allowlisted_language_aware_warn_requires_confirmation() {
         PolicyRationale::AnalysisConfirmationRequired,
         true,
         false,
-        false,
-        None,
     );
+    assert_decision_flags(decision, false, None);
 }
 
 #[test]
@@ -468,9 +464,8 @@ fn protect_policy_rule_allow_for_language_aware_warn_requires_confirmation() {
         PolicyRationale::AnalysisConfirmationRequired,
         true,
         false,
-        false,
-        None,
     );
+    assert_decision_flags(decision, false, None);
 }
 
 #[test]
@@ -545,9 +540,8 @@ fn protect_ci_block_applies_to_completed_language_aware_warn() {
         PolicyRationale::ProtectCiPolicy,
         false,
         false,
-        false,
-        Some(BlockReason::ProtectCiPolicy),
     );
+    assert_decision_flags(decision, false, Some(BlockReason::ProtectCiPolicy));
 }
 
 #[test]
@@ -581,9 +575,8 @@ fn protect_policy_rule_prompt_for_language_aware_warn_uses_one_time_confirmation
         PolicyRationale::AnalysisConfirmationRequired,
         true,
         false,
-        false,
-        None,
     );
+    assert_decision_flags(decision, false, None);
 }
 
 #[test]
@@ -613,9 +606,8 @@ fn protect_language_aware_danger_requires_confirmation_and_snapshots() {
         PolicyRationale::AnalysisConfirmationRequired,
         true,
         true,
-        false,
-        None,
     );
+    assert_decision_flags(decision, false, None);
 }
 
 #[test]
@@ -638,9 +630,8 @@ fn protect_danger_prompts_and_requests_snapshots_when_available() {
         PolicyRationale::RequiresConfirmation,
         true,
         true,
-        false,
-        None,
     );
+    assert_decision_flags(decision, false, None);
 }
 
 #[test]
@@ -670,9 +661,8 @@ fn strict_scanner_warn_with_only_analysis_degradation_remains_blocked() {
         PolicyRationale::StrictPolicy,
         false,
         false,
-        false,
-        Some(BlockReason::StrictPolicy),
     );
+    assert_decision_flags(decision, false, Some(BlockReason::StrictPolicy));
 }
 
 #[test]
@@ -706,9 +696,8 @@ fn strict_policy_rule_allow_cannot_autoapprove_scanner_warn_with_analysis_degrad
         PolicyRationale::StrictPolicy,
         false,
         false,
-        false,
-        Some(BlockReason::StrictPolicy),
     );
+    assert_decision_flags(decision, false, Some(BlockReason::StrictPolicy));
 }
 
 mod auto_approved_danger;

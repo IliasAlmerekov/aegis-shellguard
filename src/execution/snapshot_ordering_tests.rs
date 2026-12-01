@@ -213,14 +213,15 @@ fn unavailable_cwd_denies_unattended_shell_without_snapshot_plugin() {
         let aegis::planning::PreparedPlanner::Ready(context) = &prepared else {
             panic!("expected ready planner")
         };
-        let exit = super::run_planned_shell_command_with_renderer(
-            &handle,
-            &command,
+        let exit = super::ShellRun {
+            handle: &handle,
+            cmd: &command,
             context,
-            &plan,
-            &crate::shell_compat::ShellLaunchOptions::default(),
-            &renderer,
-        );
+            plan: &plan,
+            launch: &crate::shell_compat::ShellLaunchOptions::default(),
+            renderer: &renderer,
+        }
+        .run();
         assert_eq!(exit, crate::EXIT_DENIED);
         assert_eq!(
             renderer.calls(),

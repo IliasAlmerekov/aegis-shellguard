@@ -54,8 +54,6 @@ fn snapshot_entry(
             snapshot_id: snapshot_id.to_string(),
             git_target: None,
         }],
-        None,
-        None,
     )
 }
 
@@ -310,8 +308,6 @@ fn rollback_does_not_refresh_recorded_at() {
                 snapshot_id: snapshot_id.clone(),
                 git_target: None,
             }],
-            None,
-            None,
         ))
         .unwrap();
     write_max_age_policy(home.path(), 7);

@@ -12,9 +12,11 @@ fn block_always_returns_false() {
     let assessment = make_assessment("rm -rf /", RiskLevel::Block, vec![p]);
 
     let result = show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &default_explanation_for_assessment(&assessment),
+            snapshots: &[],
+        },
         true,
         &mut b"yes\n".as_ref(),
         &mut Vec::new(),
@@ -35,9 +37,11 @@ fn block_output_contains_reason() {
 
     let mut output = Vec::new();
     show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &default_explanation_for_assessment(&assessment),
+            snapshots: &[],
+        },
         true,
         &mut b"".as_ref(),
         &mut output,
@@ -57,9 +61,11 @@ fn block_output_contains_command() {
 
     let mut output = Vec::new();
     show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &default_explanation_for_assessment(&assessment),
+            snapshots: &[],
+        },
         true,
         &mut b"".as_ref(),
         &mut output,
@@ -104,22 +110,26 @@ fn block_and_noninteractive_denials_still_deny_when_output_fails() {
     let block_exp = default_explanation_for_assessment(&block);
     assert_eq!(
         show_confirmation_with_decision(
-            &block,
-            &block_exp,
-            &[],
+            ConfirmationRequest {
+                assessment: &block,
+                explanation: &block_exp,
+                snapshots: &[]
+            },
             true,
             &mut b"yes\n".as_ref(),
-            &mut FailingWriter,
+            &mut FailingWriter
         ),
         PromptDecision::Deny,
     );
     assert!(!show_confirmation_with_input(
-        &block,
-        &block_exp,
-        &[],
+        ConfirmationRequest {
+            assessment: &block,
+            explanation: &block_exp,
+            snapshots: &[]
+        },
         true,
         &mut b"yes\n".as_ref(),
-        &mut FailingWriter,
+        &mut FailingWriter
     ));
 
     for risk in [RiskLevel::Danger, RiskLevel::Warn] {
@@ -131,12 +141,14 @@ fn block_and_noninteractive_denials_still_deny_when_output_fails() {
         let explanation = default_explanation_for_assessment(&assessment);
         assert_eq!(
             show_confirmation_with_decision(
-                &assessment,
-                &explanation,
-                &[],
+                ConfirmationRequest {
+                    assessment: &assessment,
+                    explanation: &explanation,
+                    snapshots: &[]
+                },
                 false,
                 &mut b"yes\n".as_ref(),
-                &mut FailingWriter,
+                &mut FailingWriter
             ),
             PromptDecision::Deny,
         );
@@ -154,12 +166,14 @@ fn block_and_noninteractive_denials_still_deny_when_output_fails() {
         let explanation = make_explanation(&assessment, rationale, None, None);
         assert_eq!(
             show_confirmation_with_decision(
-                &assessment,
-                &explanation,
-                &[],
+                ConfirmationRequest {
+                    assessment: &assessment,
+                    explanation: &explanation,
+                    snapshots: &[]
+                },
                 false,
                 &mut b"yes\n".as_ref(),
-                &mut FailingWriter,
+                &mut FailingWriter
             ),
             PromptDecision::Deny,
         );

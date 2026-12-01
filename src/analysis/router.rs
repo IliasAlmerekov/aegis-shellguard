@@ -9,7 +9,7 @@ use super::heredoc::{self, StdinRoute};
 use super::source_reader::{self, SourceReadError};
 
 mod segments;
-use segments::{CwdState, HomeState, route_list_segment};
+use segments::{CwdState, HomeState, ShellPosition, route_list_segment};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RoutedTarget {
@@ -220,14 +220,16 @@ pub fn route_with_home(
         home,
         alias_scope_end: Cell::new(0),
     };
-    let mut cwd = CwdState::Unset;
-    let mut home = HomeState::Trusted;
+    let mut position = ShellPosition {
+        cwd: CwdState::Unset,
+        home: HomeState::Trusted,
+    };
     let mut targets = Vec::new();
     let mut search_from = 0;
     for segment in aegis_parser::list_segments(command) {
         search_from = segment_text_end(command, search_from, &segment.pipeline.raw);
         ctx.alias_scope_end.set(search_from);
-        route_list_segment(&segment, &ctx, &mut cwd, &mut home, &mut targets, 0);
+        route_list_segment(&segment, &ctx, &mut position, &mut targets, 0);
     }
     targets
 }

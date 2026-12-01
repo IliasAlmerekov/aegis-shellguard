@@ -99,9 +99,9 @@ fn both_audit_writers_record_the_same_attempts_slice() {
         .append_audit_entry(
             &assessment,
             Decision::Approved,
-            &coverage.records,
             &explanation,
             AuditWriteOptions {
+                snapshots: &coverage.records,
                 allowlist_match: None,
                 allowlist_effective: false,
                 ci_detected: false,
@@ -116,9 +116,9 @@ fn both_audit_writers_record_the_same_attempts_slice() {
         .append_audit_entry(
             &assessment,
             Decision::Approved,
-            &coverage.records,
             &explanation,
             AuditWriteOptions {
+                snapshots: &coverage.records,
                 allowlist_match: None,
                 allowlist_effective: false,
                 ci_detected: false,
@@ -171,9 +171,9 @@ fn an_entry_written_without_a_snapshot_pass_has_no_snapshot_attempts() {
         .append_audit_entry(
             &assessment,
             Decision::Denied,
-            &[],
             &explanation(&context, &assessment),
             AuditWriteOptions {
+                snapshots: &[],
                 allowlist_match: None,
                 allowlist_effective: false,
                 ci_detected: false,

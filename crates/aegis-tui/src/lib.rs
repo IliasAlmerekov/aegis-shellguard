@@ -16,8 +16,8 @@ pub use recovery_screen::{
 };
 pub use shared::PromptDecision;
 pub use stdout_renderer::{
-    show_confirmation, show_confirmation_decision, show_confirmation_with_decision,
-    show_confirmation_with_input, show_policy_block,
+    ConfirmationRequest, show_confirmation, show_confirmation_decision,
+    show_confirmation_with_decision, show_confirmation_with_input, show_policy_block,
 };
 pub use tty_renderer::{
     show_block_via_tty, show_confirmation_via_tty_with_decision, show_policy_block_via_tty,

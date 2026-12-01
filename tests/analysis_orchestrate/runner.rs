@@ -2,7 +2,7 @@ use super::*;
 
 use std::path::Path;
 
-use aegis::analysis::{AnalysisCwd, OrchestrationBudget, run_with_budget_in_cwd};
+use aegis::analysis::{AnalysisCwd, AnalysisRequest, OrchestrationBudget, run_with_budget_in_cwd};
 
 const DANGER_PY: &str = "import shutil\nshutil.rmtree('artifact')\n";
 const DANGER_JS: &str =
@@ -10,15 +10,17 @@ const DANGER_JS: &str =
 
 async fn run_in(command: &str, cwd: &Path) -> Outcome {
     run_with_budget_in_cwd(
-        command,
-        AnalysisCwd::Resolved(cwd),
-        &safe_baseline(),
-        Some(env!("CARGO_BIN_EXE_aegis")),
-        &[],
-        OrchestrationBudget {
-            total_timeout: Duration::from_secs(5),
-            ..OrchestrationBudget::L1_DEFAULT
+        AnalysisRequest {
+            command,
+            baseline: &safe_baseline(),
+            aegis_path: Some(env!("CARGO_BIN_EXE_aegis")),
+            trusted_aliases: &[],
+            budget: OrchestrationBudget {
+                total_timeout: Duration::from_secs(5),
+                ..OrchestrationBudget::L1_DEFAULT
+            },
         },
+        AnalysisCwd::Resolved(cwd),
         None,
     )
     .await

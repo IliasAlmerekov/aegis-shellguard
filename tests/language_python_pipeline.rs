@@ -8,7 +8,7 @@
 
 mod support;
 
-use aegis::analysis::mapping::{map_adapter_result, map_operation};
+use aegis::analysis::mapping::{ProvenanceContext, map_adapter_result, map_operation};
 use aegis::analysis::queue::{AnalysisQueue, PushOutcome, QueueBudget, QueueTarget};
 use aegis_language::SourceLanguage;
 use aegis_language::languages::python::analyze;
@@ -25,10 +25,12 @@ fn map_python(source: &str) -> aegis::analysis::mapping::MappingOutcome {
     let adapter = analyze(source);
     map_adapter_result(
         &adapter,
-        SourceLanguage::Python,
-        SourceOrigin::Inline,
-        None,
-        None,
+        ProvenanceContext {
+            language: SourceLanguage::Python,
+            source_origin: SourceOrigin::Inline,
+            file_path: None,
+            source_hash: None,
+        },
         0,
     )
 }
@@ -212,10 +214,12 @@ fn parse_errors_record_incomplete_syntax_degradation() {
     };
     let outcome = map_adapter_result(
         &adapter,
-        SourceLanguage::Python,
-        SourceOrigin::Inline,
-        None,
-        None,
+        ProvenanceContext {
+            language: SourceLanguage::Python,
+            source_origin: SourceOrigin::Inline,
+            file_path: None,
+            source_hash: None,
+        },
         0,
     );
 
@@ -246,10 +250,12 @@ fn adapter_unsupported_encoding_records_unsupported_encoding_degradation() {
     };
     let outcome = map_adapter_result(
         &adapter,
-        SourceLanguage::Bash,
-        SourceOrigin::Inline,
-        None,
-        None,
+        ProvenanceContext {
+            language: SourceLanguage::Bash,
+            source_origin: SourceOrigin::Inline,
+            file_path: None,
+            source_hash: None,
+        },
         0,
     );
 
@@ -264,10 +270,12 @@ fn adapter_unsupported_encoding_records_unsupported_encoding_degradation() {
 fn empty_adapter_result_is_not_applicable() {
     let outcome = map_adapter_result(
         &AdapterResult::default(),
-        SourceLanguage::Python,
-        SourceOrigin::Inline,
-        None,
-        None,
+        ProvenanceContext {
+            language: SourceLanguage::Python,
+            source_origin: SourceOrigin::Inline,
+            file_path: None,
+            source_hash: None,
+        },
         0,
     );
     assert_eq!(outcome.analysis.status, AnalysisStatus::NotApplicable);

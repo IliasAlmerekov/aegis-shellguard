@@ -1,12 +1,13 @@
 use crate::error::AegisError;
 use crate::explanation::CommandExplanation;
 use crate::explanation::formatter::build_explanation_from_plan;
+use crate::planning::PlanningRequest;
 use crate::planning::cwd::CwdState;
 use crate::planning::git_target::GitTargetPlan;
 use crate::runtime::{AuditWriteOptions, RuntimeContext};
 use aegis_config::AllowlistMatch;
 use aegis_policy::{ExecutionTransport, PolicyAction, PolicyDecision};
-use aegis_types::{Assessment, Decision, Mode, RiskLevel, SandboxStatus, SnapshotRecord};
+use aegis_types::{Assessment, Decision, Mode, RiskLevel, SandboxStatus};
 use std::path::Path;
 
 pub mod disposition;
@@ -31,6 +32,7 @@ impl InterceptionPlan {
     pub fn audit_options(&self, sandbox_status: SandboxStatus) -> AuditWriteOptions<'_> {
         AuditWriteOptions {
             allowlist_match: self.decision_context.allowlist_match(),
+            snapshots: &[],
             allowlist_effective: self.policy_decision.allowlist_effective,
             ci_detected: self.decision_context.ci_detected(),
             sandbox_status,
@@ -62,15 +64,8 @@ impl InterceptionPlan {
             PolicyAction::Prompt => ExecutionDisposition::RequiresApproval,
             PolicyAction::Block => ExecutionDisposition::Block,
         };
-        let mut explanation = build_explanation_from_plan(
-            &assessment,
-            decision_context.mode,
-            decision_context.transport,
-            decision_context.ci_detected,
-            decision_context.allowlist_match.as_ref(),
-            &decision_context.applicable_snapshot_plugins,
-            policy_decision,
-        );
+        let mut explanation =
+            build_explanation_from_plan(&assessment, &decision_context, policy_decision);
         explanation.context.git_targets = decision_context.git_targets.explain();
         explanation.context.recovery_opt_out = decision_context.recovery_opt_out;
         if assessment.risk == RiskLevel::Danger
@@ -105,16 +100,9 @@ impl InterceptionPlan {
         &self,
         context: &RuntimeContext,
         decision: Decision,
-        snapshots: &[SnapshotRecord],
         options: AuditWriteOptions<'_>,
     ) -> Result<(), AegisError> {
-        context.append_audit_entry(
-            &self.assessment,
-            decision,
-            snapshots,
-            &self.explanation,
-            options,
-        )
+        context.append_audit_entry(&self.assessment, decision, &self.explanation, options)
     }
 
     pub fn policy_decision(&self) -> PolicyDecision {
@@ -168,17 +156,15 @@ pub struct DecisionContext {
 impl DecisionContext {
     pub(crate) fn new(
         mode: Mode,
-        transport: ExecutionTransport,
-        ci_detected: bool,
-        cwd_state: CwdState,
+        request: PlanningRequest<'_>,
         allowlist_match: Option<AllowlistMatch>,
         applicable_snapshot_plugins: Vec<&'static str>,
     ) -> Self {
         Self {
             mode,
-            transport,
-            ci_detected,
-            cwd_state,
+            transport: request.transport,
+            ci_detected: request.ci_detected,
+            cwd_state: request.cwd_state,
             allowlist_match,
             applicable_snapshot_plugins,
             git_targets: GitTargetPlan::default(),
@@ -269,9 +255,12 @@ mod tests {
         let applicable_snapshot_plugins = vec!["git"];
         let context = DecisionContext::new(
             Mode::Protect,
-            ExecutionTransport::Shell,
-            true,
-            cwd_state.clone(),
+            PlanningRequest {
+                command: "",
+                cwd_state: cwd_state.clone(),
+                transport: ExecutionTransport::Shell,
+                ci_detected: true,
+            },
             Some(allowlist_match.clone()),
             applicable_snapshot_plugins.clone(),
         );
@@ -292,9 +281,12 @@ mod tests {
         let assessment = aegis_scanner::assess("rm -rf ./tmp").unwrap();
         let context = DecisionContext::new(
             Mode::Protect,
-            ExecutionTransport::Shell,
-            false,
-            CwdState::Resolved(PathBuf::from(".")),
+            PlanningRequest {
+                command: "",
+                cwd_state: CwdState::Resolved(PathBuf::from(".")),
+                transport: ExecutionTransport::Shell,
+                ci_detected: false,
+            },
             None,
             vec![],
         );
@@ -332,9 +324,12 @@ mod tests {
         ] {
             let mut context = DecisionContext::new(
                 Mode::Protect,
-                ExecutionTransport::Shell,
-                false,
-                CwdState::Resolved(PathBuf::from(".")),
+                PlanningRequest {
+                    command: "",
+                    cwd_state: CwdState::Resolved(PathBuf::from(".")),
+                    transport: ExecutionTransport::Shell,
+                    ci_detected: false,
+                },
                 None,
                 plugins,
             )
@@ -356,9 +351,12 @@ mod tests {
         let assessment = aegis_scanner::assess("rm -rf ./tmp").unwrap();
         let decision_context = DecisionContext::new(
             Mode::Protect,
-            ExecutionTransport::Shell,
-            false,
-            CwdState::Resolved(PathBuf::from(".")),
+            PlanningRequest {
+                command: "",
+                cwd_state: CwdState::Resolved(PathBuf::from(".")),
+                transport: ExecutionTransport::Shell,
+                ci_detected: false,
+            },
             None,
             vec!["git"],
         );
@@ -370,15 +368,8 @@ mod tests {
             confinement_required: false,
             allowlist_effective: false,
         };
-        let expected_explanation = build_explanation_from_plan(
-            &assessment,
-            decision_context.mode(),
-            decision_context.transport(),
-            decision_context.ci_detected(),
-            decision_context.allowlist_match(),
-            decision_context.applicable_snapshot_plugins(),
-            policy_decision,
-        );
+        let expected_explanation =
+            build_explanation_from_plan(&assessment, &decision_context, policy_decision);
         reset_from_plan_inputs_call_count_for_tests();
 
         let plan = InterceptionPlan::from_policy(assessment, decision_context, policy_decision);
@@ -397,9 +388,12 @@ mod tests {
         };
         let decision_context = DecisionContext::new(
             Mode::Strict,
-            ExecutionTransport::Shell,
-            true,
-            CwdState::Resolved(PathBuf::from(".")),
+            PlanningRequest {
+                command: "",
+                cwd_state: CwdState::Resolved(PathBuf::from(".")),
+                transport: ExecutionTransport::Shell,
+                ci_detected: true,
+            },
             Some(allowlist_match.clone()),
             vec!["git", "docker"],
         );

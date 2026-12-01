@@ -25,8 +25,6 @@ fn entry(command: &str, cwd: Option<&str>, snapshots: Vec<AuditSnapshot>) -> Aud
         Vec::new(),
         Decision::Approved,
         snapshots,
-        None,
-        None,
     )
     .with_cwd(cwd.map(str::to_string))
 }
@@ -268,8 +266,6 @@ fn summary_says_already_restored_when_every_bound_snapshot_was_restored() {
             Vec::new(),
             Decision::Approved,
             vec![snap("git", "G", None)],
-            None,
-            None,
         ),
     ]);
     let here = location("/r", Some("/r"));
@@ -295,8 +291,6 @@ fn summary_says_already_restored_when_any_bound_snapshot_was_restored() {
             Vec::new(),
             Decision::Approved,
             vec![snap("git", "G", None)],
-            None,
-            None,
         ),
     ]);
     let here = location("/r", Some("/r"));

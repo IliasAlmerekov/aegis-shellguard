@@ -101,8 +101,6 @@ fn test_audit_entry_new_returns_decision_variant() {
         vec![],
         Decision::Approved,
         vec![],
-        None,
-        None,
     );
     assert!(
         matches!(entry, AuditEntry::Decision(_)),
@@ -113,15 +111,7 @@ fn test_audit_entry_new_returns_decision_variant() {
 #[test]
 fn test_audit_entry_new_stores_command() {
     let cmd = "git push --force origin main";
-    let entry = AuditEntry::new(
-        cmd,
-        RiskLevel::Warn,
-        vec![],
-        Decision::Denied,
-        vec![],
-        None,
-        None,
-    );
+    let entry = AuditEntry::new(cmd, RiskLevel::Warn, vec![], Decision::Denied, vec![]);
     assert_eq!(
         entry.as_base().command,
         cmd,
@@ -148,8 +138,6 @@ fn test_audit_entry_json_round_trip() -> Result<(), Box<dyn std::error::Error>> 
         vec![pattern],
         Decision::Blocked,
         vec![],
-        None,
-        None,
     );
 
     let json = serde_json::to_string(&entry)?;
@@ -228,8 +216,6 @@ fn rotated_file_count(toml_text: &str) -> Result<usize, Box<dyn std::error::Erro
             Vec::<MatchedPattern>::new(),
             Decision::AutoApproved,
             Vec::new(),
-            None,
-            None,
         );
         logger.append(entry)?;
     }

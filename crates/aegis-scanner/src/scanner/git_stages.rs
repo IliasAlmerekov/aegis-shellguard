@@ -25,8 +25,8 @@ pub struct DangerStage {
     pub is_git: bool,
 }
 
-#[derive(Default)]
 struct StageEvidence {
+    ambient_git_env: bool,
     redirected: Vec<DangerStage>,
     redirected_ids: HashSet<String>,
     plain_ids: HashSet<String>,
@@ -115,7 +115,12 @@ impl Scanner {
             return limit_hit_report(CD_PROGRAMS.iter().any(|word| cmd.contains(word)));
         }
 
-        let mut evidence = StageEvidence::default();
+        let mut evidence = StageEvidence {
+            ambient_git_env: ambient.git_env,
+            redirected: Vec::new(),
+            redirected_ids: HashSet::new(),
+            plain_ids: HashSet::new(),
+        };
         if mentions_cd(&target_report.targets) {
             let walk = stage_dirs(cmd, ambient);
             for (stage, dir) in &walk.stages {
@@ -124,13 +129,7 @@ impl Scanner {
                 if stage_report.limit_hit.is_some() {
                     return limit_hit_report(true);
                 }
-                self.collect_stage_evidence(
-                    &mut evidence,
-                    stage,
-                    &stage_report.targets,
-                    dir,
-                    ambient.git_env,
-                );
+                self.collect_stage_evidence(&mut evidence, stage, &stage_report.targets, dir);
             }
             for (pipeline, dir) in walk.pipelines {
                 self.collect_pipeline_evidence(&mut evidence, &pipeline, &dir);
@@ -142,11 +141,11 @@ impl Scanner {
                 cmd,
                 &target_report.targets,
                 &StageDir::Process,
-                ambient.git_env,
             );
         }
 
         let StageEvidence {
+            ambient_git_env: _,
             redirected,
             redirected_ids,
             plain_ids,
@@ -208,7 +207,6 @@ impl Scanner {
         cmd: &str,
         targets: &[String],
         dir: &StageDir,
-        ambient_git_env: bool,
     ) {
         for target in targets {
             if target == cmd && aegis_parser::has_multiple_top_level_segments(cmd) {
@@ -234,7 +232,7 @@ impl Scanner {
                     }
                     continue;
                 }
-                let stage_target = stage_target(&token_refs, &slice, ambient_git_env);
+                let stage_target = stage_target(&token_refs, &slice, evidence.ambient_git_env);
                 let ids = self.danger_ids(&slice);
                 if ids.is_empty() {
                     continue;

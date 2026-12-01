@@ -35,8 +35,6 @@ pub(crate) async fn execute(args: crate::PruneArgs) -> Result<Vec<PrunableRecord
                         snapshot_id: record.snapshot_id.clone(),
                         git_target: None,
                     }],
-                    None,
-                    None,
                 );
                 logger.append(entry).map_err(AegisError::from)?;
                 pruned.push(record);

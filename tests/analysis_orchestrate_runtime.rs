@@ -12,7 +12,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use aegis::analysis::{
-    AnalysisCwd, OrchestrationBudget, Outcome, run_with_budget, run_with_budget_in_cwd,
+    AnalysisCwd, AnalysisRequest, OrchestrationBudget, Outcome, run_with_budget,
+    run_with_budget_in_cwd,
 };
 use aegis_policy::PolicyRulesResult;
 use aegis_policy::{
@@ -46,15 +47,17 @@ async fn run_resolves_relative_script_file_against_command_cwd() {
     let baseline = safe_baseline();
 
     let outcome = run_with_budget_in_cwd(
-        "python3 ./run.py",
-        AnalysisCwd::Resolved(workspace.path()),
-        &baseline,
-        Some(env!("CARGO_BIN_EXE_aegis")),
-        &[],
-        OrchestrationBudget {
-            total_timeout: Duration::from_secs(2),
-            ..OrchestrationBudget::L1_DEFAULT
+        AnalysisRequest {
+            command: "python3 ./run.py",
+            baseline: &baseline,
+            aegis_path: Some(env!("CARGO_BIN_EXE_aegis")),
+            trusted_aliases: &[],
+            budget: OrchestrationBudget {
+                total_timeout: Duration::from_secs(2),
+                ..OrchestrationBudget::L1_DEFAULT
+            },
         },
+        AnalysisCwd::Resolved(workspace.path()),
         None,
     )
     .await;
@@ -81,15 +84,17 @@ async fn run_resolves_relative_direct_exec_against_command_cwd() {
     let baseline = safe_baseline();
 
     let outcome = run_with_budget_in_cwd(
-        "./direct-script",
-        AnalysisCwd::Resolved(workspace.path()),
-        &baseline,
-        Some(env!("CARGO_BIN_EXE_aegis")),
-        &[],
-        OrchestrationBudget {
-            total_timeout: Duration::from_secs(2),
-            ..OrchestrationBudget::L1_DEFAULT
+        AnalysisRequest {
+            command: "./direct-script",
+            baseline: &baseline,
+            aegis_path: Some(env!("CARGO_BIN_EXE_aegis")),
+            trusted_aliases: &[],
+            budget: OrchestrationBudget {
+                total_timeout: Duration::from_secs(2),
+                ..OrchestrationBudget::L1_DEFAULT
+            },
         },
+        AnalysisCwd::Resolved(workspace.path()),
         None,
     )
     .await;
@@ -111,15 +116,17 @@ async fn run_degrades_relative_script_when_command_cwd_is_unavailable() {
     let baseline = safe_baseline();
 
     let outcome = run_with_budget_in_cwd(
-        "python3 ./aegis-unavailable-cwd-source.py",
-        AnalysisCwd::Unavailable,
-        &baseline,
-        Some(env!("CARGO_BIN_EXE_aegis")),
-        &[],
-        OrchestrationBudget {
-            total_timeout: Duration::from_secs(2),
-            ..OrchestrationBudget::L1_DEFAULT
+        AnalysisRequest {
+            command: "python3 ./aegis-unavailable-cwd-source.py",
+            baseline: &baseline,
+            aegis_path: Some(env!("CARGO_BIN_EXE_aegis")),
+            trusted_aliases: &[],
+            budget: OrchestrationBudget {
+                total_timeout: Duration::from_secs(2),
+                ..OrchestrationBudget::L1_DEFAULT
+            },
         },
+        AnalysisCwd::Unavailable,
         None,
     )
     .await;
@@ -141,15 +148,17 @@ async fn run_degrades_relative_direct_exec_after_dynamic_cd() {
 
     let workspace = tempfile::tempdir().unwrap();
     let outcome = run_with_budget_in_cwd(
-        "cd -- $(mktemp -d) && ./script.py",
-        AnalysisCwd::Resolved(workspace.path()),
-        &baseline,
-        Some(env!("CARGO_BIN_EXE_aegis")),
-        &[],
-        OrchestrationBudget {
-            total_timeout: Duration::from_secs(2),
-            ..OrchestrationBudget::L1_DEFAULT
+        AnalysisRequest {
+            command: "cd -- $(mktemp -d) && ./script.py",
+            baseline: &baseline,
+            aegis_path: Some(env!("CARGO_BIN_EXE_aegis")),
+            trusted_aliases: &[],
+            budget: OrchestrationBudget {
+                total_timeout: Duration::from_secs(2),
+                ..OrchestrationBudget::L1_DEFAULT
+            },
         },
+        AnalysisCwd::Resolved(workspace.path()),
         None,
     )
     .await;
@@ -496,15 +505,17 @@ async fn run_launcher_operand_directories_beyond_max_script_files_do_not_prompt(
     let baseline = safe_baseline();
 
     let outcome = run_with_budget_in_cwd(
-        &command,
-        AnalysisCwd::Resolved(workspace.path()),
-        &baseline,
-        Some(env!("CARGO_BIN_EXE_aegis")),
-        &[],
-        OrchestrationBudget {
-            total_timeout: Duration::from_secs(5),
-            ..OrchestrationBudget::L1_DEFAULT
+        AnalysisRequest {
+            command: &command,
+            baseline: &baseline,
+            aegis_path: Some(env!("CARGO_BIN_EXE_aegis")),
+            trusted_aliases: &[],
+            budget: OrchestrationBudget {
+                total_timeout: Duration::from_secs(5),
+                ..OrchestrationBudget::L1_DEFAULT
+            },
         },
+        AnalysisCwd::Resolved(workspace.path()),
         None,
     )
     .await;
@@ -533,16 +544,18 @@ async fn run_launcher_operand_candidates_beyond_the_pre_resolution_cap_fail_clos
     let baseline = safe_baseline();
 
     let outcome = run_with_budget_in_cwd(
-        &command,
-        AnalysisCwd::Resolved(workspace.path()),
-        &baseline,
-        Some(env!("CARGO_BIN_EXE_aegis")),
-        &[],
-        OrchestrationBudget {
-            max_script_files: 1,
-            total_timeout: Duration::from_secs(5),
-            ..OrchestrationBudget::L1_DEFAULT
+        AnalysisRequest {
+            command: &command,
+            baseline: &baseline,
+            aegis_path: Some(env!("CARGO_BIN_EXE_aegis")),
+            trusted_aliases: &[],
+            budget: OrchestrationBudget {
+                max_script_files: 1,
+                total_timeout: Duration::from_secs(5),
+                ..OrchestrationBudget::L1_DEFAULT
+            },
         },
+        AnalysisCwd::Resolved(workspace.path()),
         None,
     )
     .await;
@@ -583,15 +596,17 @@ async fn run_launcher_operand_real_script_files_beyond_max_script_files_still_li
     let baseline = safe_baseline();
 
     let outcome = run_with_budget_in_cwd(
-        &command,
-        AnalysisCwd::Resolved(workspace.path()),
-        &baseline,
-        Some(env!("CARGO_BIN_EXE_aegis")),
-        &[],
-        OrchestrationBudget {
-            total_timeout: Duration::from_secs(10),
-            ..OrchestrationBudget::L1_DEFAULT
+        AnalysisRequest {
+            command: &command,
+            baseline: &baseline,
+            aegis_path: Some(env!("CARGO_BIN_EXE_aegis")),
+            trusted_aliases: &[],
+            budget: OrchestrationBudget {
+                total_timeout: Duration::from_secs(10),
+                ..OrchestrationBudget::L1_DEFAULT
+            },
         },
+        AnalysisCwd::Resolved(workspace.path()),
         None,
     )
     .await;
@@ -636,15 +651,17 @@ async fn run_launcher_operand_mix_of_scripts_and_directories_only_budgets_real_s
     let baseline = safe_baseline();
 
     let outcome = run_with_budget_in_cwd(
-        &command,
-        AnalysisCwd::Resolved(workspace.path()),
-        &baseline,
-        Some(env!("CARGO_BIN_EXE_aegis")),
-        &[],
-        OrchestrationBudget {
-            total_timeout: Duration::from_secs(10),
-            ..OrchestrationBudget::L1_DEFAULT
+        AnalysisRequest {
+            command: &command,
+            baseline: &baseline,
+            aegis_path: Some(env!("CARGO_BIN_EXE_aegis")),
+            trusted_aliases: &[],
+            budget: OrchestrationBudget {
+                total_timeout: Duration::from_secs(10),
+                ..OrchestrationBudget::L1_DEFAULT
+            },
         },
+        AnalysisCwd::Resolved(workspace.path()),
         None,
     )
     .await;

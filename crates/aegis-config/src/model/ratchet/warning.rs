@@ -1,5 +1,6 @@
 use std::fmt::Debug;
 
+use super::direction::keep_smaller;
 use crate::model::ConfigSourceLayer;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -83,24 +84,33 @@ impl RatchetSink {
         overlay: Option<T>,
         stricter: fn(T, T) -> T,
     ) -> T {
-        self.tighten_within(path, base, overlay, stricter, |v| v)
-    }
-
-    pub(crate) fn tighten_within<T: Clone + Debug>(
-        &mut self,
-        path: &'static str,
-        base: T,
-        overlay: Option<T>,
-        stricter: fn(T, T) -> T,
-        ceiling: fn(T) -> T,
-    ) -> T {
         self.touch(path);
         let Some(requested) = overlay else {
             return base;
         };
-        let clamped = ceiling(requested.clone());
         let kept = if self.is_project() {
-            stricter(base, clamped)
+            stricter(base, requested.clone())
+        } else {
+            requested.clone()
+        };
+        self.warn_debug(path, &requested, &kept);
+        kept
+    }
+
+    pub(crate) fn tighten_capped(
+        &mut self,
+        path: &'static str,
+        base: u64,
+        overlay: Option<u64>,
+        ceiling: u64,
+    ) -> u64 {
+        self.touch(path);
+        let Some(requested) = overlay else {
+            return base;
+        };
+        let clamped = requested.min(ceiling);
+        let kept = if self.is_project() {
+            keep_smaller(base, clamped)
         } else {
             clamped
         };

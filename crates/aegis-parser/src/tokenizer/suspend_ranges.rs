@@ -22,9 +22,8 @@ impl<'a> SuspendCursor<'a> {
 }
 
 fn note_word_boundary(
-    word: &str,
-    word_start: usize,
-    word_end: usize,
+    cmd: &str,
+    word_span: Range<usize>,
     was_command_position: bool,
     open_starts: &mut Vec<usize>,
     ranges: &mut Vec<Range<usize>>,
@@ -32,14 +31,15 @@ fn note_word_boundary(
     if !was_command_position {
         return false;
     }
+    let word = &cmd[word_span.clone()];
     if word == "case" {
-        open_starts.push(word_start);
+        open_starts.push(word_span.start);
         false
     } else if word == "esac" {
         if let Some(start) = open_starts.pop()
             && open_starts.is_empty()
         {
-            ranges.push(start..word_end);
+            ranges.push(start..word_span.end);
         }
         false
     } else {
@@ -95,9 +95,8 @@ pub(crate) fn case_statement_suspend_ranges(cmd: &str) -> Vec<Range<usize>> {
         if ch.is_whitespace() || is_separator {
             if let Some(start) = word_start.take() {
                 command_position = note_word_boundary(
-                    &cmd[start..idx],
-                    start,
-                    idx,
+                    cmd,
+                    start..idx,
                     command_position,
                     &mut open_starts,
                     &mut ranges,
@@ -114,9 +113,8 @@ pub(crate) fn case_statement_suspend_ranges(cmd: &str) -> Vec<Range<usize>> {
 
     if let Some(start) = word_start.take() {
         note_word_boundary(
-            &cmd[start..],
-            start,
-            cmd.len(),
+            cmd,
+            start..cmd.len(),
             command_position,
             &mut open_starts,
             &mut ranges,

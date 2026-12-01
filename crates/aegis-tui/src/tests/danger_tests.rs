@@ -12,9 +12,11 @@ fn danger_yes_approves() {
     let assessment = make_assessment("rm -rf /home/user", RiskLevel::Danger, vec![p]);
 
     let approved = show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &default_explanation_for_assessment(&assessment),
+            snapshots: &[],
+        },
         true,
         &mut b"yes\n".as_ref(),
         &mut Vec::new(),
@@ -34,9 +36,11 @@ fn danger_y_approves() {
     let assessment = make_assessment("rm -rf /home/user", RiskLevel::Danger, vec![p]);
 
     let denied = show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &default_explanation_for_assessment(&assessment),
+            snapshots: &[],
+        },
         true,
         &mut b"y\n".as_ref(),
         &mut Vec::new(),
@@ -56,9 +60,11 @@ fn danger_uppercase_y_approves() {
     let assessment = make_assessment("rm -rf /home/user", RiskLevel::Danger, vec![p]);
 
     let approved = show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &default_explanation_for_assessment(&assessment),
+            snapshots: &[],
+        },
         true,
         &mut b"Y\n".as_ref(),
         &mut Vec::new(),
@@ -78,9 +84,11 @@ fn danger_empty_does_not_approve() {
     let assessment = make_assessment("rm -rf /home/user", RiskLevel::Danger, vec![p]);
 
     let denied = show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &default_explanation_for_assessment(&assessment),
+            snapshots: &[],
+        },
         true,
         &mut b"\n".as_ref(),
         &mut Vec::new(),
@@ -101,9 +109,11 @@ fn danger_anything_else_denies() {
 
     for input in [b"nope\n".as_ref(), b"ok\n".as_ref(), b"cancel\n".as_ref()] {
         let denied = show_confirmation_with_input(
-            &assessment,
-            &default_explanation_for_assessment(&assessment),
-            &[],
+            ConfirmationRequest {
+                assessment: &assessment,
+                explanation: &default_explanation_for_assessment(&assessment),
+                snapshots: &[],
+            },
             true,
             &mut { input },
             &mut Vec::new(),
@@ -124,9 +134,11 @@ fn danger_no_denies() {
     let assessment = make_assessment("rm -rf /home/user", RiskLevel::Danger, vec![p]);
 
     let denied = show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &default_explanation_for_assessment(&assessment),
+            snapshots: &[],
+        },
         true,
         &mut b"no\n".as_ref(),
         &mut Vec::new(),
@@ -146,9 +158,11 @@ fn danger_uppercase_no_denies() {
     let assessment = make_assessment("rm -rf /home/user", RiskLevel::Danger, vec![p]);
 
     let denied = show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &default_explanation_for_assessment(&assessment),
+            snapshots: &[],
+        },
         true,
         &mut b"NO\n".as_ref(),
         &mut Vec::new(),

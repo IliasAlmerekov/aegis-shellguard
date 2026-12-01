@@ -224,8 +224,6 @@ mod tests {
                     git_target: None,
                 })
                 .collect(),
-            None,
-            None,
         )
     }
 

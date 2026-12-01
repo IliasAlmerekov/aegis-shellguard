@@ -1,27 +1,5 @@
 use super::*;
 
-fn action_for(
-    risk: RiskLevel,
-    mode: Mode,
-    ci_detected: bool,
-    ci_policy: CiPolicy,
-    allowlist_matched: bool,
-    allowlist_override_level: AllowlistOverrideLevel,
-) -> PolicyAction {
-    evaluate(EvalInput {
-        risk,
-        mode,
-        ci_detected,
-        ci_policy,
-        blocklist_matched: false,
-        allowlist_matched,
-        allowlist_override_level,
-        snapshot_policy: SnapshotPolicy::Selective,
-        applicable_snapshot_plugins: &[],
-    })
-    .decision
-}
-
 #[test]
 fn ci_policy_block_blocks_non_safe_risks_and_spares_safe_in_ci() {
     for (risk, expected) in [
@@ -30,14 +8,18 @@ fn ci_policy_block_blocks_non_safe_risks_and_spares_safe_in_ci() {
         (RiskLevel::Block, PolicyAction::Block),
         (RiskLevel::Safe, PolicyAction::AutoApprove),
     ] {
-        let action = action_for(
+        let action = evaluate(EvalInput {
             risk,
-            Mode::Protect,
-            true,
-            CiPolicy::Block,
-            false,
-            AllowlistOverrideLevel::Never,
-        );
+            mode: Mode::Protect,
+            ci_detected: true,
+            ci_policy: CiPolicy::Block,
+            blocklist_matched: false,
+            allowlist_matched: false,
+            allowlist_override_level: AllowlistOverrideLevel::Never,
+            snapshot_policy: SnapshotPolicy::Selective,
+            applicable_snapshot_plugins: &[],
+        })
+        .decision;
         assert_eq!(action, expected, "{risk:?}");
     }
 }
@@ -49,14 +31,18 @@ fn safe_command_autoapproves_regardless_of_ci_state_or_policy() {
         (false, CiPolicy::Allow),
         (false, CiPolicy::Block),
     ] {
-        let action = action_for(
-            RiskLevel::Safe,
-            Mode::Protect,
+        let action = evaluate(EvalInput {
+            risk: RiskLevel::Safe,
+            mode: Mode::Protect,
             ci_detected,
             ci_policy,
-            false,
-            AllowlistOverrideLevel::Never,
-        );
+            blocklist_matched: false,
+            allowlist_matched: false,
+            allowlist_override_level: AllowlistOverrideLevel::Never,
+            snapshot_policy: SnapshotPolicy::Selective,
+            applicable_snapshot_plugins: &[],
+        })
+        .decision;
         assert_eq!(action, PolicyAction::AutoApprove);
     }
 }
@@ -67,14 +53,18 @@ fn strict_allowlisted_warn_follows_override_level() {
         (AllowlistOverrideLevel::Warn, PolicyAction::AutoApprove),
         (AllowlistOverrideLevel::Never, PolicyAction::Block),
     ] {
-        let action = action_for(
-            RiskLevel::Warn,
-            Mode::Strict,
-            false,
-            CiPolicy::Allow,
-            true,
-            level,
-        );
+        let action = evaluate(EvalInput {
+            risk: RiskLevel::Warn,
+            mode: Mode::Strict,
+            ci_detected: false,
+            ci_policy: CiPolicy::Allow,
+            blocklist_matched: false,
+            allowlist_matched: true,
+            allowlist_override_level: level,
+            snapshot_policy: SnapshotPolicy::Selective,
+            applicable_snapshot_plugins: &[],
+        })
+        .decision;
         assert_eq!(action, expected, "{level:?}");
     }
 }

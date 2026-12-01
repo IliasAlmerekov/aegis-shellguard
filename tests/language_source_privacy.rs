@@ -14,7 +14,9 @@ use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::time::Duration;
 
-use aegis::analysis::{AnalysisCwd, OrchestrationBudget, Outcome, run_with_budget_in_cwd};
+use aegis::analysis::{
+    AnalysisCwd, AnalysisRequest, OrchestrationBudget, Outcome, run_with_budget_in_cwd,
+};
 use aegis_scanner::PatternSet;
 use aegis_scanner::Scanner;
 use tempfile::TempDir;
@@ -107,15 +109,17 @@ async fn analyzed_script_source_is_absent_from_every_public_output_surface() {
         .expect("built-in scanner compiles");
     let baseline = scanner.assess(&command);
     let assessment = match run_with_budget_in_cwd(
-        &command,
-        AnalysisCwd::Resolved(cwd.path()),
-        &baseline,
-        Some(env!("CARGO_BIN_EXE_aegis")),
-        &[],
-        OrchestrationBudget {
-            total_timeout: Duration::from_secs(2),
-            ..OrchestrationBudget::L1_DEFAULT
+        AnalysisRequest {
+            command: &command,
+            baseline: &baseline,
+            aegis_path: Some(env!("CARGO_BIN_EXE_aegis")),
+            trusted_aliases: &[],
+            budget: OrchestrationBudget {
+                total_timeout: Duration::from_secs(2),
+                ..OrchestrationBudget::L1_DEFAULT
+            },
         },
+        AnalysisCwd::Resolved(cwd.path()),
         Some(&scanner),
     )
     .await

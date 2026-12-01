@@ -11,8 +11,6 @@ fn append_and_read_back_pruned_entry() {
         Vec::new(),
         Decision::Pruned,
         Vec::new(),
-        None,
-        None,
     );
 
     logger.append(pruned.clone()).unwrap();
@@ -43,8 +41,6 @@ fn pruned_entry_participates_in_integrity_chain() {
         Vec::new(),
         Decision::Approved,
         Vec::new(),
-        None,
-        None,
     );
     logger.append(first).unwrap();
 
@@ -54,8 +50,6 @@ fn pruned_entry_participates_in_integrity_chain() {
         Vec::new(),
         Decision::Pruned,
         Vec::new(),
-        None,
-        None,
     );
     logger.append(pruned).unwrap();
 

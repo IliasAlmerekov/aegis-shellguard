@@ -49,9 +49,11 @@ fn confirmation_renders_policy_reason_from_explanation() {
 
     let mut output = Vec::new();
     show_confirmation_with_input(
-        &assessment,
-        &explanation,
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &explanation,
+            snapshots: &[],
+        },
         true,
         &mut b"no\n".as_ref(),
         &mut output,
@@ -122,9 +124,11 @@ fn ui_rendering_does_not_need_to_synthesize_missing_optional_sections() {
     let mut output = Vec::new();
 
     let denied = show_confirmation_with_input(
-        &assessment,
-        &explanation,
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &explanation,
+            snapshots: &[],
+        },
         true,
         &mut b"no\n".as_ref(),
         &mut output,

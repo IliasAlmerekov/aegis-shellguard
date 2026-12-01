@@ -50,8 +50,6 @@ impl Env {
             Vec::new(),
             Decision::Approved,
             snapshots,
-            None,
-            None,
         )
         .with_cwd(cwd.map(|c| c.display().to_string()));
         AuditLogger::new(self.audit_path()).append(entry).unwrap();

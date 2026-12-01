@@ -152,9 +152,7 @@ fn build_planning_outcome(
     );
     let decision_context = DecisionContext::new(
         context.config().mode,
-        request.transport,
-        request.ci_detected,
-        request.cwd_state,
+        request,
         facts.allowlist_match,
         applicable_snapshot_plugins,
     )

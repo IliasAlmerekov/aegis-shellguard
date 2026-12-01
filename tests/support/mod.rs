@@ -250,8 +250,6 @@ fn append_snapshot_audit_entry(
                 snapshot_id: snapshot_id.to_string(),
                 git_target: None,
             }],
-            None,
-            None,
         ))
         .unwrap();
 }

@@ -64,8 +64,6 @@ fn audit_entry_serializes_nested_explanation_sections() {
             snapshot_id: "snap-1".to_string(),
             git_target: None,
         }],
-        None,
-        None,
     )
     .with_explanation(explanation);
 
@@ -107,8 +105,6 @@ fn audit_entry_keeps_existing_top_level_fields_for_backward_compatibility() {
             snapshot_id: "snap-1".to_string(),
             git_target: None,
         }],
-        None,
-        None,
     )
     .with_explanation(CommandExplanation {
         scan: ScanExplanation {
@@ -171,8 +167,6 @@ fn sandbox_bypass_serializes_status_and_legacy_boolean() {
         vec![],
         Decision::Approved,
         vec![],
-        None,
-        None,
     )
     .with_sandbox_status(SandboxStatus::Unavailable);
 
@@ -184,16 +178,8 @@ fn sandbox_bypass_serializes_status_and_legacy_boolean() {
 
 #[test]
 fn sandbox_active_serializes_status_and_legacy_boolean() {
-    let entry = AuditEntry::new(
-        "ls",
-        RiskLevel::Safe,
-        vec![],
-        Decision::Approved,
-        vec![],
-        None,
-        None,
-    )
-    .with_sandbox_status(SandboxStatus::Active);
+    let entry = AuditEntry::new("ls", RiskLevel::Safe, vec![], Decision::Approved, vec![])
+        .with_sandbox_status(SandboxStatus::Active);
 
     let json = serde_json::to_value(&entry).unwrap();
 
@@ -203,15 +189,7 @@ fn sandbox_active_serializes_status_and_legacy_boolean() {
 
 #[test]
 fn not_configured_omits_legacy_boolean() {
-    let entry = AuditEntry::new(
-        "ls",
-        RiskLevel::Safe,
-        vec![],
-        Decision::Approved,
-        vec![],
-        None,
-        None,
-    );
+    let entry = AuditEntry::new("ls", RiskLevel::Safe, vec![], Decision::Approved, vec![]);
 
     let json = serde_json::to_value(&entry).unwrap();
 
@@ -221,16 +199,8 @@ fn not_configured_omits_legacy_boolean() {
 
 #[test]
 fn not_attempted_serializes_without_legacy_boolean() {
-    let entry = AuditEntry::new(
-        "ls",
-        RiskLevel::Safe,
-        vec![],
-        Decision::Denied,
-        vec![],
-        None,
-        None,
-    )
-    .with_sandbox_status(SandboxStatus::NotAttempted);
+    let entry = AuditEntry::new("ls", RiskLevel::Safe, vec![], Decision::Denied, vec![])
+        .with_sandbox_status(SandboxStatus::NotAttempted);
 
     let json = serde_json::to_value(&entry).unwrap();
 
@@ -325,8 +295,6 @@ fn new_entry_records_recovery_backstop_for_effect_opaque_command() {
         vec![],
         Decision::AutoApproved,
         vec![],
-        None,
-        None,
     )
     .with_effect_opaque(true)
     .with_required_backstops(true, false);
@@ -353,8 +321,6 @@ fn new_entry_records_recovery_degradation_reason() {
         vec![],
         Decision::Denied,
         vec![],
-        None,
-        None,
     )
     .with_effect_opaque(true)
     .with_required_backstops(true, false)
@@ -390,8 +356,6 @@ fn audit_entry_discloses_git_targets_in_the_explanation_context() {
         Vec::new(),
         Decision::Approved,
         Vec::new(),
-        None,
-        None,
     )
     .with_explanation(explanation);
 
@@ -417,8 +381,6 @@ fn audit_entry_marks_a_recovery_opt_out_and_omits_it_otherwise() {
             Vec::new(),
             Decision::Approved,
             Vec::new(),
-            None,
-            None,
         )
         .with_explanation(explanation);
         serde_json::to_value(&entry).unwrap()

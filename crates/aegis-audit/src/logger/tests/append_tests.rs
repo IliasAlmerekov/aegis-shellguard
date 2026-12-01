@@ -94,8 +94,6 @@ fn append_creates_parent_and_writes_entry_without_prebuilt_helpers() {
         Vec::new(),
         Decision::Approved,
         Vec::new(),
-        None,
-        None,
     );
 
     logger.append(entry).unwrap();

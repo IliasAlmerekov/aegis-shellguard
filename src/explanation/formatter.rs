@@ -12,18 +12,15 @@ thread_local! {
     static FROM_PLAN_INPUTS_CALL_COUNT: Cell<usize> = const { Cell::new(0) };
 }
 
+use crate::planning::DecisionContext;
 use aegis_config::AllowlistMatch;
-use aegis_policy::{ExecutionTransport, PolicyDecision};
-use aegis_types::{Assessment, Decision, MatchResult, Mode, SnapshotRecord};
+use aegis_policy::PolicyDecision;
+use aegis_types::{Assessment, Decision, MatchResult, SnapshotRecord};
 
 #[must_use]
 pub fn build_explanation_from_plan(
     assessment: &Assessment,
-    mode: Mode,
-    transport: ExecutionTransport,
-    ci_detected: bool,
-    allowlist_match: Option<&AllowlistMatch>,
-    applicable_snapshot_plugins: &[&'static str],
+    context: &DecisionContext,
     decision: PolicyDecision,
 ) -> CommandExplanation {
     #[cfg(test)]
@@ -49,11 +46,12 @@ pub fn build_explanation_from_plan(
             block_reason: decision.block_reason(),
         },
         context: ExecutionContextExplanation {
-            mode,
-            transport,
-            ci_detected,
-            allowlist_match: allowlist_match.map(allowlist_explanation_from),
-            applicable_snapshot_plugins: applicable_snapshot_plugins
+            mode: context.mode(),
+            transport: context.transport(),
+            ci_detected: context.ci_detected(),
+            allowlist_match: context.allowlist_match().map(allowlist_explanation_from),
+            applicable_snapshot_plugins: context
+                .applicable_snapshot_plugins()
                 .iter()
                 .map(|plugin| (*plugin).to_string())
                 .collect(),
@@ -145,6 +143,7 @@ mod tests {
     };
 
     use super::*;
+    use crate::planning::{CwdState, PlanningRequest};
     use aegis_explanation::{
         CommandExplanation, ExecutionContextExplanation, ExecutionDecisionExplanation,
         ExecutionOutcomeExplanation, ExplainedPatternMatch, PolicyExplanation, ScanExplanation,
@@ -251,11 +250,17 @@ mod tests {
 
         let explanation = build_explanation_from_plan(
             &assessment,
-            Mode::Protect,
-            ExecutionTransport::Watch,
-            true,
-            Some(&allowlist_match),
-            &applicable_snapshot_plugins,
+            &DecisionContext::new(
+                Mode::Protect,
+                PlanningRequest {
+                    command: "",
+                    cwd_state: CwdState::Unavailable,
+                    transport: ExecutionTransport::Watch,
+                    ci_detected: true,
+                },
+                Some(allowlist_match.clone()),
+                applicable_snapshot_plugins.clone(),
+            ),
             decision,
         );
 
@@ -319,22 +324,34 @@ mod tests {
         let no_plugins: Vec<&'static str> = Vec::new();
         let _ = build_explanation_from_plan(
             &assessment,
-            Mode::Protect,
-            ExecutionTransport::Shell,
-            false,
-            None,
-            &no_plugins,
+            &DecisionContext::new(
+                Mode::Protect,
+                PlanningRequest {
+                    command: "",
+                    cwd_state: CwdState::Unavailable,
+                    transport: ExecutionTransport::Shell,
+                    ci_detected: false,
+                },
+                None,
+                no_plugins.clone(),
+            ),
             decision,
         );
         thread::spawn(move || {
             let no_plugins: Vec<&'static str> = Vec::new();
             let _ = build_explanation_from_plan(
                 &assessment,
-                Mode::Protect,
-                ExecutionTransport::Shell,
-                false,
-                None,
-                &no_plugins,
+                &DecisionContext::new(
+                    Mode::Protect,
+                    PlanningRequest {
+                        command: "",
+                        cwd_state: CwdState::Unavailable,
+                        transport: ExecutionTransport::Shell,
+                        ci_detected: false,
+                    },
+                    None,
+                    no_plugins.clone(),
+                ),
                 decision,
             );
         })

@@ -497,9 +497,9 @@ fn append_audit_entry_enriches_explanation_with_runtime_outcome() {
     let entry = context.build_audit_entry(
         &assessment,
         Decision::Approved,
-        &snapshots,
         &explanation,
         &AuditWriteOptions {
+            snapshots: &snapshots,
             allowlist_match: None,
             allowlist_effective: false,
             ci_detected: false,
@@ -578,9 +578,9 @@ fn append_audit_entry_preserves_allowlist_context_fields() {
     let entry = context.build_audit_entry(
         &assessment,
         Decision::AutoApproved,
-        &[],
         &explanation,
         &AuditWriteOptions {
+            snapshots: &[],
             allowlist_match: allowlist_match.as_ref(),
             allowlist_effective: true,
             ci_detected: false,
@@ -637,9 +637,9 @@ fn build_audit_entry_records_effect_opaque_and_backstop_state_from_runtime_facts
     let entry = context.build_audit_entry(
         &assessment,
         Decision::AutoApproved,
-        &[],
         &explanation,
         &AuditWriteOptions {
+            snapshots: &[],
             allowlist_match: None,
             allowlist_effective: false,
             ci_detected: false,
@@ -711,9 +711,9 @@ fn build_audit_entry_records_plain_safe_command_without_backstops() {
     let entry = context.build_audit_entry(
         &assessment,
         Decision::AutoApproved,
-        &[],
         &explanation,
         &AuditWriteOptions {
+            snapshots: &[],
             allowlist_match: None,
             allowlist_effective: false,
             ci_detected: false,

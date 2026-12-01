@@ -40,6 +40,12 @@ pub(super) enum CwdState {
     Degraded,
 }
 
+#[derive(Debug, Clone)]
+pub(super) struct ShellPosition {
+    pub(super) cwd: CwdState,
+    pub(super) home: HomeState,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum HomeState {
     Trusted,
@@ -239,8 +245,7 @@ fn apply_cwd(target: RoutedTarget, cwd: &CwdState) -> RoutedTarget {
 pub(super) fn route_list_segment(
     segment: &aegis_parser::ListSegment,
     ctx: &RouteContext<'_>,
-    cwd: &mut CwdState,
-    home: &mut HomeState,
+    position: &mut ShellPosition,
     targets: &mut Vec<RoutedTarget>,
     depth: u32,
 ) {
@@ -248,19 +253,19 @@ pub(super) fn route_list_segment(
 
     if stages.len() == 1 {
         if stage_degrades_home_trust(&stages[0].raw) {
-            *home = HomeState::Degraded;
+            position.home = HomeState::Degraded;
         }
         if let Some(effect) = parse_cd_like(&stages[0].raw) {
             if let Some(target) = dynamic_stage_net(&stages[0].raw, ctx) {
                 push_unique(targets, target);
             }
-            *cwd = fold_cd(cwd, effect, segment.separator);
+            position.cwd = fold_cd(&position.cwd, effect, segment.separator);
             return;
         }
 
-        route_stage(&stages[0].raw, ctx, cwd, home, targets, depth);
-        let current = std::mem::replace(cwd, CwdState::Unset);
-        *cwd = advance_across_separator(current, segment.separator);
+        route_stage(&stages[0].raw, ctx, position, targets, depth);
+        let current = std::mem::replace(&mut position.cwd, CwdState::Unset);
+        position.cwd = advance_across_separator(current, segment.separator);
         return;
     }
 
@@ -284,30 +289,28 @@ pub(super) fn route_list_segment(
             push_unique(&mut stage_targets, target);
         }
         if stage_degrades_home_trust(&stage.raw) {
-            *home = HomeState::Degraded;
+            position.home = HomeState::Degraded;
         }
         if parse_cd_like(&stage.raw).is_some() {
             pipeline_had_cd = true;
             continue;
         }
 
-        let mut scratch_cwd = cwd.clone();
-        let mut scratch_home = *home;
+        let mut scratch = position.clone();
         let wrapped_before = wrapped_stage_targets.len();
         route_wrapped_stage(
             &stage.raw,
             ctx,
-            &mut scratch_cwd,
-            &mut scratch_home,
+            &mut scratch,
             &mut wrapped_stage_targets,
             depth,
         );
         let wrapped_produced = wrapped_stage_targets.len() > wrapped_before;
-        if scratch_cwd != *cwd {
+        if scratch.cwd != position.cwd {
             pipeline_had_cd = true;
         }
-        if scratch_home == HomeState::Degraded {
-            *home = HomeState::Degraded;
+        if scratch.home == HomeState::Degraded {
+            position.home = HomeState::Degraded;
         }
 
         let routed = route_direct_stage(&stage.raw, ctx.trusted_aliases);
@@ -337,20 +340,20 @@ pub(super) fn route_list_segment(
             }
             continue;
         }
-        stage_targets.extend(unclaimed_interpreter_net(&stage.raw, ctx, *home));
+        stage_targets.extend(unclaimed_interpreter_net(&stage.raw, ctx, position.home));
     }
 
     if pipeline_had_cd {
-        *cwd = CwdState::Degraded;
+        position.cwd = CwdState::Degraded;
     }
     for target in stage_targets {
-        push_unique(targets, apply_cwd(target, cwd));
+        push_unique(targets, apply_cwd(target, &position.cwd));
     }
     for target in wrapped_stage_targets {
         push_unique(targets, target);
     }
-    let current = std::mem::replace(cwd, CwdState::Unset);
-    *cwd = advance_across_separator(current, segment.separator);
+    let current = std::mem::replace(&mut position.cwd, CwdState::Unset);
+    position.cwd = advance_across_separator(current, segment.separator);
 }
 
 fn push_unique(targets: &mut Vec<RoutedTarget>, target: RoutedTarget) {
@@ -362,8 +365,7 @@ fn push_unique(targets: &mut Vec<RoutedTarget>, target: RoutedTarget) {
 fn route_stage(
     stage_raw: &str,
     ctx: &RouteContext<'_>,
-    cwd: &mut CwdState,
-    home: &mut HomeState,
+    position: &mut ShellPosition,
     targets: &mut Vec<RoutedTarget>,
     depth: u32,
 ) {
@@ -374,19 +376,19 @@ fn route_stage(
     let direct = route_direct_stage(stage_raw, ctx.trusted_aliases);
     let mut claimed = !direct.is_empty();
     for target in direct {
-        push_unique(targets, apply_cwd(target, cwd));
+        push_unique(targets, apply_cwd(target, &position.cwd));
     }
 
     let mut wrapped_targets = Vec::new();
-    route_wrapped_stage(stage_raw, ctx, cwd, home, &mut wrapped_targets, depth);
+    route_wrapped_stage(stage_raw, ctx, position, &mut wrapped_targets, depth);
     claimed |= !wrapped_targets.is_empty();
     for target in wrapped_targets {
         push_unique(targets, target);
     }
 
     if !claimed {
-        for net_target in unclaimed_interpreter_net(stage_raw, ctx, *home) {
-            push_unique(targets, apply_cwd(net_target, cwd));
+        for net_target in unclaimed_interpreter_net(stage_raw, ctx, position.home) {
+            push_unique(targets, apply_cwd(net_target, &position.cwd));
         }
     }
 }
@@ -434,8 +436,7 @@ fn heredoc_marker_line_tail(stage_raw: &str) -> Option<&str> {
 fn route_wrapped_stage(
     stage_raw: &str,
     ctx: &RouteContext<'_>,
-    cwd: &mut CwdState,
-    home: &mut HomeState,
+    position: &mut ShellPosition,
     targets: &mut Vec<RoutedTarget>,
     depth: u32,
 ) {
@@ -454,15 +455,13 @@ fn route_wrapped_stage(
     }
 
     for body in wrapper_bodies(stage_raw, ctx.trusted_aliases) {
-        let mut body_cwd = cwd.clone();
-        let mut body_home = *home;
+        let mut body_position = position.clone();
         let mut body_targets = Vec::new();
         for segment in aegis_parser::list_segments(&body) {
             route_list_segment(
                 &segment,
                 ctx,
-                &mut body_cwd,
-                &mut body_home,
+                &mut body_position,
                 &mut body_targets,
                 depth + 1,
             );
@@ -470,11 +469,11 @@ fn route_wrapped_stage(
         for target in body_targets {
             push_unique(targets, target);
         }
-        if body_cwd != *cwd {
-            *cwd = CwdState::Degraded;
+        if body_position.cwd != position.cwd {
+            position.cwd = CwdState::Degraded;
         }
-        if body_home == HomeState::Degraded {
-            *home = HomeState::Degraded;
+        if body_position.home == HomeState::Degraded {
+            position.home = HomeState::Degraded;
         }
     }
 }
