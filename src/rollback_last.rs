@@ -6,7 +6,7 @@ use aegis_audit::{AuditLogger, BoundCommand, CommandSnapshot, SnapshotLedger};
 use aegis_config::AegisConfig;
 use aegis_snapshot::{SnapshotRegistry, SnapshotRegistryConfig, SqlitePlugin, git_toplevel};
 
-use crate::rollback::{Preflight, RollbackTarget, restore_checked};
+use crate::rollback::{Preflight, RestorePrompt, RollbackTarget, restore_checked};
 use crate::{EXIT_DENIED, EXIT_INTERNAL};
 
 type Result<T> = std::result::Result<T, AegisError>;
@@ -235,7 +235,18 @@ pub(crate) async fn execute(yes: bool) -> Result<LastOutcome> {
     };
     for snapshot in &chosen.bound {
         let target = target_of(snapshot);
-        match restore_one(&registry, &audit_logger, &target, yes, is_tty, &mut input).await {
+        match restore_one(
+            &registry,
+            &audit_logger,
+            &target,
+            RestorePrompt {
+                yes,
+                is_tty,
+                input: &mut input,
+            },
+        )
+        .await
+        {
             Ok(Restore::Done) => report.restored.push(target),
             Ok(Restore::NothingCaptured) => report.nothing_captured.push(target),
             Ok(Restore::Unaudited(reason)) => report.unaudited.push((target, reason)),
@@ -249,11 +260,9 @@ async fn restore_one(
     registry: &SnapshotRegistry,
     logger: &AuditLogger,
     target: &RollbackTarget,
-    yes: bool,
-    is_tty: bool,
-    input: &mut impl BufRead,
+    prompt: RestorePrompt<'_, impl BufRead>,
 ) -> std::result::Result<Restore, (i32, String)> {
-    match restore_checked(registry, logger, target, yes, is_tty, input).await {
+    match restore_checked(registry, logger, target, prompt).await {
         Ok(Preflight::Restore) => Ok(Restore::Done),
         Ok(Preflight::NothingCaptured) => Ok(Restore::NothingCaptured),
         Ok(Preflight::RestoredUnaudited { reason }) => Ok(Restore::Unaudited(reason)),

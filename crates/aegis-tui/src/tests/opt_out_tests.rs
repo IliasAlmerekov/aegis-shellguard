@@ -20,9 +20,11 @@ fn recovery_opt_out_danger_prompt_hides_always_and_says_why() {
 
     let mut output = Vec::new();
     crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &explanation,
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &explanation,
+            snapshots: &[],
+        },
         true,
         &mut b"n\n".as_ref(),
         &mut output,
@@ -42,9 +44,11 @@ fn recovery_opt_out_danger_still_approves_once() {
     let (assessment, explanation) = opted_out_danger();
 
     let decision = crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &explanation,
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &explanation,
+            snapshots: &[],
+        },
         true,
         &mut b"y\n".as_ref(),
         &mut Vec::new(),
@@ -59,9 +63,11 @@ fn recovery_opt_out_danger_rejects_a_typed_always() {
 
     for typed in ["a\n", "always\n"] {
         let decision = crate::stdout_renderer::show_confirmation_with_decision(
-            &assessment,
-            &explanation,
-            &[],
+            ConfirmationRequest {
+                assessment: &assessment,
+                explanation: &explanation,
+                snapshots: &[],
+            },
             true,
             &mut typed.as_bytes(),
             &mut Vec::new(),
@@ -84,9 +90,11 @@ fn recovery_opt_out_warn_prompt_hides_always_and_says_why() {
 
     let mut output = Vec::new();
     crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &explanation,
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &explanation,
+            snapshots: &[],
+        },
         true,
         &mut b"n\n".as_ref(),
         &mut output,
@@ -105,9 +113,11 @@ fn recovery_opt_out_warn_rejects_a_typed_always() {
     let (assessment, explanation) = opted_out_warn();
 
     let decision = crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &explanation,
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &explanation,
+            snapshots: &[],
+        },
         true,
         &mut b"a\n".as_ref(),
         &mut Vec::new(),
@@ -122,9 +132,11 @@ fn ordinary_warn_prompt_still_offers_always() {
 
     let mut output = Vec::new();
     let decision = crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &explanation,
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &explanation,
+            snapshots: &[],
+        },
         true,
         &mut b"a\n".as_ref(),
         &mut output,
@@ -143,9 +155,11 @@ fn no_snapshot_danger_requires_full_yes() {
         Some(aegis_explanation::NO_ROLLBACK_DISCLOSURE.to_string());
     let mut output = Vec::new();
     let decision = crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &explanation,
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &explanation,
+            snapshots: &[],
+        },
         true,
         &mut b"y\n".as_ref(),
         &mut output,
@@ -175,9 +189,11 @@ fn no_snapshot_prompt_choices_and_red_disclosure() {
     ] {
         let mut output = Vec::new();
         let result = crate::stdout_renderer::show_confirmation_with_decision(
-            &assessment,
-            &explanation,
-            &[],
+            ConfirmationRequest {
+                assessment: &assessment,
+                explanation: &explanation,
+                snapshots: &[],
+            },
             true,
             &mut answer.as_bytes(),
             &mut output,
@@ -211,9 +227,11 @@ fn no_snapshot_noninteractive_discloses_before_denial() {
         Some(aegis_explanation::NO_ROLLBACK_DISCLOSURE.to_string());
     let mut output = Vec::new();
     let result = crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &explanation,
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &explanation,
+            snapshots: &[],
+        },
         false,
         &mut b"".as_ref(),
         &mut output,
@@ -242,9 +260,11 @@ fn applicable_provider_with_unresolved_git_target_still_accepts_y() {
         });
     let mut output = Vec::new();
     let decision = crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &explanation,
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &explanation,
+            snapshots: &[],
+        },
         true,
         &mut b"y\n".as_ref(),
         &mut output,
@@ -265,9 +285,11 @@ fn applicable_provider_without_unresolved_target_still_accepts_y() {
         .push("git".into());
     let mut output = Vec::new();
     let decision = crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &explanation,
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &explanation,
+            snapshots: &[],
+        },
         true,
         &mut b"y\n".as_ref(),
         &mut output,

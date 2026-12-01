@@ -3,7 +3,7 @@ use aegis_types::{AnalysisStatus, AnalysisSummary, Assessment, DegradationReason
 
 use super::{make_assessment, make_explanation, make_language_match, strip_ansi};
 use crate::shared::PromptDecision;
-use crate::stdout_renderer::show_confirmation_with_decision;
+use crate::stdout_renderer::{ConfirmationRequest, show_confirmation_with_decision};
 
 fn degraded_assessment(cmd: &str, reasons: Vec<DegradationReason>) -> Assessment {
     let mut assessment = make_assessment(cmd, RiskLevel::Safe, vec![]);
@@ -24,9 +24,11 @@ fn render_text(
     let mut output = Vec::new();
     let mut reader = input;
     let decision = show_confirmation_with_decision(
-        assessment,
-        &explanation,
-        &[],
+        ConfirmationRequest {
+            assessment,
+            explanation: &explanation,
+            snapshots: &[],
+        },
         is_interactive,
         &mut reader,
         &mut output,

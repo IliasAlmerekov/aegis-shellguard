@@ -19,11 +19,7 @@ use aegis_types::{Assessment, Decision, MatchResult, Mode, SnapshotRecord};
 #[must_use]
 pub fn build_explanation_from_plan(
     assessment: &Assessment,
-    mode: Mode,
-    transport: ExecutionTransport,
-    ci_detected: bool,
-    allowlist_match: Option<&AllowlistMatch>,
-    applicable_snapshot_plugins: &[&'static str],
+    context: ExecutionContextExplanation,
     decision: PolicyDecision,
 ) -> CommandExplanation {
     #[cfg(test)]
@@ -48,20 +44,31 @@ pub fn build_explanation_from_plan(
             allowlist_effective: decision.allowlist_effective,
             block_reason: decision.block_reason(),
         },
-        context: ExecutionContextExplanation {
-            mode,
-            transport,
-            ci_detected,
-            allowlist_match: allowlist_match.map(allowlist_explanation_from),
-            applicable_snapshot_plugins: applicable_snapshot_plugins
-                .iter()
-                .map(|plugin| (*plugin).to_string())
-                .collect(),
-            git_targets: Vec::new(),
-            recovery_opt_out: false,
-            no_rollback_disclosure: None,
-        },
+        context,
         outcome: None,
+    }
+}
+
+#[must_use]
+pub fn execution_context_explanation(
+    mode: Mode,
+    transport: ExecutionTransport,
+    ci_detected: bool,
+    allowlist_match: Option<&AllowlistMatch>,
+    applicable_snapshot_plugins: &[&'static str],
+) -> ExecutionContextExplanation {
+    ExecutionContextExplanation {
+        mode,
+        transport,
+        ci_detected,
+        allowlist_match: allowlist_match.map(allowlist_explanation_from),
+        applicable_snapshot_plugins: applicable_snapshot_plugins
+            .iter()
+            .map(|plugin| (*plugin).to_string())
+            .collect(),
+        git_targets: Vec::new(),
+        recovery_opt_out: false,
+        no_rollback_disclosure: None,
     }
 }
 
@@ -251,11 +258,13 @@ mod tests {
 
         let explanation = build_explanation_from_plan(
             &assessment,
-            Mode::Protect,
-            ExecutionTransport::Watch,
-            true,
-            Some(&allowlist_match),
-            &applicable_snapshot_plugins,
+            execution_context_explanation(
+                Mode::Protect,
+                ExecutionTransport::Watch,
+                true,
+                Some(&allowlist_match),
+                &applicable_snapshot_plugins,
+            ),
             decision,
         );
 
@@ -319,22 +328,26 @@ mod tests {
         let no_plugins: Vec<&'static str> = Vec::new();
         let _ = build_explanation_from_plan(
             &assessment,
-            Mode::Protect,
-            ExecutionTransport::Shell,
-            false,
-            None,
-            &no_plugins,
+            execution_context_explanation(
+                Mode::Protect,
+                ExecutionTransport::Shell,
+                false,
+                None,
+                &no_plugins,
+            ),
             decision,
         );
         thread::spawn(move || {
             let no_plugins: Vec<&'static str> = Vec::new();
             let _ = build_explanation_from_plan(
                 &assessment,
-                Mode::Protect,
-                ExecutionTransport::Shell,
-                false,
-                None,
-                &no_plugins,
+                execution_context_explanation(
+                    Mode::Protect,
+                    ExecutionTransport::Shell,
+                    false,
+                    None,
+                    &no_plugins,
+                ),
                 decision,
             );
         })

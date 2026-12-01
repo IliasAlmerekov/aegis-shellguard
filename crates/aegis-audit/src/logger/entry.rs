@@ -9,8 +9,6 @@ impl AuditEntry {
         matched_patterns: Vec<MatchedPattern>,
         decision: Decision,
         snapshots: Vec<AuditSnapshot>,
-        allowlist_pattern: Option<String>,
-        allowlist_reason: Option<String>,
     ) -> Self {
         let command = command.into();
         let pattern_ids = matched_patterns.iter().map(|p| p.id.clone()).collect();
@@ -31,8 +29,8 @@ impl AuditEntry {
             chain_alg: None,
             prev_hash: None,
             entry_hash: None,
-            allowlist_pattern,
-            allowlist_reason,
+            allowlist_pattern: None,
+            allowlist_reason: None,
             sandbox_status: SandboxStatus::NotConfigured,
             effect_opaque: Some(false),
             snapshots_required: Some(false),
@@ -83,6 +81,13 @@ impl AuditEntry {
         base.ci_detected = Some(ci_detected);
         base.allowlist_matched = Some(allowlist_matched);
         base.allowlist_effective = Some(allowlist_effective);
+        self
+    }
+
+    pub fn with_allowlist_match(mut self, pattern: Option<String>, reason: Option<String>) -> Self {
+        let base = self.as_base_mut();
+        base.allowlist_pattern = pattern;
+        base.allowlist_reason = reason;
         self
     }
 

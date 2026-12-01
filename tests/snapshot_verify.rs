@@ -42,8 +42,6 @@ impl Env {
                     snapshot_id: snapshot_id.to_string(),
                     git_target: None,
                 }],
-                None,
-                None,
             ))
             .unwrap();
     }

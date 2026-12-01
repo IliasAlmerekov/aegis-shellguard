@@ -1,7 +1,6 @@
 use aegis_language::SourceLanguage;
 use aegis_types::{
-    AnalysisProvenance, DegradationReason, DetectedOperation, HighlightRange, MatchResult,
-    OperationKind,
+    AnalysisProvenance, DegradationReason, DetectedOperation, MatchResult, OperationKind,
 };
 
 use super::classifier::language_match;
@@ -19,7 +18,6 @@ pub fn handle_sink(
     payload_language: SourceLanguage,
     resolved_payload: Option<&str>,
     provenance: AnalysisProvenance,
-    highlight_range: Option<HighlightRange>,
     parent_depth: u32,
 ) -> SinkDecision {
     debug_assert!(
@@ -28,7 +26,7 @@ pub fn handle_sink(
         op.kind,
     );
 
-    let sink_match = language_match(op, provenance, highlight_range);
+    let sink_match = language_match(op, provenance, None);
 
     match resolved_payload {
         Some(literal) => SinkDecision {

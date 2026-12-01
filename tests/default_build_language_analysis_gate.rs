@@ -11,7 +11,9 @@ mod support;
 use std::fs;
 use std::path::Path;
 
-use aegis::analysis::{AnalysisCwd, OrchestrationBudget, Outcome, run_with_budget_in_cwd};
+use aegis::analysis::{
+    AnalysisCwd, AnalysisRequest, OrchestrationBudget, Outcome, run_with_budget_in_cwd,
+};
 use aegis_config::AegisConfig;
 use aegis_types::{AnalysisStatus, DegradationReason};
 use tempfile::TempDir;
@@ -126,12 +128,14 @@ async fn inline_source_limit_boundary_degrades_only_above_limit_on_default_build
     let baseline = safe_baseline();
 
     let at_limit = run_with_budget_in_cwd(
-        "python3 -c '12345678'",
+        AnalysisRequest {
+            command: "python3 -c '12345678'",
+            baseline: &baseline,
+            aegis_path: None,
+            trusted_aliases: &[],
+            budget,
+        },
         AnalysisCwd::Resolved(Path::new(".")),
-        &baseline,
-        None,
-        &[],
-        budget,
         None,
     )
     .await;
@@ -144,12 +148,14 @@ async fn inline_source_limit_boundary_degrades_only_above_limit_on_default_build
     }
 
     let over_limit = run_with_budget_in_cwd(
-        "python3 -c '123456789'",
+        AnalysisRequest {
+            command: "python3 -c '123456789'",
+            baseline: &baseline,
+            aegis_path: None,
+            trusted_aliases: &[],
+            budget,
+        },
         AnalysisCwd::Resolved(Path::new(".")),
-        &baseline,
-        None,
-        &[],
-        budget,
         None,
     )
     .await;

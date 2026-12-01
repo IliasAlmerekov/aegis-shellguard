@@ -23,7 +23,6 @@ fn literal_payload_emits_match_and_recursive_target() {
         SourceLanguage::Bash,
         Some("rm -rf /tmp/x"),
         provenance(&op),
-        None,
         0,
     );
 
@@ -49,7 +48,7 @@ fn literal_payload_emits_match_and_recursive_target() {
 #[test]
 fn dynamic_payload_emits_match_and_degradation_without_target() {
     let op = code_exec(OperandCertainty::Dynamic);
-    let d = handle_sink(&op, SourceLanguage::Bash, None, provenance(&op), None, 0);
+    let d = handle_sink(&op, SourceLanguage::Bash, None, provenance(&op), 0);
 
     assert_eq!(d.sink_match.pattern.risk, RiskLevel::Danger);
     assert_eq!(d.sink_match.pattern.id.as_ref(), "LANG-EXEC");
@@ -63,7 +62,7 @@ fn dynamic_payload_emits_match_and_degradation_without_target() {
 #[test]
 fn partial_payload_emits_match_and_degradation_without_target() {
     let op = code_exec(OperandCertainty::Partial);
-    let d = handle_sink(&op, SourceLanguage::Bash, None, provenance(&op), None, 0);
+    let d = handle_sink(&op, SourceLanguage::Bash, None, provenance(&op), 0);
     assert_eq!(d.sink_match.pattern.risk, RiskLevel::Danger);
     assert!(d.recursive_target.is_none());
     assert_eq!(d.degradation, Some(DegradationReason::DynamicSource));
@@ -72,7 +71,7 @@ fn partial_payload_emits_match_and_degradation_without_target() {
 #[test]
 fn decode_to_eval_emits_match_and_degradation_without_decoding() {
     let op = code_exec(OperandCertainty::Dynamic);
-    let d = handle_sink(&op, SourceLanguage::Python, None, provenance(&op), None, 0);
+    let d = handle_sink(&op, SourceLanguage::Python, None, provenance(&op), 0);
     assert_eq!(d.sink_match.pattern.id.as_ref(), "LANG-EXEC");
     assert_eq!(d.sink_match.pattern.risk, RiskLevel::Danger);
     assert!(
@@ -85,14 +84,7 @@ fn decode_to_eval_emits_match_and_degradation_without_decoding() {
 #[test]
 fn recursive_target_depth_is_parent_depth_plus_one() {
     let op = code_exec(OperandCertainty::Known);
-    let d = handle_sink(
-        &op,
-        SourceLanguage::Bash,
-        Some("rm x"),
-        provenance(&op),
-        None,
-        3,
-    );
+    let d = handle_sink(&op, SourceLanguage::Bash, Some("rm x"), provenance(&op), 3);
     assert_eq!(d.recursive_target.unwrap().depth, 4);
 }
 
@@ -104,7 +96,6 @@ fn cross_language_payload_target_uses_payload_language() {
         SourceLanguage::JavaScript,
         Some("fs.rmSync('x')"),
         provenance(&op),
-        None,
         0,
     );
     assert_eq!(
@@ -120,7 +111,6 @@ fn sink_match_is_code_execution_for_both_literal_and_dynamic() {
         SourceLanguage::Bash,
         Some("rm x"),
         provenance(&code_exec(OperandCertainty::Known)),
-        None,
         0,
     );
     let dyn_ = handle_sink(
@@ -128,7 +118,6 @@ fn sink_match_is_code_execution_for_both_literal_and_dynamic() {
         SourceLanguage::Bash,
         None,
         provenance(&code_exec(OperandCertainty::Dynamic)),
-        None,
         0,
     );
     for (name, d) in [("literal", lit), ("dynamic", dyn_)] {
@@ -148,7 +137,6 @@ fn degradation_never_lowers_sink_risk() {
         SourceLanguage::Bash,
         None,
         provenance(&code_exec(OperandCertainty::Dynamic)),
-        None,
         0,
     );
     assert_eq!(d.degradation, Some(DegradationReason::DynamicSource));
@@ -163,7 +151,6 @@ fn cross_language_literal_payload_is_accepted_by_the_queue() {
         SourceLanguage::JavaScript,
         Some("fs.rmSync('x')"),
         provenance(&op),
-        None,
         0,
     );
     let target = d.recursive_target.expect("literal payload → target");
@@ -182,7 +169,7 @@ fn cross_language_literal_payload_is_accepted_by_the_queue() {
 #[test]
 fn dynamic_payload_target_is_not_pushed_to_queue() {
     let op = code_exec(OperandCertainty::Dynamic);
-    let d = handle_sink(&op, SourceLanguage::Bash, None, provenance(&op), None, 0);
+    let d = handle_sink(&op, SourceLanguage::Bash, None, provenance(&op), 0);
     assert!(d.recursive_target.is_none());
     let q = AnalysisQueue::new(QueueBudget::L1_DEFAULT);
     assert_eq!(q.accepted_count(), 0);

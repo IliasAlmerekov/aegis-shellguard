@@ -44,25 +44,19 @@ fn decode_request_round_trips_an_encoded_request() {
 
 fn raw_frame(magic: &[u8; 4], version: u16, request_id: u32, kind: u8, payload: &[u8]) -> Vec<u8> {
     let len = u32::try_from(payload.len()).expect("test payload fits in u32");
-    raw_frame_with_declared_len(magic, version, request_id, kind, len, payload)
-}
-
-fn raw_frame_with_declared_len(
-    magic: &[u8; 4],
-    version: u16,
-    request_id: u32,
-    kind: u8,
-    declared_len: u32,
-    payload: &[u8],
-) -> Vec<u8> {
     let mut out = Vec::with_capacity(HEADER_LEN + payload.len());
     out.extend_from_slice(magic);
     out.extend_from_slice(&version.to_le_bytes());
     out.extend_from_slice(&request_id.to_le_bytes());
     out.push(kind);
-    out.extend_from_slice(&declared_len.to_le_bytes());
+    out.extend_from_slice(&len.to_le_bytes());
     out.extend_from_slice(payload);
     out
+}
+
+fn with_declared_len(mut frame: Vec<u8>, declared_len: u32) -> Vec<u8> {
+    frame[HEADER_LEN - 4..HEADER_LEN].copy_from_slice(&declared_len.to_le_bytes());
+    frame
 }
 
 fn parse_payload() -> Vec<u8> {
@@ -109,13 +103,15 @@ fn decode_request_rejects_a_frame_with_unsupported_version() {
 #[test]
 fn decode_request_rejects_a_frame_declaring_an_oversized_payload() {
     let declared: u32 = u32::try_from(MAX_FRAME_PAYLOAD + 1).unwrap();
-    let buf = raw_frame_with_declared_len(
-        &MAGIC,
-        PROTOCOL_VERSION,
-        1,
-        Request::KIND_PARSE,
+    let buf = with_declared_len(
+        raw_frame(
+            &MAGIC,
+            PROTOCOL_VERSION,
+            1,
+            Request::KIND_PARSE,
+            &parse_payload(),
+        ),
         declared,
-        &parse_payload(),
     );
     assert_eq!(
         decode_request(&buf),
@@ -217,13 +213,15 @@ fn decode_request_reports_a_short_header_as_incomplete_not_malformed() {
 
 #[test]
 fn decode_request_reports_a_truncated_payload_as_incomplete_not_malformed() {
-    let buf = raw_frame_with_declared_len(
-        &MAGIC,
-        PROTOCOL_VERSION,
-        1,
-        Request::KIND_PARSE,
+    let buf = with_declared_len(
+        raw_frame(
+            &MAGIC,
+            PROTOCOL_VERSION,
+            1,
+            Request::KIND_PARSE,
+            &parse_payload(),
+        ),
         100,
-        &parse_payload(),
     );
     assert_eq!(
         decode_request(&buf),

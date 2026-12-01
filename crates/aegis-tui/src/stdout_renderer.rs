@@ -10,6 +10,13 @@ use super::block_screen::{
 use super::confirm_screen::render_dialog;
 use super::shared::PromptDecision;
 
+#[derive(Clone, Copy)]
+pub struct ConfirmationRequest<'a> {
+    pub assessment: &'a Assessment,
+    pub explanation: &'a CommandExplanation,
+    pub snapshots: &'a [SnapshotRecord],
+}
+
 pub fn show_confirmation(
     assessment: &Assessment,
     explanation: &CommandExplanation,
@@ -21,9 +28,11 @@ pub fn show_confirmation(
         .unwrap_or(false);
     let is_interactive = forced || io::stdin().is_terminal();
     show_confirmation_with_input(
-        assessment,
-        explanation,
-        snapshots,
+        ConfirmationRequest {
+            assessment,
+            explanation,
+            snapshots,
+        },
         is_interactive,
         &mut io::stdin().lock(),
         &mut io::stderr(),
@@ -41,9 +50,11 @@ pub fn show_confirmation_decision(
         .unwrap_or(false);
     let is_interactive = forced || io::stdin().is_terminal();
     show_confirmation_with_decision(
-        assessment,
-        explanation,
-        snapshots,
+        ConfirmationRequest {
+            assessment,
+            explanation,
+            snapshots,
+        },
         is_interactive,
         &mut io::stdin().lock(),
         &mut io::stderr(),
@@ -56,34 +67,28 @@ pub fn show_policy_block(assessment: &Assessment, explanation: &CommandExplanati
 }
 
 pub fn show_confirmation_with_input<R: BufRead, W: Write>(
-    assessment: &Assessment,
-    explanation: &CommandExplanation,
-    snapshots: &[SnapshotRecord],
+    request: ConfirmationRequest<'_>,
     is_interactive: bool,
     input: &mut R,
     output: &mut W,
 ) -> bool {
     matches!(
-        show_confirmation_with_decision(
-            assessment,
-            explanation,
-            snapshots,
-            is_interactive,
-            input,
-            output
-        ),
+        show_confirmation_with_decision(request, is_interactive, input, output),
         PromptDecision::Approve | PromptDecision::ApproveAlways
     )
 }
 
 pub fn show_confirmation_with_decision<R: BufRead, W: Write>(
-    assessment: &Assessment,
-    explanation: &CommandExplanation,
-    snapshots: &[SnapshotRecord],
+    request: ConfirmationRequest<'_>,
     is_interactive: bool,
     input: &mut R,
     output: &mut W,
 ) -> PromptDecision {
+    let ConfirmationRequest {
+        assessment,
+        explanation,
+        snapshots,
+    } = request;
     let known_risk = matches!(
         assessment.risk,
         RiskLevel::Safe | RiskLevel::Warn | RiskLevel::Danger | RiskLevel::Block

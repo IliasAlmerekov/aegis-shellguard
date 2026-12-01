@@ -91,6 +91,12 @@ struct Walker {
 }
 
 #[derive(Clone, Copy)]
+struct StageEntry<'a> {
+    state: &'a StageDir,
+    incoming: Option<ListSeparator>,
+}
+
+#[derive(Clone, Copy)]
 struct ShellState {
     cdpath_set: bool,
     physical: bool,
@@ -123,7 +129,15 @@ impl Walker {
             for (index, stage) in segment.pipeline.segments.iter().enumerate() {
                 let in_shell = single || (index == last_index && (self.zsh || self.lastpipe.get()));
                 let saved = self.shell_state();
-                let effect = self.stage(stage.raw.trim(), &state, incoming, out, depth);
+                let effect = self.stage(
+                    stage.raw.trim(),
+                    StageEntry {
+                        state: &state,
+                        incoming,
+                    },
+                    out,
+                    depth,
+                );
                 if !in_shell {
                     self.restore(saved);
                 }
@@ -154,8 +168,7 @@ impl Walker {
     fn stage(
         &self,
         raw: &str,
-        state: &StageDir,
-        incoming: Option<ListSeparator>,
+        entry: StageEntry<'_>,
         out: &mut Vec<(String, StageDir)>,
         depth: usize,
     ) -> Option<StageDir> {
@@ -165,7 +178,7 @@ impl Walker {
         }
         if let Some(inner) = aegis_parser::unwrap_subshell_group(raw) {
             let saved = self.shell_state();
-            self.list(&inner, state.clone(), out, depth + 1);
+            self.list(&inner, entry.state.clone(), out, depth + 1);
             self.restore(saved);
             return None;
         }
@@ -173,7 +186,7 @@ impl Walker {
         let tokens = aegis_parser::split_tokens(raw);
         let touches_cdpath =
             raw.contains("CDPATH") || tokens.iter().any(|token| token.contains("CDPATH"));
-        let result = self.stage_inner(raw, &tokens, state, incoming, out);
+        let result = self.stage_inner(raw, &tokens, entry, out);
         if touches_cdpath {
             self.cdpath_set.set(true);
         }
@@ -197,10 +210,10 @@ impl Walker {
         &self,
         raw: &str,
         tokens: &[String],
-        state: &StageDir,
-        incoming: Option<ListSeparator>,
+        entry: StageEntry<'_>,
         out: &mut Vec<(String, StageDir)>,
     ) -> Option<StageDir> {
+        let StageEntry { state, incoming } = entry;
         if matches!(tokens.first().map(String::as_str), Some("cd" | "chdir")) {
             let operands = cd_operands(raw, tokens);
             if raw.contains("$(") || raw.contains('`') || raw.contains("<(") {

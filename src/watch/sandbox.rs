@@ -30,23 +30,18 @@ async fn complete_watch_sandbox_lifecycle<C, AuditError, SpawnFuture>(
     append_audit: impl FnOnce(Decision, SandboxStatus) -> Result<(), AuditError>,
     emit_event: impl FnOnce(SandboxFailure),
     spawn: impl FnOnce(C) -> SpawnFuture,
-    report_audit_error: impl FnOnce(&AuditError),
-) where
+) -> Result<(), AuditError>
+where
     SpawnFuture: Future<Output = ()>,
 {
     match preparation {
         Ok((command, status)) => {
-            if let Err(err) = append_audit(decision, status) {
-                report_audit_error(&err);
-                return;
-            }
+            append_audit(decision, status)?;
             spawn(command).await;
         }
-        Err(err) => match SandboxFailure::record(&err, append_audit) {
-            Ok(failure) => emit_event(failure),
-            Err(audit_err) => report_audit_error(&audit_err),
-        },
+        Err(err) => emit_event(SandboxFailure::record(&err, append_audit)?),
     }
+    Ok(())
 }
 
 pub(super) async fn complete_watch_approved_execution(
@@ -72,7 +67,7 @@ pub(super) async fn complete_watch_approved_execution(
     let audit_id = execution.frame.id.clone();
     let cwd = execution.cwd;
 
-    complete_watch_sandbox_lifecycle(
+    let lifecycle = complete_watch_sandbox_lifecycle(
         decision,
         preparation,
         |final_decision, sandbox_status| {
@@ -80,9 +75,11 @@ pub(super) async fn complete_watch_approved_execution(
         },
         |event| emit_watch_sandbox_event(event, &event_id),
         |command| execute_prepared_and_emit(command, cwd, spawn_id),
-        |err| emit_watch_audit_error(&audit_id, err),
     )
     .await;
+    if let Err(err) = lifecycle {
+        emit_watch_audit_error(&audit_id, &err);
+    }
 }
 
 pub(super) fn startup_unavailability(
@@ -180,8 +177,8 @@ pub(super) fn append_watch_execution_audit(
     execution.plan.append_audit(
         execution.context,
         decision,
-        execution.snapshots,
         AuditWriteOptions {
+            snapshots: execution.snapshots,
             snapshot_attempts: execution.attempts,
             recovery_degradation: execution.recovery_degradation,
             watch: Some(WatchAuditContext {
@@ -541,9 +538,9 @@ mod tests {
             |()| async {
                 events.borrow_mut().push("spawn".to_string());
             },
-            |err| events.borrow_mut().push(format!("audit-error:{err}")),
         )
-        .await;
+        .await
+        .unwrap();
 
         assert_eq!(
             events.into_inner(),
@@ -570,9 +567,9 @@ mod tests {
             |()| async {
                 events.borrow_mut().push("spawn".to_string());
             },
-            |err| events.borrow_mut().push(format!("audit-error:{err}")),
         )
-        .await;
+        .await
+        .unwrap();
 
         assert_eq!(
             events.into_inner(),
@@ -599,9 +596,9 @@ mod tests {
             |()| async {
                 events.borrow_mut().push("spawn".to_string());
             },
-            |err| events.borrow_mut().push(format!("audit-error:{err}")),
         )
-        .await;
+        .await
+        .unwrap();
 
         assert_eq!(
             events.into_inner(),
@@ -616,7 +613,7 @@ mod tests {
     async fn audit_failure_prevents_spawn() {
         let events = RefCell::new(Vec::new());
 
-        complete_watch_sandbox_lifecycle(
+        let result = complete_watch_sandbox_lifecycle(
             Decision::AutoApproved,
             Ok(((), SandboxStatus::NotConfigured)),
             |_decision, _status| Err::<(), _>("permission denied".to_string()),
@@ -624,9 +621,12 @@ mod tests {
             |()| async {
                 events.borrow_mut().push("spawn".to_string());
             },
-            |err| events.borrow_mut().push(format!("audit-error:{err}")),
         )
         .await;
+
+        if let Err(err) = result {
+            events.borrow_mut().push(format!("audit-error:{err}"));
+        }
 
         assert_eq!(events.into_inner(), ["audit-error:permission denied"]);
     }
@@ -648,9 +648,9 @@ mod tests {
             |()| async {
                 events.borrow_mut().push("spawn".to_string());
             },
-            |err| events.borrow_mut().push(format!("audit-error:{err}")),
         )
-        .await;
+        .await
+        .unwrap();
 
         assert_eq!(
             events.into_inner(),

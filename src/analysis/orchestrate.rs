@@ -10,7 +10,7 @@ use aegis_types::SourceOrigin;
 use aegis_types::{AnalysisStatus, Assessment, DegradationReason};
 
 #[cfg(feature = "language-analysis")]
-use super::mapping::map_adapter_result;
+use super::mapping::{ProvenanceContext, map_adapter_result};
 use super::merge::{LanguageAnalysisResult, merge_analysis};
 #[cfg(feature = "language-analysis")]
 use super::queue::{AnalysisQueue, QueueBudget, QueueTarget};
@@ -46,26 +46,40 @@ pub async fn run_with_budget(
         })
         .ok();
     run_with_budget_in_cwd(
-        command,
+        AnalysisRequest {
+            command,
+            baseline,
+            aegis_path,
+            trusted_aliases,
+            budget,
+        },
         AnalysisCwd::Resolved(Path::new(".")),
-        baseline,
-        aegis_path,
-        trusted_aliases,
-        budget,
         builtin_scanner.as_deref(),
     )
     .await
 }
 
+#[derive(Clone, Copy)]
+pub struct AnalysisRequest<'a> {
+    pub command: &'a str,
+    pub baseline: &'a Assessment,
+    pub aegis_path: Option<&'a str>,
+    pub trusted_aliases: &'a [(&'a str, &'a str)],
+    pub budget: OrchestrationBudget,
+}
+
 pub async fn run_with_budget_in_cwd(
-    command: &str,
+    request: AnalysisRequest<'_>,
     command_cwd: AnalysisCwd<'_>,
-    baseline: &Assessment,
-    aegis_path: Option<&str>,
-    trusted_aliases: &[(&str, &str)],
-    budget: OrchestrationBudget,
     shell_scanner: Option<&Scanner>,
 ) -> Outcome {
+    let AnalysisRequest {
+        command,
+        baseline,
+        aegis_path,
+        trusted_aliases,
+        budget,
+    } = request;
     let session_deadline = Instant::now() + budget.total_timeout;
     let home = aegis_config::home_dir();
     let routed = route_with_home(command, trusted_aliases, home.as_deref());
@@ -315,10 +329,12 @@ fn map_target_result(
         TargetResult::Responded(Response::Analyzed { result }) => {
             let mut outcome = map_adapter_result(
                 &result,
-                target.language,
-                target.source_origin,
-                target.file_path.clone(),
-                Some(target.source_hash.clone()),
+                ProvenanceContext {
+                    language: target.language,
+                    source_origin: target.source_origin,
+                    file_path: target.file_path.as_deref(),
+                    source_hash: Some(target.source_hash.as_str()),
+                },
                 target.depth,
             );
             if target.source_byte_offset > 0 {

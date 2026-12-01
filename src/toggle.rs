@@ -88,8 +88,6 @@ pub fn append_toggle_audit_entry(command: &str) -> Result<()> {
         Vec::new(),
         Decision::Approved,
         Vec::new(),
-        None,
-        None,
     ))?)
 }
 

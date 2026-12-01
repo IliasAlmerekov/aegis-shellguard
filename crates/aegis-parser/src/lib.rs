@@ -100,29 +100,33 @@ const ENV_SPLIT_MAX_DEPTH: u32 = 8;
 
 fn effective_program_resolution<'a>(tokens: &[&'a str]) -> (Vec<usize>, Vec<Vec<&'a str>>, bool) {
     let mut starts = Vec::new();
-    let mut owned = Vec::new();
-    let mut truncated = false;
-    collect_effective_program_indices(tokens, 0, &mut starts, &mut owned, 0, &mut truncated);
+    let mut env_split = EnvSplitPrograms::default();
+    collect_effective_program_indices(tokens, 0, &mut starts, &mut env_split, 0);
     starts.sort_unstable();
     starts.dedup();
-    (starts, owned, truncated)
+    (starts, env_split.owned, env_split.truncated)
+}
+
+#[derive(Default)]
+struct EnvSplitPrograms<'a> {
+    owned: Vec<Vec<&'a str>>,
+    truncated: bool,
 }
 
 fn collect_effective_program_indices<'a>(
     tokens: &[&'a str],
     index: usize,
     starts: &mut Vec<usize>,
-    owned: &mut Vec<Vec<&'a str>>,
+    env_split: &mut EnvSplitPrograms<'a>,
     depth: u32,
-    truncated: &mut bool,
 ) {
     if index >= tokens.len() {
         return;
     }
 
     if starts_with_redirection_glyph(tokens[index]) {
-        let len = redirection_token_len(tokens[index]).min(tokens.len() - index);
-        collect_effective_program_indices(tokens, index + len, starts, owned, depth, truncated);
+        let len = redirection_token_len(tokens[index]);
+        collect_effective_program_indices(tokens, index + len, starts, env_split, depth);
         return;
     }
 
@@ -132,19 +136,18 @@ fn collect_effective_program_indices<'a>(
             tokens,
             index + assignment_prefix_len,
             starts,
-            owned,
+            env_split,
             depth,
-            truncated,
         );
         return;
     }
 
     if let Some(split) = env_split_string_tokens(&tokens[index..]) {
         if depth >= ENV_SPLIT_MAX_DEPTH {
-            *truncated = true;
+            env_split.truncated = true;
             return;
         }
-        collect_effective_program_slices(&split, owned, depth + 1, truncated);
+        collect_effective_program_slices(&split, env_split, depth + 1);
         return;
     }
 
@@ -158,9 +161,8 @@ fn collect_effective_program_indices<'a>(
                         tokens,
                         index + len,
                         starts,
-                        owned,
+                        env_split,
                         depth,
-                        truncated,
                     );
                 }
             }
@@ -171,15 +173,14 @@ fn collect_effective_program_indices<'a>(
 
 fn collect_effective_program_slices<'a>(
     tokens: &[&'a str],
-    owned: &mut Vec<Vec<&'a str>>,
+    env_split: &mut EnvSplitPrograms<'a>,
     depth: u32,
-    truncated: &mut bool,
 ) {
     let mut starts = Vec::new();
-    collect_effective_program_indices(tokens, 0, &mut starts, owned, depth, truncated);
+    collect_effective_program_indices(tokens, 0, &mut starts, env_split, depth);
     for start in starts {
         if let Some(effective_tokens) = effective_tokens_at(tokens, start) {
-            owned.push(effective_tokens);
+            env_split.owned.push(effective_tokens);
         }
     }
 }

@@ -2,20 +2,22 @@ use super::*;
 
 use std::path::Path;
 
-use aegis::analysis::{AnalysisCwd, run_with_budget_in_cwd};
+use aegis::analysis::{AnalysisCwd, AnalysisRequest, run_with_budget_in_cwd};
 use aegis_scanner::{PatternSet, Scanner};
 
 async fn run_in(command: &str, cwd: &Path, scanner: Option<&Scanner>) -> Assessment {
     let outcome = run_with_budget_in_cwd(
-        command,
-        AnalysisCwd::Resolved(cwd),
-        &safe_baseline(),
-        Some(env!("CARGO_BIN_EXE_aegis")),
-        &[],
-        OrchestrationBudget {
-            total_timeout: Duration::from_secs(5),
-            ..OrchestrationBudget::L1_DEFAULT
+        AnalysisRequest {
+            command,
+            baseline: &safe_baseline(),
+            aegis_path: Some(env!("CARGO_BIN_EXE_aegis")),
+            trusted_aliases: &[],
+            budget: OrchestrationBudget {
+                total_timeout: Duration::from_secs(5),
+                ..OrchestrationBudget::L1_DEFAULT
+            },
         },
+        AnalysisCwd::Resolved(cwd),
         scanner,
     )
     .await;

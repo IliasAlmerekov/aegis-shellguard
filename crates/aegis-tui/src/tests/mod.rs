@@ -2,7 +2,7 @@ pub(crate) use crate::block_screen::render_policy_block;
 pub use crate::recovery_screen::{RecoveryPromptDecision, show_recovery_override_with_input};
 pub use crate::shared::PromptDecision;
 pub(crate) use crate::shared::{build_highlighted_command, sorted_highlight_ranges_for_tests};
-pub use crate::stdout_renderer::show_confirmation_with_input;
+pub use crate::stdout_renderer::{ConfirmationRequest, show_confirmation_with_input};
 pub use crate::tty_renderer::tty_unavailable_decision;
 pub(crate) use crate::tty_renderer::tty_unavailable_prompt_decision;
 
@@ -22,6 +22,17 @@ use aegis_types::{
     OperationModifiers, Pattern, PatternSource, SourceOrigin,
 };
 use aegis_types::{RiskLevel, SnapshotRecord};
+
+pub fn request_without_snapshots<'a>(
+    assessment: &'a Assessment,
+    explanation: &'a CommandExplanation,
+) -> ConfirmationRequest<'a> {
+    ConfirmationRequest {
+        assessment,
+        explanation,
+        snapshots: &[],
+    }
+}
 
 pub fn make_match(
     id: &'static str,
@@ -49,14 +60,24 @@ pub fn make_match(
     }
 }
 
+pub struct MatchSpec {
+    pub id: &'static str,
+    pub risk: RiskLevel,
+    pub pattern: &'static str,
+    pub description: &'static str,
+}
+
 pub fn make_match_with_justification(
-    id: &'static str,
-    risk: RiskLevel,
-    pattern: &'static str,
-    description: &'static str,
+    spec: MatchSpec,
     safe_alt: Option<&'static str>,
     justification: Option<&'static str>,
 ) -> MatchResult {
+    let MatchSpec {
+        id,
+        risk,
+        pattern,
+        description,
+    } = spec;
     MatchResult {
         pattern: Arc::new(Pattern {
             id: Cow::Borrowed(id),
@@ -103,13 +124,16 @@ pub fn make_match_with_text(
 }
 
 pub fn make_match_with_text_and_range(
-    id: &'static str,
-    risk: RiskLevel,
-    pattern: &'static str,
-    description: &'static str,
+    spec: MatchSpec,
     matched_text: &'static str,
     start: usize,
 ) -> MatchResult {
+    let MatchSpec {
+        id,
+        risk,
+        pattern,
+        description,
+    } = spec;
     MatchResult {
         pattern: Arc::new(Pattern {
             id: Cow::Borrowed(id),

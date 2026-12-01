@@ -18,7 +18,6 @@ pub(super) fn semantic_pipeline_matches(pipelines: &[PipelineChain]) -> Vec<Matc
                 push_semantic_match(
                     &mut matches,
                     "PIPE-001",
-                    RiskLevel::Danger,
                     &evidence_text,
                     "pipeline feeds data directly into sh/bash",
                     Some("Write the payload to a reviewed script file before executing it"),
@@ -29,7 +28,6 @@ pub(super) fn semantic_pipeline_matches(pipelines: &[PipelineChain]) -> Vec<Matc
                 push_semantic_match(
                     &mut matches,
                     "PIPE-002",
-                    RiskLevel::Danger,
                     &evidence_text,
                     "pipeline feeds data into xargs rm, turning upstream output into file deletions",
                     Some("Write the candidate paths to a file and review them before deletion"),
@@ -40,7 +38,6 @@ pub(super) fn semantic_pipeline_matches(pipelines: &[PipelineChain]) -> Vec<Matc
                 push_semantic_match(
                     &mut matches,
                     "PIPE-003",
-                    RiskLevel::Danger,
                     &evidence_text,
                     "pipeline sends obvious secret material into a network sink",
                     Some(
@@ -57,7 +54,6 @@ pub(super) fn semantic_pipeline_matches(pipelines: &[PipelineChain]) -> Vec<Matc
 fn push_semantic_match(
     matches: &mut Vec<MatchResult>,
     id: &'static str,
-    risk: RiskLevel,
     matched_text: &str,
     description: &'static str,
     safe_alt: Option<&'static str>,
@@ -70,7 +66,7 @@ fn push_semantic_match(
         pattern: Arc::new(Pattern {
             id: id.into(),
             category: Category::Process,
-            risk,
+            risk: RiskLevel::Danger,
             pattern: id.into(),
             description: description.into(),
             safe_alt: safe_alt.map(Into::into),

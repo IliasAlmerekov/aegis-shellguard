@@ -196,14 +196,21 @@ async fn run_watch_plan_with_prompts<C, R>(
         frame,
         context,
         plan,
-        confirmation_prompt,
-        recovery_prompt,
-        persist_allow_rule,
+        WatchOutput {
+            confirmation_prompt,
+            recovery_prompt,
+            persist_allow: persist_allow_rule,
+        },
     )
     .await;
 }
 
-struct WatchOutput<C, R, P> {
+struct WatchOutput<C, R, P>
+where
+    C: FnMut(&aegis_types::Assessment, &aegis_explanation::CommandExplanation) -> PromptDecision,
+    R: FnMut(aegis_types::RecoveryDegradation) -> RecoveryPromptDecision,
+    P: FnMut(&str, &std::path::Path),
+{
     confirmation_prompt: C,
     recovery_prompt: R,
     persist_allow: P,
@@ -259,9 +266,7 @@ async fn run_watch_plan_with_persistence<C, R, P>(
     frame: InputFrame,
     context: &RuntimeContext,
     plan: InterceptionPlan,
-    confirmation_prompt: C,
-    recovery_prompt: R,
-    persist_allow: P,
+    mut out: WatchOutput<C, R, P>,
 ) where
     C: FnMut(&aegis_types::Assessment, &aegis_explanation::CommandExplanation) -> PromptDecision,
     R: FnMut(aegis_types::RecoveryDegradation) -> RecoveryPromptDecision,
@@ -269,12 +274,6 @@ async fn run_watch_plan_with_persistence<C, R, P>(
 {
     let id = frame.id.clone();
     let cwd = plan.cwd();
-    let mut out = WatchOutput {
-        confirmation_prompt,
-        recovery_prompt,
-        persist_allow,
-    };
-
     let verdict = plan.decide(&frame.cmd, &mut out);
     let refused = |decision: Decision, output: OutputDecision, exit_code: i32| {
         let execution = WatchExecution {

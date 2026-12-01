@@ -4,7 +4,7 @@
 )]
 use std::cell::RefCell;
 
-use super::super::run_watch_plan_with_persistence;
+use super::super::{WatchOutput, run_watch_plan_with_persistence};
 use super::*;
 use aegis_types::SnapshotPolicy;
 
@@ -86,14 +86,16 @@ async fn run_approve_always(
         frame,
         context,
         plan,
-        |_, _| PromptDecision::ApproveAlways,
-        |degradation| {
-            events
-                .borrow_mut()
-                .push(format!("override:{degradation:?}"));
-            recovery
+        WatchOutput {
+            confirmation_prompt: |_, _| PromptDecision::ApproveAlways,
+            recovery_prompt: |degradation| {
+                events
+                    .borrow_mut()
+                    .push(format!("override:{degradation:?}"));
+                recovery
+            },
+            persist_allow: |cmd, _| events.borrow_mut().push(format!("persist:{cmd}")),
         },
-        |cmd, _| events.borrow_mut().push(format!("persist:{cmd}")),
     )
     .await;
     events.into_inner()
@@ -189,12 +191,14 @@ async fn watch_snapshot_policy_none_marks_the_danger_dialog_and_audit_and_writes
         frame,
         &context,
         plan,
-        |_, explanation| {
-            offered.set(Some(explanation.context.recovery_opt_out));
-            PromptDecision::ApproveAlways
+        WatchOutput {
+            confirmation_prompt: |_, explanation| {
+                offered.set(Some(explanation.context.recovery_opt_out));
+                PromptDecision::ApproveAlways
+            },
+            recovery_prompt: |_| RecoveryPromptDecision::Deny,
+            persist_allow: |_, _| persisted.set(true),
         },
-        |_| RecoveryPromptDecision::Deny,
-        |_, _| persisted.set(true),
     )
     .await;
 
@@ -218,12 +222,14 @@ async fn watch_snapshot_policy_none_still_persists_an_ordinary_warn_approval() {
         frame,
         &context,
         plan,
-        |_, explanation| {
-            opted_out.set(Some(explanation.context.recovery_opt_out));
-            PromptDecision::ApproveAlways
+        WatchOutput {
+            confirmation_prompt: |_, explanation| {
+                opted_out.set(Some(explanation.context.recovery_opt_out));
+                PromptDecision::ApproveAlways
+            },
+            recovery_prompt: |_| RecoveryPromptDecision::Deny,
+            persist_allow: |_, _| persisted.set(true),
         },
-        |_| RecoveryPromptDecision::Deny,
-        |_, _| persisted.set(true),
     )
     .await;
 
@@ -242,9 +248,11 @@ async fn watch_snapshot_policy_none_marks_a_denied_danger_audit_entry() {
         frame,
         &context,
         plan,
-        |_, _| PromptDecision::Deny,
-        |_| RecoveryPromptDecision::Deny,
-        |_, _| {},
+        WatchOutput {
+            confirmation_prompt: |_, _| PromptDecision::Deny,
+            recovery_prompt: |_| RecoveryPromptDecision::Deny,
+            persist_allow: |_, _| {},
+        },
     )
     .await;
 

@@ -4,9 +4,11 @@ use super::*;
 fn safe_with_empty_input_returns_approve() {
     let assessment = make_assessment("ls -la", RiskLevel::Safe, vec![]);
     let decision = crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &default_explanation_for_assessment(&assessment),
+            snapshots: &[],
+        },
         true,
         &mut b"".as_ref(),
         &mut Vec::new(),
@@ -45,10 +47,12 @@ fn highlighting_does_not_duplicate_single_match_across_repeated_fragments() {
     let cmd = "rm -rf /tmp/one && echo safe && rm -rf /tmp/two";
     let start = cmd.rfind("rm -rf").unwrap();
     let p = make_match_with_text_and_range(
-        "FS-001",
-        RiskLevel::Danger,
-        r"rm\s+-rf",
-        "desc",
+        MatchSpec {
+            id: "FS-001",
+            risk: RiskLevel::Danger,
+            pattern: r"rm\s+-rf",
+            description: "desc",
+        },
         "rm -rf",
         start,
     );
@@ -75,10 +79,12 @@ fn highlighting_large_heredoc_like_input_marks_single_match_once() {
     cmd.push_str("EOF");
     let start = cmd.rfind("rm -rf /tmp/cache").unwrap();
     let p = make_match_with_text_and_range(
-        "FS-001",
-        RiskLevel::Danger,
-        r"rm\s+-rf",
-        "desc",
+        MatchSpec {
+            id: "FS-001",
+            risk: RiskLevel::Danger,
+            pattern: r"rm\s+-rf",
+            description: "desc",
+        },
         "rm -rf /tmp/cache",
         start,
     );
@@ -183,10 +189,12 @@ fn tty_unavailable_block_is_denied() {
 #[test]
 fn render_dialog_shows_justification_when_present() {
     let p = make_match_with_justification(
-        "GIT-003",
-        RiskLevel::Warn,
-        "git push --force",
-        "git push --force — rewrites remote history",
+        MatchSpec {
+            id: "GIT-003",
+            risk: RiskLevel::Warn,
+            pattern: "git push --force",
+            description: "git push --force — rewrites remote history",
+        },
         Some("--force-with-lease"),
         Some(
             "This command rewrites remote history. Collaborators with local copies will have diverged refs and will need to force-pull or re-clone.",
@@ -196,9 +204,11 @@ fn render_dialog_shows_justification_when_present() {
 
     let mut output = Vec::new();
     show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &default_explanation_for_assessment(&assessment),
+            snapshots: &[],
+        },
         true,
         &mut b"no\n".as_ref(),
         &mut output,
@@ -214,10 +224,12 @@ fn render_dialog_shows_justification_when_present() {
 #[test]
 fn render_block_shows_justification_when_present() {
     let p = make_match_with_justification(
-        "PS-006",
-        RiskLevel::Block,
-        "rm -rf /",
-        "Deletes the entire root filesystem",
+        MatchSpec {
+            id: "PS-006",
+            risk: RiskLevel::Block,
+            pattern: "rm -rf /",
+            description: "Deletes the entire root filesystem",
+        },
         None,
         Some(
             "This command recursively and forcefully deletes everything on the root filesystem. It will brick the machine immediately and permanently.",
@@ -227,9 +239,11 @@ fn render_block_shows_justification_when_present() {
 
     let mut output = Vec::new();
     show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &default_explanation_for_assessment(&assessment),
+            snapshots: &[],
+        },
         true,
         &mut b"".as_ref(),
         &mut output,
@@ -249,9 +263,11 @@ fn render_dialog_does_not_show_justification_when_absent() {
 
     let mut output = Vec::new();
     show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &default_explanation_for_assessment(&assessment),
+            snapshots: &[],
+        },
         true,
         &mut b"no\n".as_ref(),
         &mut output,
@@ -276,9 +292,11 @@ fn danger_deny_always_returns_deny_always() {
     let assessment = make_assessment("rm -rf /home/user", RiskLevel::Danger, vec![p]);
 
     let decision = crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &default_explanation_for_assessment(&assessment),
+            snapshots: &[],
+        },
         true,
         &mut b"d\n".as_ref(),
         &mut Vec::new(),
@@ -302,9 +320,11 @@ fn danger_deny_always_alias_returns_deny_always() {
     let assessment = make_assessment("rm -rf /home/user", RiskLevel::Danger, vec![p]);
 
     let decision = crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &default_explanation_for_assessment(&assessment),
+            snapshots: &[],
+        },
         true,
         &mut b"denyalways\n".as_ref(),
         &mut Vec::new(),
@@ -322,9 +342,11 @@ fn warn_deny_always_returns_deny_always() {
     let assessment = make_assessment("git reset --hard HEAD~1", RiskLevel::Warn, vec![p]);
 
     let decision = crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &default_explanation_for_assessment(&assessment),
+            snapshots: &[],
+        },
         true,
         &mut b"d\n".as_ref(),
         &mut Vec::new(),
@@ -342,9 +364,11 @@ fn deny_always_is_not_approved_by_show_confirmation_with_input() {
     let assessment = make_assessment("git reset --hard HEAD~1", RiskLevel::Warn, vec![p]);
 
     let approved = show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &default_explanation_for_assessment(&assessment),
+            snapshots: &[],
+        },
         true,
         &mut b"d\n".as_ref(),
         &mut Vec::new(),
@@ -362,9 +386,11 @@ fn dialog_text_with_git_targets(targets: Vec<aegis_explanation::GitTargetExplana
 
     let mut output = Vec::new();
     show_confirmation_with_input(
-        &assessment,
-        &explanation,
-        &[],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &explanation,
+            snapshots: &[],
+        },
         true,
         &mut b"no\n".as_ref(),
         &mut output,

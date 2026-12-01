@@ -12,9 +12,10 @@ fn danger_always_allow_returns_approve_always() {
     let assessment = make_assessment("rm -rf /home/user", RiskLevel::Danger, vec![p]);
 
     let decision = crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        request_without_snapshots(
+            &assessment,
+            &default_explanation_for_assessment(&assessment),
+        ),
         true,
         &mut b"a\n".as_ref(),
         &mut Vec::new(),
@@ -38,9 +39,10 @@ fn danger_y_still_returns_approve() {
     let assessment = make_assessment("rm -rf /home/user", RiskLevel::Danger, vec![p]);
 
     let decision = crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        request_without_snapshots(
+            &assessment,
+            &default_explanation_for_assessment(&assessment),
+        ),
         true,
         &mut b"y\n".as_ref(),
         &mut Vec::new(),
@@ -60,9 +62,10 @@ fn danger_deny_returns_deny() {
     let assessment = make_assessment("rm -rf /home/user", RiskLevel::Danger, vec![p]);
 
     let decision = crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        request_without_snapshots(
+            &assessment,
+            &default_explanation_for_assessment(&assessment),
+        ),
         true,
         &mut b"n\n".as_ref(),
         &mut Vec::new(),
@@ -76,9 +79,10 @@ fn warn_always_allow_returns_approve_always() {
     let assessment = make_assessment("git reset --hard HEAD~1", RiskLevel::Warn, vec![p]);
 
     let decision = crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        request_without_snapshots(
+            &assessment,
+            &default_explanation_for_assessment(&assessment),
+        ),
         true,
         &mut b"always\n".as_ref(),
         &mut Vec::new(),
@@ -103,9 +107,10 @@ fn danger_prompt_shows_always_allow_hint() {
 
     let mut output = Vec::new();
     crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        request_without_snapshots(
+            &assessment,
+            &default_explanation_for_assessment(&assessment),
+        ),
         true,
         &mut b"n\n".as_ref(),
         &mut output,
@@ -125,9 +130,10 @@ fn warn_prompt_shows_always_allow_hint() {
 
     let mut output = Vec::new();
     crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        request_without_snapshots(
+            &assessment,
+            &default_explanation_for_assessment(&assessment),
+        ),
         true,
         &mut b"n\n".as_ref(),
         &mut output,
@@ -152,9 +158,10 @@ fn noninteractive_danger_returns_deny_via_decision() {
     let assessment = make_assessment("rm -rf /home/user", RiskLevel::Danger, vec![p]);
 
     let decision = crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        request_without_snapshots(
+            &assessment,
+            &default_explanation_for_assessment(&assessment),
+        ),
         false,
         &mut b"a\n".as_ref(),
         &mut Vec::new(),
@@ -172,9 +179,10 @@ fn block_returns_deny_via_decision() {
     let assessment = make_assessment("rm -rf /", RiskLevel::Block, vec![p]);
 
     let decision = crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        request_without_snapshots(
+            &assessment,
+            &default_explanation_for_assessment(&assessment),
+        ),
         true,
         &mut b"a\n".as_ref(),
         &mut Vec::new(),
@@ -192,9 +200,10 @@ fn warn_enter_denies() {
     let assessment = make_assessment("git reset --hard HEAD~1", RiskLevel::Warn, vec![p]);
 
     let denied = show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        request_without_snapshots(
+            &assessment,
+            &default_explanation_for_assessment(&assessment),
+        ),
         true,
         &mut b"\n".as_ref(),
         &mut Vec::new(),
@@ -208,9 +217,10 @@ fn warn_y_approves() {
     let assessment = make_assessment("git reset --hard HEAD~1", RiskLevel::Warn, vec![p]);
 
     let approved = show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        request_without_snapshots(
+            &assessment,
+            &default_explanation_for_assessment(&assessment),
+        ),
         true,
         &mut b"y\n".as_ref(),
         &mut Vec::new(),
@@ -224,9 +234,10 @@ fn warn_uppercase_y_approves() {
     let assessment = make_assessment("git reset --hard HEAD~1", RiskLevel::Warn, vec![p]);
 
     let approved = show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        request_without_snapshots(
+            &assessment,
+            &default_explanation_for_assessment(&assessment),
+        ),
         true,
         &mut b"Y\n".as_ref(),
         &mut Vec::new(),
@@ -240,9 +251,10 @@ fn warn_yes_approves_after_trim() {
     let assessment = make_assessment("git reset --hard HEAD~1", RiskLevel::Warn, vec![p]);
 
     let approved = show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        request_without_snapshots(
+            &assessment,
+            &default_explanation_for_assessment(&assessment),
+        ),
         true,
         &mut b" yes \n".as_ref(),
         &mut Vec::new(),
@@ -256,9 +268,10 @@ fn warn_n_denies() {
     let assessment = make_assessment("git reset --hard HEAD~1", RiskLevel::Warn, vec![p]);
 
     let denied = show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        request_without_snapshots(
+            &assessment,
+            &default_explanation_for_assessment(&assessment),
+        ),
         true,
         &mut b"n\n".as_ref(),
         &mut Vec::new(),
@@ -272,9 +285,10 @@ fn warn_no_denies() {
     let assessment = make_assessment("git reset --hard HEAD~1", RiskLevel::Warn, vec![p]);
 
     let denied = show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        request_without_snapshots(
+            &assessment,
+            &default_explanation_for_assessment(&assessment),
+        ),
         true,
         &mut b"no\n".as_ref(),
         &mut Vec::new(),
@@ -289,9 +303,10 @@ fn warn_any_other_input_denies() {
 
     for input in [b"maybe\n".as_ref(), b"1\n".as_ref(), b"ok\n".as_ref()] {
         let denied = show_confirmation_with_input(
-            &assessment,
-            &default_explanation_for_assessment(&assessment),
-            &[],
+            request_without_snapshots(
+                &assessment,
+                &default_explanation_for_assessment(&assessment),
+            ),
             true,
             &mut { input },
             &mut Vec::new(),
@@ -307,9 +322,10 @@ fn warn_output_contains_explicit_yes_no_prompt() {
 
     let mut output = Vec::new();
     show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        request_without_snapshots(
+            &assessment,
+            &default_explanation_for_assessment(&assessment),
+        ),
         true,
         &mut b"no\n".as_ref(),
         &mut output,
@@ -335,9 +351,10 @@ fn danger_output_contains_command() {
 
     let mut output = Vec::new();
     show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        request_without_snapshots(
+            &assessment,
+            &default_explanation_for_assessment(&assessment),
+        ),
         true,
         &mut b"no\n".as_ref(),
         &mut output,
@@ -363,9 +380,10 @@ fn danger_output_contains_pattern_description() {
 
     let mut output = Vec::new();
     show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        request_without_snapshots(
+            &assessment,
+            &default_explanation_for_assessment(&assessment),
+        ),
         true,
         &mut b"no\n".as_ref(),
         &mut output,
@@ -395,9 +413,10 @@ fn danger_output_contains_dangerous_action_section() {
 
     let mut output = Vec::new();
     show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        request_without_snapshots(
+            &assessment,
+            &default_explanation_for_assessment(&assessment),
+        ),
         true,
         &mut b"no\n".as_ref(),
         &mut output,
@@ -427,9 +446,10 @@ fn danger_output_contains_explicit_yes_no_prompt() {
 
     let mut output = Vec::new();
     show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        request_without_snapshots(
+            &assessment,
+            &default_explanation_for_assessment(&assessment),
+        ),
         true,
         &mut b"no\n".as_ref(),
         &mut output,
@@ -460,9 +480,11 @@ fn dialog_shows_snapshot_records() {
 
     let mut output = Vec::new();
     show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[snap],
+        ConfirmationRequest {
+            assessment: &assessment,
+            explanation: &default_explanation_for_assessment(&assessment),
+            snapshots: &[snap],
+        },
         true,
         &mut b"no\n".as_ref(),
         &mut output,
@@ -481,9 +503,10 @@ fn noninteractive_warn_is_denied() {
     let assessment = make_assessment("git reset --hard HEAD~1", RiskLevel::Warn, vec![p]);
 
     let result = show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        request_without_snapshots(
+            &assessment,
+            &default_explanation_for_assessment(&assessment),
+        ),
         false,
         &mut b"\n".as_ref(),
         &mut Vec::new(),
@@ -503,9 +526,10 @@ fn noninteractive_danger_is_denied() {
     let assessment = make_assessment("rm -rf /home/user", RiskLevel::Danger, vec![p]);
 
     let result = show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        request_without_snapshots(
+            &assessment,
+            &default_explanation_for_assessment(&assessment),
+        ),
         false,
         &mut b"yes\n".as_ref(),
         &mut Vec::new(),
@@ -519,9 +543,10 @@ fn noninteractive_block_is_denied() {
     let assessment = make_assessment("rm -rf /", RiskLevel::Block, vec![p]);
 
     let result = show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        request_without_snapshots(
+            &assessment,
+            &default_explanation_for_assessment(&assessment),
+        ),
         false,
         &mut b"yes\n".as_ref(),
         &mut Vec::new(),
@@ -542,9 +567,10 @@ fn noninteractive_output_explains_denial() {
 
     let mut output = Vec::new();
     show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        request_without_snapshots(
+            &assessment,
+            &default_explanation_for_assessment(&assessment),
+        ),
         false,
         &mut b"yes\n".as_ref(),
         &mut output,
@@ -571,9 +597,10 @@ fn noninteractive_output_explains_denial() {
 fn noninteractive_safe_is_still_approved() {
     let assessment = make_assessment("ls -la", RiskLevel::Safe, vec![]);
     let result = show_confirmation_with_input(
-        &assessment,
-        &default_explanation_for_assessment(&assessment),
-        &[],
+        request_without_snapshots(
+            &assessment,
+            &default_explanation_for_assessment(&assessment),
+        ),
         false,
         &mut b"".as_ref(),
         &mut Vec::new(),
@@ -595,9 +622,7 @@ fn noninteractive_safe_analysis_override_is_denied() {
     );
 
     let decision = crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &explanation,
-        &[],
+        request_without_snapshots(&assessment, &explanation),
         false,
         &mut b"y\n".as_ref(),
         &mut Vec::new(),
@@ -617,9 +642,7 @@ fn interactive_analysis_override_rejects_always_approval() {
     );
 
     let decision = crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &explanation,
-        &[],
+        request_without_snapshots(&assessment, &explanation),
         true,
         &mut b"always\n".as_ref(),
         &mut Vec::new(),
@@ -639,9 +662,7 @@ fn interactive_analysis_override_approves_once_with_yes() {
     );
 
     let decision = crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &explanation,
-        &[],
+        request_without_snapshots(&assessment, &explanation),
         true,
         &mut b"yes\n".as_ref(),
         &mut Vec::new(),
@@ -662,9 +683,7 @@ fn noninteractive_analysis_confirmation_is_denied_even_for_safe_risk() {
 
     let mut output = Vec::new();
     let decision = crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &explanation,
-        &[],
+        request_without_snapshots(&assessment, &explanation),
         false,
         &mut b"yes\n".as_ref(),
         &mut output,
@@ -690,9 +709,7 @@ fn interactive_analysis_confirmation_cannot_be_persisted() {
     );
 
     let decision = crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &explanation,
-        &[],
+        request_without_snapshots(&assessment, &explanation),
         true,
         &mut b"always\n".as_ref(),
         &mut Vec::new(),
@@ -712,9 +729,7 @@ fn interactive_analysis_confirmation_accepts_one_time_yes() {
     );
 
     let decision = crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &explanation,
-        &[],
+        request_without_snapshots(&assessment, &explanation),
         true,
         &mut b"yes\n".as_ref(),
         &mut Vec::new(),
@@ -745,9 +760,7 @@ fn analysis_confirmation_renders_decisive_evidence_and_degradation_without_sourc
     let mut output = Vec::new();
 
     let decision = crate::stdout_renderer::show_confirmation_with_decision(
-        &assessment,
-        &explanation,
-        &[],
+        request_without_snapshots(&assessment, &explanation),
         true,
         &mut b"yes\n".as_ref(),
         &mut output,

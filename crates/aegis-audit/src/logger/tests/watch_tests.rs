@@ -8,8 +8,6 @@ fn watch_context_fields_round_trip_through_json() {
         vec![],
         Decision::AutoApproved,
         vec![],
-        None,
-        None,
     )
     .with_watch_context(
         Some("claude".to_string()),
@@ -38,8 +36,6 @@ fn watch_context_fields_absent_when_not_set() {
         vec![],
         Decision::AutoApproved,
         vec![],
-        None,
-        None,
     );
 
     let json = serde_json::to_string(&entry).unwrap();
@@ -58,8 +54,6 @@ fn shell_wrapper_entry_records_cwd_without_becoming_a_watch_entry() {
         vec![],
         Decision::AutoApproved,
         vec![],
-        None,
-        None,
     )
     .with_cwd(Some("/home/user/repo".to_string()));
 
@@ -125,8 +119,6 @@ fn plain_line_with(key: &str) -> AuditEntry {
         vec![],
         Decision::AutoApproved,
         vec![],
-        None,
-        None,
     );
     let mut json = serde_json::to_value(&plain).unwrap();
     json[key] = serde_json::json!("x");

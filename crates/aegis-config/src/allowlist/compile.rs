@@ -29,38 +29,49 @@ pub(crate) fn validate_single_block_rule(rule: LayeredBlocklistRule) -> Result<(
 }
 
 pub(super) fn compile_rule(rule: LayeredAllowlistRule) -> Result<CompiledRule> {
-    compile_fields(
-        "allowlist",
-        &rule.rule.pattern,
-        &rule.rule.reason,
-        rule.rule.cwd.as_deref(),
-        rule.rule.user.as_deref(),
-        rule.rule.expires_at,
-        rule.source_layer,
-    )
+    compile_fields(RuleFields {
+        rule_type: "allowlist",
+        pattern: &rule.rule.pattern,
+        reason: &rule.rule.reason,
+        cwd: rule.rule.cwd.as_deref(),
+        user: rule.rule.user.as_deref(),
+        expires_at: rule.rule.expires_at,
+        source_layer: rule.source_layer,
+    })
 }
 
 pub(super) fn compile_block_rule(rule: LayeredBlocklistRule) -> Result<CompiledRule> {
-    compile_fields(
-        "blocklist",
-        &rule.rule.pattern,
-        &rule.rule.reason,
-        rule.rule.cwd.as_deref(),
-        rule.rule.user.as_deref(),
-        rule.rule.expires_at,
-        rule.source_layer,
-    )
+    compile_fields(RuleFields {
+        rule_type: "blocklist",
+        pattern: &rule.rule.pattern,
+        reason: &rule.rule.reason,
+        cwd: rule.rule.cwd.as_deref(),
+        user: rule.rule.user.as_deref(),
+        expires_at: rule.rule.expires_at,
+        source_layer: rule.source_layer,
+    })
 }
 
-fn compile_fields(
-    rule_type: &str,
-    pattern: &str,
-    reason: &str,
-    cwd: Option<&str>,
-    user: Option<&str>,
+struct RuleFields<'a> {
+    rule_type: &'a str,
+    pattern: &'a str,
+    reason: &'a str,
+    cwd: Option<&'a str>,
+    user: Option<&'a str>,
     expires_at: Option<OffsetDateTime>,
     source_layer: ConfigSourceLayer,
-) -> Result<CompiledRule> {
+}
+
+fn compile_fields(fields: RuleFields<'_>) -> Result<CompiledRule> {
+    let RuleFields {
+        rule_type,
+        pattern,
+        reason,
+        cwd,
+        user,
+        expires_at,
+        source_layer,
+    } = fields;
     let pattern = required_field(rule_type, "pattern", pattern)?;
     let reason = required_field(rule_type, "reason", reason)?;
     let cwd = optional_scope_field(rule_type, "cwd", cwd)?;

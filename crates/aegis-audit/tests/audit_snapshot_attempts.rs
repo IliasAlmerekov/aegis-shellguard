@@ -45,8 +45,6 @@ fn entry_with_attempts() -> AuditEntry {
         Vec::<MatchedPattern>::new(),
         Decision::AutoApproved,
         Vec::new(),
-        None,
-        None,
     )
     .with_snapshot_attempts(attempts())
 }

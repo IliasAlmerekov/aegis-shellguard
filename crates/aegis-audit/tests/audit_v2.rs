@@ -131,8 +131,6 @@ fn mixed_v1_v2_log_verifies_integrity_and_tampering_v2_basis_breaks_chain() {
         Vec::<MatchedPattern>::new(),
         Decision::AutoApproved,
         Vec::new(),
-        None,
-        None,
     );
     logger.append(v1_entry).unwrap();
 
@@ -178,8 +176,6 @@ fn mixed_v1_v2_log_query_returns_both_entries() {
             Vec::<MatchedPattern>::new(),
             Decision::AutoApproved,
             Vec::new(),
-            None,
-            None,
         ))
         .unwrap();
     let v2_entry: AuditEntry = serde_json::from_str(&v2_line()).unwrap();
@@ -211,8 +207,6 @@ fn mixed_v1_v2_log_survives_rotation_into_archive() {
             Vec::<MatchedPattern>::new(),
             Decision::AutoApproved,
             Vec::new(),
-            None,
-            None,
         )
     };
     let v2_entry = || serde_json::from_str::<AuditEntry>(&v2_line()).unwrap();
@@ -425,8 +419,6 @@ fn v1_only_log_remains_queryable_through_v2_aware_codebase() {
             }],
             Decision::Denied,
             Vec::new(),
-            None,
-            None,
         ))
         .unwrap();
     logger
@@ -436,8 +428,6 @@ fn v1_only_log_remains_queryable_through_v2_aware_codebase() {
             Vec::<MatchedPattern>::new(),
             Decision::AutoApproved,
             Vec::new(),
-            None,
-            None,
         ))
         .unwrap();
 

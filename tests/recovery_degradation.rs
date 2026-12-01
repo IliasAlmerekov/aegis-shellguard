@@ -18,6 +18,11 @@ use serde_json::Value;
 use support::{aegis_bin, init_git_repo, write_executable};
 use tempfile::TempDir;
 
+struct Dialogue<'a> {
+    prompt: &'static [u8],
+    response: &'a [u8],
+}
+
 fn shell_command(home: &Path, cwd: &Path) -> Command {
     let mut command = Command::new(aegis_bin());
     command
@@ -38,9 +43,11 @@ fn interactive_shell_output(home: &Path, cwd: &Path, response: &[u8]) -> Output 
         home,
         cwd,
         "zsh ./run.sh",
-        b"to run once without Recovery",
         &[],
-        response,
+        Dialogue {
+            prompt: b"to run once without Recovery",
+            response,
+        },
     )
 }
 
@@ -48,9 +55,8 @@ fn interactive_shell_command_output(
     home: &Path,
     cwd: &Path,
     shell_line: &str,
-    prompt: &'static [u8],
     envs: &[(&str, &str)],
-    response: &[u8],
+    dialogue: Dialogue<'_>,
 ) -> Output {
     let mut command = Command::new("script");
     command
@@ -84,8 +90,8 @@ fn interactive_shell_command_output(
     let stdout = child.stdout.take().unwrap();
     let stderr = child.stderr.take().unwrap();
     let (prompt_sender, prompt_receiver) = mpsc::channel();
-    let stdout_reader = capture_until_prompt(stdout, prompt, prompt_sender.clone());
-    let stderr_reader = capture_until_prompt(stderr, prompt, prompt_sender);
+    let stdout_reader = capture_until_prompt(stdout, dialogue.prompt, prompt_sender.clone());
+    let stderr_reader = capture_until_prompt(stderr, dialogue.prompt, prompt_sender);
 
     if prompt_receiver
         .recv_timeout(Duration::from_secs(10))
@@ -104,7 +110,7 @@ fn interactive_shell_command_output(
     }
 
     let mut stdin = child.stdin.take().unwrap();
-    stdin.write_all(response).unwrap();
+    stdin.write_all(dialogue.response).unwrap();
 
     #[cfg(target_os = "linux")]
     drop(stdin);
@@ -452,9 +458,11 @@ fn confirmed_danger_without_a_snapshot_provider_runs_without_a_recovery_prompt()
         home.path(),
         &cwd,
         TERRAFORM_DESTROY,
-        b"[yes/N/d]",
         &[("PATH", &path), ("AEGIS_TEST_MARKER", &marker_env)],
-        b"yes\n",
+        Dialogue {
+            prompt: b"[yes/N/d]",
+            response: b"yes\n",
+        },
     );
 
     let transcript = String::from_utf8_lossy(&output.stdout);
@@ -485,17 +493,15 @@ fn approve_always_on_danger(
     cwd: &Path,
     marker: &Path,
     path: &str,
-    prompt: &'static [u8],
-    response: &[u8],
+    dialogue: Dialogue<'_>,
 ) -> Output {
     let marker_env = marker.to_string_lossy().into_owned();
     interactive_shell_command_output(
         home,
         cwd,
         TERRAFORM_DESTROY,
-        prompt,
         &[("PATH", path), ("AEGIS_TEST_MARKER", &marker_env)],
-        response,
+        dialogue,
     )
 }
 
@@ -508,7 +514,16 @@ fn approve_always_on_danger_with_a_ready_snapshot_writes_the_rule() {
     fs::write(cwd.join("state.txt"), "before\n").unwrap();
     init_git_repo(&cwd);
 
-    let output = approve_always_on_danger(home.path(), &cwd, &marker, &path, b"[y/N/a/d]", b"a\n");
+    let output = approve_always_on_danger(
+        home.path(),
+        &cwd,
+        &marker,
+        &path,
+        Dialogue {
+            prompt: b"[y/N/a/d]",
+            response: b"a\n",
+        },
+    );
 
     assert_eq!(output.status.code(), Some(0));
     assert!(marker.exists());
@@ -530,8 +545,16 @@ fn approve_always_on_danger_with_a_degraded_snapshot_writes_no_rule_then_shows_t
     fs::write(cwd.join("state.txt"), "dirty\n").unwrap();
     fs::write(cwd.join(".git/index.lock"), "locked").unwrap();
 
-    let output =
-        approve_always_on_danger(home.path(), &cwd, &marker, &path, b"[y/N/a/d]", b"a\nn\n");
+    let output = approve_always_on_danger(
+        home.path(),
+        &cwd,
+        &marker,
+        &path,
+        Dialogue {
+            prompt: b"[y/N/a/d]",
+            response: b"a\nn\n",
+        },
+    );
 
     let transcript = String::from_utf8_lossy(&output.stdout);
     assert_eq!(output.status.code(), Some(2), "{transcript}");
@@ -559,8 +582,16 @@ fn approve_always_on_danger_run_once_without_recovery_executes_but_writes_no_rul
     fs::write(cwd.join("state.txt"), "dirty\n").unwrap();
     fs::write(cwd.join(".git/index.lock"), "locked").unwrap();
 
-    let output =
-        approve_always_on_danger(home.path(), &cwd, &marker, &path, b"[y/N/a/d]", b"a\nyes\n");
+    let output = approve_always_on_danger(
+        home.path(),
+        &cwd,
+        &marker,
+        &path,
+        Dialogue {
+            prompt: b"[y/N/a/d]",
+            response: b"a\nyes\n",
+        },
+    );
 
     assert_eq!(output.status.code(), Some(0));
     assert!(marker.exists());
@@ -588,9 +619,11 @@ fn approve_always_on_warn_writes_the_rule_with_no_snapshot() {
         home.path(),
         &cwd,
         "git stash clear",
-        b"[y/N/a/d]",
         &[("PATH", &path)],
-        b"a\n",
+        Dialogue {
+            prompt: b"[y/N/a/d]",
+            response: b"a\n",
+        },
     );
 
     assert_eq!(output.status.code(), Some(0));
@@ -623,8 +656,10 @@ fn snapshot_policy_none_does_not_offer_always_and_a_one_time_approval_runs_and_i
         &cwd,
         &marker,
         &path,
-        PERSISTENT_APPROVAL_UNAVAILABLE.as_bytes(),
-        b"y\n",
+        Dialogue {
+            prompt: PERSISTENT_APPROVAL_UNAVAILABLE.as_bytes(),
+            response: b"y\n",
+        },
     );
 
     let transcript = String::from_utf8_lossy(&output.stdout);
@@ -654,8 +689,10 @@ fn snapshot_policy_none_rejects_a_typed_always() {
         &cwd,
         &marker,
         &path,
-        PERSISTENT_APPROVAL_UNAVAILABLE.as_bytes(),
-        b"a\n",
+        Dialogue {
+            prompt: PERSISTENT_APPROVAL_UNAVAILABLE.as_bytes(),
+            response: b"a\n",
+        },
     );
 
     assert_eq!(output.status.code(), Some(2));
@@ -701,7 +738,16 @@ fn no_snapshot_d_persists_block_rule() {
     let workspace = TempDir::new().unwrap();
     let cwd = workspace.path().canonicalize().unwrap();
     let (marker, path, config) = confirming_danger_workspace(home.path(), &cwd);
-    let output = approve_always_on_danger(home.path(), &cwd, &marker, &path, b"[yes/N/d]", b"d\n");
+    let output = approve_always_on_danger(
+        home.path(),
+        &cwd,
+        &marker,
+        &path,
+        Dialogue {
+            prompt: b"[yes/N/d]",
+            response: b"d\n",
+        },
+    );
     assert_eq!(output.status.code(), Some(2));
     assert!(!marker.exists());
     let contents = fs::read_to_string(config).unwrap();

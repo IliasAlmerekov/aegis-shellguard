@@ -84,6 +84,7 @@ pub struct CommandFacts {
 
 pub struct AuditWriteOptions<'a> {
     pub allowlist_match: Option<&'a AllowlistMatch>,
+    pub snapshots: &'a [SnapshotRecord],
     pub allowlist_effective: bool,
     pub ci_detected: bool,
     pub sandbox_status: SandboxStatus,
@@ -201,12 +202,14 @@ impl RuntimeContext {
             .map(|alias| (alias.alias.as_str(), alias.canonical.as_str()))
             .collect();
         match crate::analysis::run_with_budget_in_cwd(
-            cmd,
+            crate::analysis::AnalysisRequest {
+                command: cmd,
+                baseline: &baseline,
+                aegis_path: None,
+                trusted_aliases: &aliases,
+                budget: self.runtime_config.language_analysis_budget,
+            },
             cwd,
-            &baseline,
-            None,
-            &aliases,
-            self.runtime_config.language_analysis_budget,
             Some(&self.scanner),
         )
         .await
@@ -307,13 +310,12 @@ impl RuntimeContext {
         &self,
         assessment: &Assessment,
         decision: Decision,
-        snapshots: &[SnapshotRecord],
         explanation: &CommandExplanation,
         options: AuditWriteOptions<'_>,
     ) -> Result<(), AegisError> {
-        let entry = self.build_audit_entry(assessment, decision, snapshots, explanation, &options);
+        let entry = self.build_audit_entry(assessment, decision, explanation, &options);
         self.audit_logger.append(entry)?;
-        self.complete_automatic_prune(snapshots)?;
+        self.complete_automatic_prune(options.snapshots)?;
         Ok(())
     }
 
@@ -348,10 +350,10 @@ impl RuntimeContext {
         &self,
         assessment: &Assessment,
         decision: Decision,
-        snapshots: &[SnapshotRecord],
         explanation: &CommandExplanation,
         options: &AuditWriteOptions<'_>,
     ) -> AuditEntry {
+        let snapshots = options.snapshots;
         let allowlist_pattern = (options.allowlist_effective)
             .then(|| options.allowlist_match.map(|m| m.pattern.clone()))
             .flatten();
@@ -365,9 +367,8 @@ impl RuntimeContext {
             assessment.matched.iter().map(Into::into).collect(),
             decision,
             snapshots.iter().map(Into::into).collect(),
-            allowlist_pattern,
-            allowlist_reason,
         )
+        .with_allowlist_match(allowlist_pattern, allowlist_reason)
         .with_explanation(
             explanation
                 .clone()
@@ -445,8 +446,6 @@ async fn automatic_prune(config: AegisConfig) -> Result<(), AegisError> {
                 snapshot_id: record.snapshot_id,
                 git_target: None,
             }],
-            None,
-            None,
         );
         logger.append(entry)?;
     }

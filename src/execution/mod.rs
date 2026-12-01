@@ -5,7 +5,7 @@ use aegis::planning::disposition::{DispositionOutput, RecoveryGate, persist_allo
 use aegis::runtime::{AuditWriteOptions, RuntimeContext, SandboxFailure, setup_failed_message};
 use aegis_snapshot::SnapshotCoverage;
 use aegis_tui::{ExecutionRenderer, PromptDecision, RecoveryPromptDecision, TerminalRenderer};
-use aegis_types::{Assessment, Decision, RecoveryDegradation, SandboxStatus, SnapshotRecord};
+use aegis_types::{Assessment, Decision, RecoveryDegradation, SandboxStatus};
 use tokio::runtime::Handle;
 
 use crate::shell_compat::{ShellLaunchOptions, shell_command};
@@ -59,24 +59,13 @@ pub(crate) fn run_planned_shell_command(
     plan: &InterceptionPlan,
     launch: &ShellLaunchOptions,
 ) -> i32 {
-    run_planned_shell_command_with_renderer(handle, cmd, context, plan, launch, &TerminalRenderer)
-}
-
-pub(crate) fn run_planned_shell_command_with_renderer<R: ExecutionRenderer>(
-    handle: &Handle,
-    cmd: &str,
-    context: &RuntimeContext,
-    plan: &InterceptionPlan,
-    launch: &ShellLaunchOptions,
-    renderer: &R,
-) -> i32 {
     ShellRun {
         handle,
         cmd,
         context,
         plan,
         launch,
-        renderer,
+        renderer: &TerminalRenderer,
     }
     .run()
 }
@@ -93,7 +82,7 @@ impl<R: ExecutionRenderer> ShellRun<'_, R> {
 
     fn refuse(&self, decision: Decision, exit_code: i32) -> i32 {
         let status = self.context.sandbox_status_before_preparation();
-        match self.audit(decision, &[], self.plan.audit_options(status)) {
+        match self.audit(decision, self.plan.audit_options(status)) {
             Ok(()) => exit_code,
             Err(err) => {
                 err!("error: failed to write audit log: {err}");
@@ -144,21 +133,16 @@ impl<R: ExecutionRenderer> ShellRun<'_, R> {
     ) -> Result<(), AegisError> {
         let attempts = coverage.snapshot_attempts();
         let options = AuditWriteOptions {
+            snapshots: &coverage.records,
             snapshot_attempts: &attempts,
             recovery_degradation: degradation,
             ..self.plan.audit_options(status)
         };
-        self.audit(decision, &coverage.records, options)
+        self.audit(decision, options)
     }
 
-    fn audit(
-        &self,
-        decision: Decision,
-        snapshots: &[SnapshotRecord],
-        options: AuditWriteOptions<'_>,
-    ) -> Result<(), AegisError> {
-        self.plan
-            .append_audit(self.context, decision, snapshots, options)
+    fn audit(&self, decision: Decision, options: AuditWriteOptions<'_>) -> Result<(), AegisError> {
+        self.plan.append_audit(self.context, decision, options)
     }
 
     fn create_snapshots(&self) -> SnapshotCoverage {

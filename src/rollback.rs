@@ -51,9 +51,11 @@ pub(crate) async fn execute(snapshot_id: String, yes: bool) -> Result<RollbackOu
         &registry,
         &audit_logger,
         &target,
-        yes,
-        is_tty,
-        &mut std::io::stdin().lock(),
+        RestorePrompt {
+            yes,
+            is_tty,
+            input: &mut std::io::stdin().lock(),
+        },
     )
     .await?
     {
@@ -66,18 +68,22 @@ pub(crate) async fn execute(snapshot_id: String, yes: bool) -> Result<RollbackOu
     }
 }
 
+pub(crate) struct RestorePrompt<'a, R> {
+    pub(crate) yes: bool,
+    pub(crate) is_tty: bool,
+    pub(crate) input: &'a mut R,
+}
+
 pub(crate) async fn restore_checked(
     registry: &SnapshotRegistry,
     logger: &AuditLogger,
     target: &RollbackTarget,
-    yes: bool,
-    is_tty: bool,
-    input: &mut impl BufRead,
+    prompt: RestorePrompt<'_, impl BufRead>,
 ) -> Result<Preflight> {
     let liveness = registry
         .liveness(&target.plugin, &target.snapshot_id)
         .await?;
-    let preflight = decide(liveness, yes, is_tty, input);
+    let preflight = decide(liveness, prompt);
     if matches!(preflight, Preflight::Restore) {
         registry
             .rollback(&target.plugin, &target.snapshot_id)
@@ -91,12 +97,8 @@ pub(crate) async fn restore_checked(
     Ok(preflight)
 }
 
-pub(crate) fn decide(
-    liveness: Liveness,
-    yes: bool,
-    is_tty: bool,
-    input: &mut impl BufRead,
-) -> Preflight {
+pub(crate) fn decide(liveness: Liveness, prompt: RestorePrompt<'_, impl BufRead>) -> Preflight {
+    let RestorePrompt { yes, is_tty, input } = prompt;
     match liveness {
         Liveness::Present => Preflight::Restore,
         Liveness::NothingCaptured => Preflight::NothingCaptured,
@@ -168,8 +170,6 @@ pub(crate) fn append_rollback_audit_entry(
             snapshot_id: target.snapshot_id.clone(),
             git_target: None,
         }],
-        None,
-        None,
     ))?)
 }
 
@@ -196,8 +196,6 @@ mod tests {
                 snapshot_id: snapshot_id.to_string(),
                 git_target: None,
             }],
-            None,
-            None,
         ))?)
     }
 
@@ -217,8 +215,6 @@ mod tests {
                 snapshot_id: snapshot_id.to_string(),
                 git_target: None,
             }],
-            None,
-            None,
         ))?)
     }
 
@@ -270,7 +266,14 @@ mod tests {
     }
 
     fn decide_with(liveness: Liveness, yes: bool, is_tty: bool, typed: &str) -> Preflight {
-        decide(liveness, yes, is_tty, &mut typed.as_bytes())
+        decide(
+            liveness,
+            RestorePrompt {
+                yes,
+                is_tty,
+                input: &mut typed.as_bytes(),
+            },
+        )
     }
 
     fn refused_code(preflight: &Preflight) -> Option<i32> {
@@ -416,9 +419,18 @@ mod tests {
             snapshot_id: "S1".to_string(),
         };
 
-        let preflight = restore_checked(&registry, &logger, &target, true, false, &mut &b""[..])
-            .await
-            .unwrap();
+        let preflight = restore_checked(
+            &registry,
+            &logger,
+            &target,
+            RestorePrompt {
+                yes: true,
+                is_tty: false,
+                input: &mut &b""[..],
+            },
+        )
+        .await
+        .unwrap();
 
         assert!(
             matches!(preflight, Preflight::RestoredUnaudited { .. }),
@@ -439,9 +451,18 @@ mod tests {
             snapshot_id: "S1".to_string(),
         };
 
-        let preflight = restore_checked(&registry, &logger, &target, true, false, &mut &b""[..])
-            .await
-            .unwrap();
+        let preflight = restore_checked(
+            &registry,
+            &logger,
+            &target,
+            RestorePrompt {
+                yes: true,
+                is_tty: false,
+                input: &mut &b""[..],
+            },
+        )
+        .await
+        .unwrap();
 
         assert_eq!(preflight, Preflight::NothingCaptured);
         assert!(!rolled_back.load(Ordering::SeqCst));
