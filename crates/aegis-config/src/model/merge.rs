@@ -60,6 +60,39 @@ impl AegisConfig {
             prune: _,
             language_analysis: _,
         } = &overlay;
+        let Self {
+            config_version: _,
+            mode: _,
+            custom_patterns: _,
+            custom_pattern_layers: _,
+            source_current_dir: _,
+            source_home_dir: _,
+            allowlist: _,
+            allowlist_layers: _,
+            blocklist: _,
+            blocklist_layers: _,
+            audit_max_file_size_bytes_source: _,
+            audit_retention_files_source: _,
+            allowlist_override_level: _,
+            snapshot_policy: _,
+            auto_snapshot_git: _,
+            auto_snapshot_docker: _,
+            auto_snapshot_postgres: _,
+            postgres_snapshot: _,
+            auto_snapshot_mysql: _,
+            mysql_snapshot: _,
+            auto_snapshot_supabase: _,
+            supabase_snapshot: _,
+            auto_snapshot_sqlite: _,
+            sqlite_snapshot_path: _,
+            docker_scope: _,
+            ci_policy: _,
+            audit: _,
+            rules: _,
+            sandbox: _,
+            prune: _,
+            language_analysis: _,
+        } = &base;
         let mut sink = RatchetSink::new(layer, location);
         let original = base.clone();
         let mut config = base;
@@ -166,31 +199,31 @@ impl AegisConfig {
         overlay: &mut PartialConfig,
     ) {
         self.postgres_snapshot = sink.custom_postgres_snapshot(
-            original.postgres_snapshot.clone(),
+            take(&mut self.postgres_snapshot),
             overlay.postgres_snapshot.take(),
             original.snapshot_policy,
             original.auto_snapshot_postgres,
         );
         self.mysql_snapshot = sink.custom_mysql_snapshot(
-            original.mysql_snapshot.clone(),
+            take(&mut self.mysql_snapshot),
             overlay.mysql_snapshot.take(),
             original.snapshot_policy,
             original.auto_snapshot_mysql,
         );
         self.supabase_snapshot = sink.custom_supabase_snapshot(
-            original.supabase_snapshot.clone(),
+            take(&mut self.supabase_snapshot),
             take(&mut overlay.supabase_snapshot),
             original.snapshot_policy,
             original.auto_snapshot_supabase,
         );
         self.sqlite_snapshot_path = sink.custom_sqlite_snapshot(
-            original.sqlite_snapshot_path.clone(),
+            take(&mut self.sqlite_snapshot_path),
             overlay.sqlite_snapshot_path.take(),
             original.snapshot_policy,
             original.auto_snapshot_sqlite,
         );
         self.docker_scope = sink.custom_docker_scope(
-            original.docker_scope.clone(),
+            take(&mut self.docker_scope),
             overlay.docker_scope.take(),
             original.snapshot_policy,
             original.auto_snapshot_docker,
@@ -202,7 +235,7 @@ impl AegisConfig {
 
         let req_max_file_size_bytes = overlay.audit.max_file_size_bytes;
         let req_retention_files = overlay.audit.retention_files;
-        self.audit = sink.merge_audit(self.audit.clone(), take(&mut overlay.audit));
+        self.audit = sink.merge_audit(take(&mut self.audit), take(&mut overlay.audit));
         self.audit_max_file_size_bytes_source = sink.scalar_source(
             self.audit_max_file_size_bytes_source,
             req_max_file_size_bytes,
@@ -214,10 +247,10 @@ impl AegisConfig {
             self.audit.retention_files,
         );
 
-        self.sandbox = sink.merge_sandbox(self.sandbox.clone(), take(&mut overlay.sandbox));
-        self.prune = sink.merge_prune(self.prune.clone(), take(&mut overlay.prune));
+        self.sandbox = sink.merge_sandbox(take(&mut self.sandbox), take(&mut overlay.sandbox));
+        self.prune = sink.merge_prune(take(&mut self.prune), take(&mut overlay.prune));
         self.language_analysis = sink.merge_language_analysis(
-            self.language_analysis.clone(),
+            take(&mut self.language_analysis),
             take(&mut overlay.language_analysis),
         );
 

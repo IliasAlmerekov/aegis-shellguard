@@ -100,7 +100,7 @@ fn uninstall(args: &crate::UninstallArgs) -> Result<String, InstallError> {
     for path in payloads {
         remove_if_present(&path).map_err(InstallError::io("cannot remove", &path))?;
     }
-    let data_message = data_message(&data, args.purge_data)?;
+    let data_message = purge_or_keep_data(&data, args.purge_data)?;
     let codex_message = if codex_hooks_feature_enabled(&home.join(".codex/config.toml")) {
         "\nCodex features.hooks stays enabled in ~/.codex/config.toml; turn it off there if no other hook needs it."
     } else {
@@ -175,7 +175,7 @@ fn write_settings(settings: Vec<(PathBuf, Value)>) -> Result<(), InstallError> {
     Ok(())
 }
 
-fn data_message(data: &Path, purge_data: bool) -> Result<String, InstallError> {
+fn purge_or_keep_data(data: &Path, purge_data: bool) -> Result<String, InstallError> {
     if purge_data {
         match fs::remove_dir_all(data) {
             Ok(()) => Ok(format!("Removed data directory {}.", data.display())),
