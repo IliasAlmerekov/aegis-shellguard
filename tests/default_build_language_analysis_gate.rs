@@ -245,6 +245,13 @@ async fn script_file_targets_past_max_script_files_degrade_on_default_build() {
         analyzed_in(command, AnalysisCwd::Resolved(workspace.path()), 1).await;
 
     assert_eq!(target_count, 2, "{assessment:?}");
+    assert!(
+        assessment
+            .analysis
+            .as_ref()
+            .is_some_and(|a| a.degradation_reasons.contains(&DegradationReason::LimitExceeded)),
+        "{assessment:?}"
+    );
 }
 
 #[tokio::test]
@@ -256,6 +263,13 @@ async fn resolved_launcher_operand_scripts_past_max_script_files_degrade_on_defa
         analyzed_in(&command, AnalysisCwd::Resolved(workspace.path()), 1).await;
 
     assert_eq!(target_count, 2, "{assessment:?}");
+    assert!(
+        assessment
+            .analysis
+            .as_ref()
+            .is_some_and(|a| a.degradation_reasons.contains(&DegradationReason::LimitExceeded)),
+        "{assessment:?}"
+    );
 }
 
 #[tokio::test]
