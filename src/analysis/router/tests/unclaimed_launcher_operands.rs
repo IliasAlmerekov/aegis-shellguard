@@ -268,6 +268,7 @@ fn a_tilde_operand_with_no_home_change_ahead_of_it_still_resolves() {
         "echo $HOME; setsid ~/pyx",
         "printf '%s' x; setsid ~/pyx",
         "echo x | cat; setsid ~/pyx",
+        "time echo x; setsid ~/pyx",
         "setsid ~/pyx; HOME=/tmp/e",
     ] {
         assert_eq!(
