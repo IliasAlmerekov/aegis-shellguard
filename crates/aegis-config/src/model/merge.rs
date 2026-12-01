@@ -34,6 +34,32 @@ impl AegisConfig {
         layer: ConfigSourceLayer,
         location: &str,
     ) -> (Self, RatchetSink) {
+        let PartialConfig {
+            config_version: _,
+            mode: _,
+            custom_patterns: _,
+            allowlist: _,
+            blocklist: _,
+            allowlist_override_level: _,
+            snapshot_policy: _,
+            auto_snapshot_git: _,
+            auto_snapshot_docker: _,
+            auto_snapshot_postgres: _,
+            postgres_snapshot: _,
+            auto_snapshot_mysql: _,
+            mysql_snapshot: _,
+            auto_snapshot_supabase: _,
+            supabase_snapshot: _,
+            auto_snapshot_sqlite: _,
+            sqlite_snapshot_path: _,
+            docker_scope: _,
+            ci_policy: _,
+            audit: _,
+            rules: _,
+            sandbox: _,
+            prune: _,
+            language_analysis: _,
+        } = &overlay;
         let mut sink = RatchetSink::new(layer, location);
         let original = base.clone();
         let mut config = base;
