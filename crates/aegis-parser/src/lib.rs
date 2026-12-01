@@ -125,7 +125,7 @@ fn collect_effective_program_indices<'a>(
     }
 
     if starts_with_redirection_glyph(tokens[index]) {
-        let len = redirection_token_len(tokens[index]).min(tokens.len() - index);
+        let len = redirection_token_len(tokens[index]);
         collect_effective_program_indices(tokens, index + len, starts, env_split, depth);
         return;
     }

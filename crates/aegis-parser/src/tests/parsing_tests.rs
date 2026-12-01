@@ -424,3 +424,12 @@ fn parse_normalizes_braced_ifs_as_space_between_rm_arguments() {
     assert_eq!(parsed.argv, vec!["-rf", "/"]);
     assert_eq!(parsed.normalized, "rm -rf /");
 }
+
+#[test]
+fn effective_program_skips_leading_redirections() {
+    assert_eq!(
+        effective_program(&[">", "out", "2>", "/dev/null", "rm", "-rf", "x"]),
+        Some("rm")
+    );
+    assert_eq!(effective_program(&["FOO=1", ">"]), None);
+}
