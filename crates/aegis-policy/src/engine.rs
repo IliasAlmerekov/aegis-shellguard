@@ -94,7 +94,6 @@ fn evaluate_protect(input: PolicyInput<'_>) -> PolicyDecision {
                 prompt(input)
             }
         }
-        RiskLevel::Block => block(input, PolicyRationale::IntrinsicRiskBlock),
         _ => block(input, PolicyRationale::IntrinsicRiskBlock),
     }
 }
@@ -113,7 +112,6 @@ fn evaluate_strict(input: PolicyInput<'_>) -> PolicyDecision {
                 block(input, PolicyRationale::StrictPolicy)
             }
         }
-        RiskLevel::Block => block(input, PolicyRationale::IntrinsicRiskBlock),
         _ => block(input, PolicyRationale::IntrinsicRiskBlock),
     }
 }
@@ -136,7 +134,6 @@ fn allowlist_override_applies(input: &PolicyInput<'_>) -> bool {
             input.config_flags.allowlist_override_level,
             AllowlistOverrideLevel::Danger
         ),
-        RiskLevel::Safe | RiskLevel::Block => false,
         _ => false,
     }
 }
@@ -148,7 +145,6 @@ fn analysis_requires_explicit_approval(input: &PolicyInput<'_>) -> bool {
 
     match analysis.status {
         AnalysisStatus::NotApplicable => false,
-        AnalysisStatus::Degraded => true,
         AnalysisStatus::Complete => input
             .assessment
             .matched
