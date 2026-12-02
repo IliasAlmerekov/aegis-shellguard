@@ -40,7 +40,9 @@ async fn run_returns_baseline_unchanged_when_route_yields_no_inline_target() {
             b.analysis.is_none(),
             "no-source baseline must be returned with no language analysis"
         ),
-        other => panic!("no inline target must not start a worker: {other:?}"),
+        other @ Outcome::Analyzed { .. } => {
+            panic!("no inline target must not start a worker: {other:?}")
+        }
     }
 }
 
@@ -63,7 +65,9 @@ async fn run_analyzes_inline_python_and_merges_a_recursive_delete_match() {
             assert_eq!(target_count, 1, "one inline target must be analyzed");
             assessment
         }
-        other => panic!("inline python must spawn the worker: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("inline python must spawn the worker: {other:?}")
+        }
     };
     assert!(
         assessment.risk >= RiskLevel::Danger,
@@ -109,7 +113,9 @@ async fn run_analyzes_inline_python_after_a_semicolon_the_same_as_leading() {
             assert_eq!(target_count, 1, "one inline target must be analyzed");
             assessment
         }
-        other => panic!("python3 after `true;` must spawn the worker: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("python3 after `true;` must spawn the worker: {other:?}")
+        }
     };
     assert!(
         assessment.risk >= RiskLevel::Danger,
@@ -143,7 +149,9 @@ async fn run_analyzes_a_safe_inline_bash_body_without_degradation() {
     .await;
     let assessment = match outcome {
         Outcome::Analyzed { assessment, .. } => assessment,
-        other => panic!("a bash inline body must spawn the worker: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("a bash inline body must spawn the worker: {other:?}")
+        }
     };
     let summary = assessment.analysis.as_ref().expect("analysis must be set");
     assert_eq!(
@@ -174,7 +182,9 @@ async fn run_analyzes_inline_javascript_and_merges_a_filesystem_delete_match() {
             assert_eq!(target_count, 1, "one inline target, no recursion");
             assessment
         }
-        other => panic!("inline javascript must spawn the worker: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("inline javascript must spawn the worker: {other:?}")
+        }
     };
     assert!(
         assessment.risk >= RiskLevel::Warn,
@@ -223,7 +233,9 @@ async fn run_analyzes_a_javascript_exec_payload_and_its_recursive_bash_target() 
             );
             assessment
         }
-        other => panic!("a javascript exec inline body must spawn the worker: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("a javascript exec inline body must spawn the worker: {other:?}")
+        }
     };
     let ids: Vec<&str> = assessment
         .matched
@@ -279,7 +291,9 @@ async fn run_analyzes_a_recursive_exec_payload_and_surfaces_the_nested_match() {
             );
             assessment
         }
-        other => panic!("an exec inline body must spawn the worker: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("an exec inline body must spawn the worker: {other:?}")
+        }
     };
     let ids: Vec<&str> = assessment
         .matched
@@ -320,7 +334,9 @@ async fn run_analyzes_inline_chmod_and_lifts_to_danger() {
             assert_eq!(target_count, 1, "one inline target, no recursion");
             assessment
         }
-        other => panic!("inline python chmod must spawn the worker: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("inline python chmod must spawn the worker: {other:?}")
+        }
     };
     assert!(
         assessment.risk >= RiskLevel::Danger,
@@ -366,7 +382,9 @@ async fn run_analyzes_inline_open_write_and_lifts_to_warn() {
             assert_eq!(target_count, 1, "one inline target, no recursion");
             assessment
         }
-        other => panic!("inline python open-w must spawn the worker: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("inline python open-w must spawn the worker: {other:?}")
+        }
     };
     assert!(
         assessment.risk >= RiskLevel::Warn,
@@ -415,7 +433,9 @@ async fn run_scans_a_cross_language_shell_payload_like_a_typed_command() {
             );
             assessment
         }
-        other => panic!("inline python os.system must spawn the worker: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("inline python os.system must spawn the worker: {other:?}")
+        }
     };
     let ids: Vec<&str> = assessment
         .matched
@@ -459,7 +479,9 @@ async fn run_analyzes_inline_javascript_chmod_and_lifts_to_danger() {
             assert_eq!(target_count, 1, "one inline target, no recursion");
             assessment
         }
-        other => panic!("inline javascript chmod must spawn the worker: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("inline javascript chmod must spawn the worker: {other:?}")
+        }
     };
     assert!(
         assessment.risk >= RiskLevel::Danger,
@@ -505,7 +527,9 @@ async fn run_analyzes_inline_javascript_writefilesync_and_lifts_to_warn() {
             assert_eq!(target_count, 1, "one inline target, no recursion");
             assessment
         }
-        other => panic!("inline javascript writeFileSync must spawn the worker: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("inline javascript writeFileSync must spawn the worker: {other:?}")
+        }
     };
     assert!(
         assessment.risk >= RiskLevel::Warn,
@@ -554,7 +578,9 @@ async fn run_analyzes_javascript_exec_and_surfaces_the_recursive_javascript_targ
             );
             assessment
         }
-        other => panic!("a javascript eval inline body must spawn the worker: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("a javascript eval inline body must spawn the worker: {other:?}")
+        }
     };
     let ids: Vec<&str> = assessment
         .matched
@@ -602,7 +628,7 @@ async fn assert_recursive_delete_found(command: &str) {
     .await;
     let assessment = match outcome {
         Outcome::Analyzed { assessment, .. } => assessment,
-        other => panic!("{command} must spawn the worker: {other:?}"),
+        other @ Outcome::NotStarted { .. } => panic!("{command} must spawn the worker: {other:?}"),
     };
     assert!(
         assessment.risk >= RiskLevel::Danger,
@@ -651,7 +677,9 @@ async fn run_finds_an_open_write_inside_a_subshell_with_a_trailing_redirect() {
     .await;
     let assessment = match outcome {
         Outcome::Analyzed { assessment, .. } => assessment,
-        other => panic!("subshell-wrapped python open-w must spawn the worker: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("subshell-wrapped python open-w must spawn the worker: {other:?}")
+        }
     };
     assert!(
         assessment.risk >= RiskLevel::Warn,

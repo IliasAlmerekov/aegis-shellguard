@@ -23,7 +23,7 @@ async fn run_in(command: &str, cwd: &Path, scanner: Option<&Scanner>) -> Assessm
     .await;
     match outcome {
         Outcome::Analyzed { assessment, .. } => assessment,
-        other => panic!("{command}: must be analyzed: {other:?}"),
+        other @ Outcome::NotStarted { .. } => panic!("{command}: must be analyzed: {other:?}"),
     }
 }
 

@@ -29,7 +29,9 @@ async fn run_in(command: &str, cwd: &Path) -> Outcome {
 fn analyzed(command: &str, outcome: Outcome) -> Assessment {
     match outcome {
         Outcome::Analyzed { assessment, .. } => assessment,
-        other => panic!("{command}: runner source must be analyzed: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("{command}: runner source must be analyzed: {other:?}")
+        }
     }
 }
 
@@ -212,7 +214,9 @@ async fn runner_subcommands_without_a_program_start_no_analysis() {
     for command in ["uv sync", "poetry install"] {
         match run_in(command, workspace.path()).await {
             Outcome::NotStarted { .. } => {}
-            other => panic!("{command}: must not start a worker: {other:?}"),
+            other @ Outcome::Analyzed { .. } => {
+                panic!("{command}: must not start a worker: {other:?}")
+            }
         }
     }
 }

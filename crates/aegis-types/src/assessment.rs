@@ -281,7 +281,7 @@ mod basis_tests {
             AssessmentBasis::Decisive { match_ids } => {
                 assert_eq!(match_ids, vec!["FS-001".to_string(), "DB-001".to_string()]);
             }
-            other => panic!("expected Decisive, got {other:?}"),
+            other @ AssessmentBasis::Fallback => panic!("expected Decisive, got {other:?}"),
         }
     }
 
@@ -295,7 +295,7 @@ mod basis_tests {
             AssessmentBasis::Decisive { match_ids } => {
                 assert_eq!(match_ids, vec!["FS-001".to_string()]);
             }
-            other => panic!("expected Decisive, got {other:?}"),
+            other @ AssessmentBasis::Fallback => panic!("expected Decisive, got {other:?}"),
         }
     }
 
@@ -324,7 +324,7 @@ mod basis_tests {
             AssessmentBasis::Decisive { match_ids } => {
                 assert_eq!(match_ids, vec!["AAA".to_string(), "BBB".to_string()]);
             }
-            other => panic!("expected Decisive, got {other:?}"),
+            other @ AssessmentBasis::Fallback => panic!("expected Decisive, got {other:?}"),
         }
     }
 

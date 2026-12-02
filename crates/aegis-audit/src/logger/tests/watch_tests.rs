@@ -20,7 +20,7 @@ fn watch_context_fields_round_trip_through_json() {
 
     let watch = match &back {
         AuditEntry::Watch(w) => w,
-        _ => panic!("expected Watch variant after round-trip"),
+        AuditEntry::Decision(_) => panic!("expected Watch variant after round-trip"),
     };
     assert_eq!(watch.source.as_deref(), Some("claude"));
     assert_eq!(back.as_base().cwd.as_deref(), Some("/home/user/project"));

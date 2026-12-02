@@ -201,7 +201,7 @@ async fn analyze_reports_a_worker_failure_when_the_worker_exits_nonzero_without_
             degrades_as_worker_failure(err),
             "a non-zero worker exit must degrade as WorkerFailure: {err}"
         ),
-        other => panic!("expected a failure, got {other:?}"),
+        other @ TargetResult::Responded(_) => panic!("expected a failure, got {other:?}"),
     }
 }
 
