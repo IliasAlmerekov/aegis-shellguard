@@ -214,6 +214,7 @@ impl PatternSet {
 
 mod builtins_a;
 mod builtins_b;
+mod builtins_c;
 mod prefix_rule;
 
 pub(super) fn s(s: &'static str) -> PatternToken {
@@ -229,9 +230,31 @@ pub(super) fn any_star() -> PatternToken {
 }
 
 fn builtin_prefix_rules() -> Vec<PrefixRule> {
-    let mut rules = builtins_a::rules();
-    rules.extend(builtins_b::rules());
-    rules
+    [
+        builtins_a::filesystem_a(),
+        builtins_a::filesystem_b(),
+        builtins_a::filesystem_c(),
+        builtins_a::git_a(),
+        builtins_a::git_b(),
+        builtins_a::git_c(),
+        builtins_a::database(),
+        builtins_a::cloud_a(),
+        builtins_b::cloud_b(),
+        builtins_b::cloud_c(),
+        builtins_b::cloud_d(),
+        builtins_b::git_d(),
+        builtins_b::docker_a(),
+        builtins_b::docker_b(),
+        builtins_b::process_a(),
+        builtins_c::process_b(),
+        builtins_c::filesystem_d(),
+        builtins_c::package(),
+        builtins_c::aegis_a(),
+        builtins_c::aegis_b(),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 #[cfg(test)]

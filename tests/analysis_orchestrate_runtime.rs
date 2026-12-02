@@ -692,3 +692,63 @@ async fn run_launcher_operand_mix_of_scripts_and_directories_only_budgets_real_s
         "{assessment:?}"
     );
 }
+
+async fn language_provenance(command: &str) -> aegis_types::AnalysisProvenance {
+    let outcome = run_with_budget(
+        command,
+        &safe_baseline(),
+        Some(env!("CARGO_BIN_EXE_aegis")),
+        &[],
+        budget_with_timeout(Duration::from_secs(5)),
+    )
+    .await;
+    let Outcome::Analyzed { assessment, .. } = outcome else {
+        panic!("{command} must be analyzed: {outcome:?}");
+    };
+    assessment
+        .matched
+        .iter()
+        .find_map(|matched| match &matched.evidence {
+            MatchEvidence::LanguageRule { provenance, .. } => Some(provenance.clone()),
+            _ => None,
+        })
+        .expect("language match provenance")
+}
+
+#[tokio::test]
+async fn provenance_records_inline_source_without_a_file_path() {
+    let provenance = language_provenance("python3 -c \"import os; os.remove('victim')\"").await;
+
+    assert_eq!(provenance.source_origin, aegis_types::SourceOrigin::Inline);
+    assert_eq!(provenance.file_path, None);
+}
+
+#[tokio::test]
+async fn provenance_records_script_origin_and_path_for_every_script_target_kind() {
+    let dir = tempfile::tempdir().unwrap();
+    let script = dir.path().join("victim.py");
+    std::fs::write(
+        &script,
+        "#!/usr/bin/env python3\nimport os\nos.remove('victim')\n",
+    )
+    .unwrap();
+    let path = script.to_string_lossy().into_owned();
+
+    for command in [
+        format!("python3 {path}"),
+        path.clone(),
+        format!("du -sh {path}"),
+    ] {
+        let provenance = language_provenance(&command).await;
+        assert_eq!(
+            provenance.source_origin,
+            aegis_types::SourceOrigin::ScriptFile,
+            "{command}"
+        );
+        assert_eq!(
+            provenance.file_path.as_deref(),
+            Some(path.as_str()),
+            "{command}"
+        );
+    }
+}

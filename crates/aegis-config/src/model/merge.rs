@@ -1,3 +1,5 @@
+use std::mem::take;
+
 use super::partial::PartialConfig;
 use super::ratchet::{RatchetSink, SecurityRatchetWarning, bool_true_is_stricter};
 use super::{
@@ -28,238 +30,234 @@ impl AegisConfig {
 
     fn merge_layer_with_sink(
         base: Self,
-        overlay: PartialConfig,
+        mut overlay: PartialConfig,
         layer: ConfigSourceLayer,
         location: &str,
     ) -> (Self, RatchetSink) {
-        let mut sink = RatchetSink::new(layer, location);
-
-        let Self {
-            config_version: base_config_version,
-            mode: base_mode,
-            custom_patterns: base_custom_patterns,
-            custom_pattern_layers: base_custom_pattern_layers,
-            source_current_dir: _base_source_current_dir,
-            source_home_dir: _base_source_home_dir,
-            allowlist: base_allowlist,
-            allowlist_layers: base_allowlist_layers,
-            blocklist: base_blocklist,
-            blocklist_layers: base_blocklist_layers,
-            audit_max_file_size_bytes_source: base_audit_max_file_size_bytes_source,
-            audit_retention_files_source: base_audit_retention_files_source,
-            allowlist_override_level: base_allowlist_override_level,
-            snapshot_policy: base_snapshot_policy,
-            auto_snapshot_git: base_auto_snapshot_git,
-            auto_snapshot_docker: base_auto_snapshot_docker,
-            auto_snapshot_postgres: base_auto_snapshot_postgres,
-            postgres_snapshot: base_postgres_snapshot,
-            auto_snapshot_mysql: base_auto_snapshot_mysql,
-            mysql_snapshot: base_mysql_snapshot,
-            auto_snapshot_supabase: base_auto_snapshot_supabase,
-            supabase_snapshot: base_supabase_snapshot,
-            auto_snapshot_sqlite: base_auto_snapshot_sqlite,
-            sqlite_snapshot_path: base_sqlite_snapshot_path,
-            docker_scope: base_docker_scope,
-            ci_policy: base_ci_policy,
-            audit: base_audit,
-            rules: base_rules,
-            sandbox: base_sandbox,
-            prune: base_prune,
-            language_analysis: base_language_analysis,
-        } = base;
-
         let PartialConfig {
-            config_version: req_config_version,
-            mode: req_mode,
-            custom_patterns: req_custom_patterns,
-            allowlist: req_allowlist,
-            blocklist: req_blocklist,
-            allowlist_override_level: req_allowlist_override_level,
-            snapshot_policy: req_snapshot_policy,
-            auto_snapshot_git: req_auto_snapshot_git,
-            auto_snapshot_docker: req_auto_snapshot_docker,
-            auto_snapshot_postgres: req_auto_snapshot_postgres,
-            postgres_snapshot: req_postgres_snapshot,
-            auto_snapshot_mysql: req_auto_snapshot_mysql,
-            mysql_snapshot: req_mysql_snapshot,
-            auto_snapshot_supabase: req_auto_snapshot_supabase,
-            supabase_snapshot: req_supabase_snapshot,
-            auto_snapshot_sqlite: req_auto_snapshot_sqlite,
-            sqlite_snapshot_path: req_sqlite_snapshot_path,
-            docker_scope: req_docker_scope,
-            ci_policy: req_ci_policy,
-            audit: req_audit,
-            rules: req_rules,
-            sandbox: req_sandbox,
-            prune: req_prune,
-            language_analysis: req_language_analysis,
-        } = overlay;
+            config_version: _,
+            mode: _,
+            custom_patterns: _,
+            allowlist: _,
+            blocklist: _,
+            allowlist_override_level: _,
+            snapshot_policy: _,
+            auto_snapshot_git: _,
+            auto_snapshot_docker: _,
+            auto_snapshot_postgres: _,
+            postgres_snapshot: _,
+            auto_snapshot_mysql: _,
+            mysql_snapshot: _,
+            auto_snapshot_supabase: _,
+            supabase_snapshot: _,
+            auto_snapshot_sqlite: _,
+            sqlite_snapshot_path: _,
+            docker_scope: _,
+            ci_policy: _,
+            audit: _,
+            rules: _,
+            sandbox: _,
+            prune: _,
+            language_analysis: _,
+        } = &overlay;
+        let Self {
+            config_version: _,
+            mode: _,
+            custom_patterns: _,
+            custom_pattern_layers: _,
+            source_current_dir: _,
+            source_home_dir: _,
+            allowlist: _,
+            allowlist_layers: _,
+            blocklist: _,
+            blocklist_layers: _,
+            audit_max_file_size_bytes_source: _,
+            audit_retention_files_source: _,
+            allowlist_override_level: _,
+            snapshot_policy: _,
+            auto_snapshot_git: _,
+            auto_snapshot_docker: _,
+            auto_snapshot_postgres: _,
+            postgres_snapshot: _,
+            auto_snapshot_mysql: _,
+            mysql_snapshot: _,
+            auto_snapshot_supabase: _,
+            supabase_snapshot: _,
+            auto_snapshot_sqlite: _,
+            sqlite_snapshot_path: _,
+            docker_scope: _,
+            ci_policy: _,
+            audit: _,
+            rules: _,
+            sandbox: _,
+            prune: _,
+            language_analysis: _,
+        } = &base;
+        let mut sink = RatchetSink::new(layer, location);
+        let original = base.clone();
+        let mut config = base;
 
-        let req_max_file_size_bytes = req_audit.max_file_size_bytes;
-        let req_retention_files = req_audit.retention_files;
-
-        let (custom_patterns, custom_pattern_layers) = sink.append(
-            "custom_patterns",
-            base_custom_patterns,
-            base_custom_pattern_layers,
-            req_custom_patterns,
-        );
-        let (allowlist, allowlist_layers) = sink.append(
-            "allow",
-            base_allowlist,
-            base_allowlist_layers,
-            req_allowlist,
-        );
-        let (blocklist, blocklist_layers) = sink.append(
-            "block",
-            base_blocklist,
-            base_blocklist_layers,
-            req_blocklist,
-        );
-
-        let mode = sink.tighten("mode", base_mode, req_mode, most_restrictive_mode);
-        let allowlist_override_level = sink.tighten(
-            "allowlist_override_level",
-            base_allowlist_override_level,
-            req_allowlist_override_level,
-            most_restrictive_allowlist_override_level,
-        );
-        let snapshot_policy = sink.tighten(
-            "snapshot_policy",
-            base_snapshot_policy,
-            req_snapshot_policy,
-            most_restrictive_snapshot_policy,
-        );
-        let ci_policy = sink.tighten(
-            "ci_policy",
-            base_ci_policy,
-            req_ci_policy,
-            most_restrictive_ci_policy,
-        );
-
-        let auto_snapshot_git = sink.tighten(
-            "auto_snapshot_git",
-            base_auto_snapshot_git,
-            req_auto_snapshot_git,
-            bool_true_is_stricter,
-        );
-        let auto_snapshot_docker = sink.tighten(
-            "auto_snapshot_docker",
-            base_auto_snapshot_docker,
-            req_auto_snapshot_docker,
-            bool_true_is_stricter,
-        );
-        let auto_snapshot_postgres = sink.tighten(
-            "auto_snapshot_postgres",
-            base_auto_snapshot_postgres,
-            req_auto_snapshot_postgres,
-            bool_true_is_stricter,
-        );
-        let auto_snapshot_mysql = sink.tighten(
-            "auto_snapshot_mysql",
-            base_auto_snapshot_mysql,
-            req_auto_snapshot_mysql,
-            bool_true_is_stricter,
-        );
-        let auto_snapshot_supabase = sink.tighten(
-            "auto_snapshot_supabase",
-            base_auto_snapshot_supabase,
-            req_auto_snapshot_supabase,
-            bool_true_is_stricter,
-        );
-        let auto_snapshot_sqlite = sink.tighten(
-            "auto_snapshot_sqlite",
-            base_auto_snapshot_sqlite,
-            req_auto_snapshot_sqlite,
-            bool_true_is_stricter,
-        );
-
-        let postgres_snapshot = sink.custom_postgres_snapshot(
-            base_postgres_snapshot,
-            req_postgres_snapshot,
-            base_snapshot_policy,
-            base_auto_snapshot_postgres,
-        );
-        let mysql_snapshot = sink.custom_mysql_snapshot(
-            base_mysql_snapshot,
-            req_mysql_snapshot,
-            base_snapshot_policy,
-            base_auto_snapshot_mysql,
-        );
-        let supabase_snapshot = sink.custom_supabase_snapshot(
-            base_supabase_snapshot,
-            req_supabase_snapshot,
-            base_snapshot_policy,
-            base_auto_snapshot_supabase,
-        );
-        let sqlite_snapshot_path = sink.custom_sqlite_snapshot(
-            base_sqlite_snapshot_path,
-            req_sqlite_snapshot_path,
-            base_snapshot_policy,
-            base_auto_snapshot_sqlite,
-        );
-        let docker_scope = sink.custom_docker_scope(
-            base_docker_scope,
-            req_docker_scope,
-            base_snapshot_policy,
-            base_auto_snapshot_docker,
-        );
-
-        let rules = sink.custom_rules(base_rules, req_rules);
-
-        let audit = sink.merge_audit(base_audit, req_audit);
-        let audit_max_file_size_bytes_source = sink.scalar_source(
-            base_audit_max_file_size_bytes_source,
-            req_max_file_size_bytes,
-            audit.max_file_size_bytes,
-        );
-        let audit_retention_files_source = sink.scalar_source(
-            base_audit_retention_files_source,
-            req_retention_files,
-            audit.retention_files,
-        );
-
-        let sandbox = sink.merge_sandbox(base_sandbox, req_sandbox);
-        let prune = sink.merge_prune(base_prune, req_prune);
-        let language_analysis =
-            sink.merge_language_analysis(base_language_analysis, req_language_analysis);
-
-        let config_version = sink.take("config_version", base_config_version, req_config_version);
-
-        let config = Self {
-            config_version,
-            mode,
-            custom_patterns,
-            custom_pattern_layers,
-            source_current_dir: None,
-            source_home_dir: None,
-            allowlist,
-            allowlist_layers,
-            blocklist,
-            blocklist_layers,
-            audit_max_file_size_bytes_source,
-            audit_retention_files_source,
-            allowlist_override_level,
-            snapshot_policy,
-            auto_snapshot_git,
-            auto_snapshot_docker,
-            auto_snapshot_postgres,
-            postgres_snapshot,
-            auto_snapshot_mysql,
-            mysql_snapshot,
-            auto_snapshot_supabase,
-            supabase_snapshot,
-            auto_snapshot_sqlite,
-            sqlite_snapshot_path,
-            docker_scope,
-            ci_policy,
-            audit,
-            rules,
-            sandbox,
-            prune,
-            language_analysis,
-        };
+        config.merge_lists_and_policies(&mut sink, &mut overlay);
+        config.merge_snapshot_flags(&mut sink, &mut overlay);
+        config.merge_snapshot_targets(&mut sink, &original, &mut overlay);
+        config.merge_settings(&mut sink, &mut overlay);
+        config.source_current_dir = None;
+        config.source_home_dir = None;
 
         (config, sink)
+    }
+
+    fn merge_lists_and_policies(&mut self, sink: &mut RatchetSink, overlay: &mut PartialConfig) {
+        (self.custom_patterns, self.custom_pattern_layers) = sink.append(
+            "custom_patterns",
+            take(&mut self.custom_patterns),
+            take(&mut self.custom_pattern_layers),
+            take(&mut overlay.custom_patterns),
+        );
+        (self.allowlist, self.allowlist_layers) = sink.append(
+            "allow",
+            take(&mut self.allowlist),
+            take(&mut self.allowlist_layers),
+            take(&mut overlay.allowlist),
+        );
+        (self.blocklist, self.blocklist_layers) = sink.append(
+            "block",
+            take(&mut self.blocklist),
+            take(&mut self.blocklist_layers),
+            take(&mut overlay.blocklist),
+        );
+
+        self.mode = sink.tighten(
+            "mode",
+            self.mode,
+            overlay.mode.take(),
+            most_restrictive_mode,
+        );
+        self.allowlist_override_level = sink.tighten(
+            "allowlist_override_level",
+            self.allowlist_override_level,
+            overlay.allowlist_override_level.take(),
+            most_restrictive_allowlist_override_level,
+        );
+        self.snapshot_policy = sink.tighten(
+            "snapshot_policy",
+            self.snapshot_policy,
+            overlay.snapshot_policy.take(),
+            most_restrictive_snapshot_policy,
+        );
+        self.ci_policy = sink.tighten(
+            "ci_policy",
+            self.ci_policy,
+            overlay.ci_policy.take(),
+            most_restrictive_ci_policy,
+        );
+    }
+
+    fn merge_snapshot_flags(&mut self, sink: &mut RatchetSink, overlay: &mut PartialConfig) {
+        self.auto_snapshot_git = sink.tighten(
+            "auto_snapshot_git",
+            self.auto_snapshot_git,
+            overlay.auto_snapshot_git.take(),
+            bool_true_is_stricter,
+        );
+        self.auto_snapshot_docker = sink.tighten(
+            "auto_snapshot_docker",
+            self.auto_snapshot_docker,
+            overlay.auto_snapshot_docker.take(),
+            bool_true_is_stricter,
+        );
+        self.auto_snapshot_postgres = sink.tighten(
+            "auto_snapshot_postgres",
+            self.auto_snapshot_postgres,
+            overlay.auto_snapshot_postgres.take(),
+            bool_true_is_stricter,
+        );
+        self.auto_snapshot_mysql = sink.tighten(
+            "auto_snapshot_mysql",
+            self.auto_snapshot_mysql,
+            overlay.auto_snapshot_mysql.take(),
+            bool_true_is_stricter,
+        );
+        self.auto_snapshot_supabase = sink.tighten(
+            "auto_snapshot_supabase",
+            self.auto_snapshot_supabase,
+            overlay.auto_snapshot_supabase.take(),
+            bool_true_is_stricter,
+        );
+        self.auto_snapshot_sqlite = sink.tighten(
+            "auto_snapshot_sqlite",
+            self.auto_snapshot_sqlite,
+            overlay.auto_snapshot_sqlite.take(),
+            bool_true_is_stricter,
+        );
+    }
+
+    fn merge_snapshot_targets(
+        &mut self,
+        sink: &mut RatchetSink,
+        original: &Self,
+        overlay: &mut PartialConfig,
+    ) {
+        self.postgres_snapshot = sink.custom_postgres_snapshot(
+            take(&mut self.postgres_snapshot),
+            overlay.postgres_snapshot.take(),
+            original.snapshot_policy,
+            original.auto_snapshot_postgres,
+        );
+        self.mysql_snapshot = sink.custom_mysql_snapshot(
+            take(&mut self.mysql_snapshot),
+            overlay.mysql_snapshot.take(),
+            original.snapshot_policy,
+            original.auto_snapshot_mysql,
+        );
+        self.supabase_snapshot = sink.custom_supabase_snapshot(
+            take(&mut self.supabase_snapshot),
+            take(&mut overlay.supabase_snapshot),
+            original.snapshot_policy,
+            original.auto_snapshot_supabase,
+        );
+        self.sqlite_snapshot_path = sink.custom_sqlite_snapshot(
+            take(&mut self.sqlite_snapshot_path),
+            overlay.sqlite_snapshot_path.take(),
+            original.snapshot_policy,
+            original.auto_snapshot_sqlite,
+        );
+        self.docker_scope = sink.custom_docker_scope(
+            take(&mut self.docker_scope),
+            overlay.docker_scope.take(),
+            original.snapshot_policy,
+            original.auto_snapshot_docker,
+        );
+    }
+
+    fn merge_settings(&mut self, sink: &mut RatchetSink, overlay: &mut PartialConfig) {
+        self.rules = sink.custom_rules(take(&mut self.rules), take(&mut overlay.rules));
+
+        let req_max_file_size_bytes = overlay.audit.max_file_size_bytes;
+        let req_retention_files = overlay.audit.retention_files;
+        self.audit = sink.merge_audit(take(&mut self.audit), take(&mut overlay.audit));
+        self.audit_max_file_size_bytes_source = sink.scalar_source(
+            self.audit_max_file_size_bytes_source,
+            req_max_file_size_bytes,
+            self.audit.max_file_size_bytes,
+        );
+        self.audit_retention_files_source = sink.scalar_source(
+            self.audit_retention_files_source,
+            req_retention_files,
+            self.audit.retention_files,
+        );
+
+        self.sandbox = sink.merge_sandbox(take(&mut self.sandbox), take(&mut overlay.sandbox));
+        self.prune = sink.merge_prune(take(&mut self.prune), take(&mut overlay.prune));
+        self.language_analysis = sink.merge_language_analysis(
+            take(&mut self.language_analysis),
+            take(&mut overlay.language_analysis),
+        );
+
+        self.config_version = sink.take(
+            "config_version",
+            self.config_version,
+            overlay.config_version.take(),
+        );
     }
 }

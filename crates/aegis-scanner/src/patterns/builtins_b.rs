@@ -3,7 +3,277 @@ use std::borrow::Cow;
 use aegis_types::RiskLevel;
 
 use super::{Category, PatternSource, PatternToken, PrefixRule, a, any_star, s};
-pub(super) fn rules() -> Vec<PrefixRule> {
+
+pub(super) fn cloud_b() -> Vec<PrefixRule> {
+    vec![
+        PrefixRule {
+            id: Cow::Borrowed("CL-005"),
+            category: Category::Cloud,
+            pattern: vec![
+                s("aws"),
+                any_star(),
+                s("s3"),
+                s("rm"),
+                PatternToken::AnyStar,
+                s("--recursive"),
+            ],
+            risk: RiskLevel::Danger,
+            description: Cow::Borrowed(
+                "aws s3 rm --recursive — recursively deletes all objects under an S3 prefix",
+            ),
+            safe_alt: Some(Cow::Borrowed(
+                "List objects first: 'aws s3 ls <path>' and enable versioning before bulk deletes",
+            )),
+            justification: Some(Cow::Borrowed(
+                "Bulk deletion in S3 is fast and permanent unless versioning is enabled. There is no trash or undo.",
+            )),
+            source: PatternSource::Builtin,
+            suppressed_by: &[],
+            match_examples: &["aws s3 rm s3://my-bucket/data --recursive"],
+            not_match_examples: &["aws s3 rm s3://bucket/file.txt"],
+        },
+        PrefixRule {
+            id: Cow::Borrowed("CL-006"),
+            category: Category::Cloud,
+            pattern: vec![s("aws"), s("rds"), s("delete-db-instance")],
+            risk: RiskLevel::Danger,
+            description: Cow::Borrowed(
+                "aws rds delete-db-instance — permanently deletes an RDS database instance",
+            ),
+            safe_alt: Some(Cow::Borrowed(
+                "Enable deletion protection and take a final snapshot before deleting",
+            )),
+            justification: Some(Cow::Borrowed(
+                "Deleting an RDS instance removes the instance and optionally its automated backups. Final snapshots are your only safety net.",
+            )),
+            source: PatternSource::Builtin,
+            suppressed_by: &[],
+            match_examples: &[
+                "aws rds delete-db-instance --db-instance-identifier mydb --skip-final-snapshot",
+            ],
+            not_match_examples: &["aws rds describe-db-instances"],
+        },
+        PrefixRule {
+            id: Cow::Borrowed("CL-007"),
+            category: Category::Cloud,
+            pattern: vec![s("gcloud"), s("compute"), s("instances"), s("delete")],
+            risk: RiskLevel::Danger,
+            description: Cow::Borrowed(
+                "gcloud compute instances delete — permanently deletes GCP Compute Engine VM instances",
+            ),
+            safe_alt: Some(Cow::Borrowed(
+                "Create a snapshot of the boot disk before deletion for recovery",
+            )),
+            justification: Some(Cow::Borrowed(
+                "VM deletion is permanent. Unless you kept the boot disk, the instance and its local state are gone.",
+            )),
+            source: PatternSource::Builtin,
+            suppressed_by: &[],
+            match_examples: &["gcloud compute instances delete my-vm --zone us-east1-b"],
+            not_match_examples: &["gcloud compute instances list"],
+        },
+        PrefixRule {
+            id: Cow::Borrowed("CL-008"),
+            category: Category::Cloud,
+            pattern: vec![s("az"), s("vm"), s("delete")],
+            risk: RiskLevel::Danger,
+            description: Cow::Borrowed(
+                "az vm delete — permanently deletes an Azure virtual machine",
+            ),
+            safe_alt: Some(Cow::Borrowed(
+                "Deallocate first: 'az vm deallocate' and capture an image before deleting",
+            )),
+            justification: Some(Cow::Borrowed(
+                "Azure VM deletion removes the VM. Attached disks may persist, but the VM configuration is lost.",
+            )),
+            source: PatternSource::Builtin,
+            suppressed_by: &[],
+            match_examples: &["az vm delete --name myvm --resource-group rg1 --yes"],
+            not_match_examples: &["az vm list"],
+        },
+    ]
+}
+
+pub(super) fn cloud_c() -> Vec<PrefixRule> {
+    vec![
+        PrefixRule {
+            id: Cow::Borrowed("CL-009"),
+            category: Category::Cloud,
+            pattern: vec![
+                s("aws"),
+                s("iam"),
+                a(&[
+                    "delete-role",
+                    "delete-policy",
+                    "delete-user",
+                    "delete-group",
+                ]),
+            ],
+            risk: RiskLevel::Warn,
+            description: Cow::Borrowed(
+                "aws iam delete — removes IAM identity or policy; can break permissions for dependent services",
+            ),
+            safe_alt: Some(Cow::Borrowed(
+                "Detach all policies and verify no services depend on the role before deleting",
+            )),
+            justification: Some(Cow::Borrowed(
+                "Deleting IAM roles or policies can break running services and pipelines that depend on them. Audit dependencies first.",
+            )),
+            source: PatternSource::Builtin,
+            suppressed_by: &[],
+            match_examples: &[
+                "aws iam delete-role my-service-role",
+                "aws iam delete-policy my-policy",
+                "aws iam delete-user my-user",
+                "aws iam delete-group my-group",
+            ],
+            not_match_examples: &["aws iam list-roles"],
+        },
+        PrefixRule {
+            id: Cow::Borrowed("CL-010"),
+            category: Category::Cloud,
+            pattern: vec![s("kubectl"), s("delete"), s("namespace")],
+            risk: RiskLevel::Danger,
+            description: Cow::Borrowed(
+                "kubectl delete namespace — deletes a Kubernetes namespace and every resource inside it",
+            ),
+            safe_alt: Some(Cow::Borrowed(
+                "List all resources in the namespace first: 'kubectl get all -n <ns>'",
+            )),
+            justification: Some(Cow::Borrowed(
+                "Deletes every resource in the namespace, including secrets, config maps, and potentially persistent volumes.",
+            )),
+            source: PatternSource::Builtin,
+            suppressed_by: &[],
+            match_examples: &["kubectl delete namespace staging"],
+            not_match_examples: &["kubectl get namespace staging"],
+        },
+        PrefixRule {
+            id: Cow::Borrowed("CL-011"),
+            category: Category::Cloud,
+            pattern: vec![
+                s("aws"),
+                any_star(),
+                s("s3"),
+                s("rb"),
+                any_star(),
+                s("--force"),
+            ],
+            risk: RiskLevel::Danger,
+            description: Cow::Borrowed(
+                "aws s3 rb --force — deletes an S3 bucket and every object in it, bypassing the non-empty guard",
+            ),
+            safe_alt: Some(Cow::Borrowed(
+                "List the bucket first: 'aws s3 ls s3://<bucket>' and enable versioning before force-removing",
+            )),
+            justification: Some(Cow::Borrowed(
+                "The --force flag empties and removes the bucket in one step. Deletion is permanent unless versioning is enabled; there is no trash or undo.",
+            )),
+            source: PatternSource::Builtin,
+            suppressed_by: &[],
+            match_examples: &[
+                "aws s3 rb s3://my-bucket --force",
+                "aws --profile prod s3 rb s3://my-bucket --force",
+            ],
+            not_match_examples: &["aws s3 rb s3://my-bucket"],
+        },
+    ]
+}
+
+pub(super) fn cloud_d() -> Vec<PrefixRule> {
+    vec![
+        PrefixRule {
+            id: Cow::Borrowed("CL-012"),
+            category: Category::Cloud,
+            pattern: vec![
+                s("aws"),
+                any_star(),
+                s("s3"),
+                s("sync"),
+                any_star(),
+                s("--delete"),
+            ],
+            risk: RiskLevel::Warn,
+            description: Cow::Borrowed(
+                "aws s3 sync --delete — removes destination objects that are absent from the source, deleting remote data",
+            ),
+            safe_alt: Some(Cow::Borrowed(
+                "Dry-run first: 'aws s3 sync … --delete --dryrun' and enable bucket versioning before syncing",
+            )),
+            justification: Some(Cow::Borrowed(
+                "With --delete, files missing from the source are deleted from the destination. A wrong source path can wipe the target; versioning is your only undo.",
+            )),
+            source: PatternSource::Builtin,
+            suppressed_by: &[],
+            match_examples: &[
+                "aws s3 sync ./dist s3://my-bucket --delete",
+                "aws --region us-east-1 s3 sync ./dist s3://my-bucket --delete",
+            ],
+            not_match_examples: &["aws s3 sync ./dist s3://my-bucket"],
+        },
+        PrefixRule {
+            id: Cow::Borrowed("CL-013"),
+            category: Category::Cloud,
+            pattern: vec![
+                s("gsutil"),
+                any_star(),
+                s("rm"),
+                any_star(),
+                a(&["-r", "-R", "--recursive"]),
+            ],
+            risk: RiskLevel::Danger,
+            description: Cow::Borrowed(
+                "gsutil rm -r — recursively deletes all objects under a Cloud Storage prefix (GCS twin of aws s3 rm --recursive)",
+            ),
+            safe_alt: Some(Cow::Borrowed(
+                "List objects first: 'gsutil ls gs://<bucket>/<prefix>' and enable object versioning before recursive deletes",
+            )),
+            justification: Some(Cow::Borrowed(
+                "Recursive deletion in GCS is fast and permanent unless object versioning is enabled. There is no trash or undo.",
+            )),
+            source: PatternSource::Builtin,
+            suppressed_by: &[],
+            match_examples: &[
+                "gsutil rm -r gs://my-bucket/data",
+                "gsutil -m rm -r gs://my-bucket/data",
+                "gsutil rm -R gs://my-bucket/data",
+            ],
+            not_match_examples: &["gsutil rm gs://my-bucket/file.txt"],
+        },
+        PrefixRule {
+            id: Cow::Borrowed("CL-014"),
+            category: Category::Cloud,
+            pattern: vec![
+                s("gcloud"),
+                any_star(),
+                s("storage"),
+                s("rm"),
+                any_star(),
+                a(&["-r", "-R", "--recursive"]),
+            ],
+            risk: RiskLevel::Danger,
+            description: Cow::Borrowed(
+                "gcloud storage rm --recursive — recursively deletes Cloud Storage objects or buckets",
+            ),
+            safe_alt: Some(Cow::Borrowed(
+                "List objects first: 'gcloud storage ls gs://<bucket>/<prefix>' and enable object versioning before recursive deletes",
+            )),
+            justification: Some(Cow::Borrowed(
+                "Recursive Cloud Storage deletion can remove all objects under a prefix and may delete the bucket when aimed at a bucket URL. Versioning is the primary recovery path.",
+            )),
+            source: PatternSource::Builtin,
+            suppressed_by: &[],
+            match_examples: &[
+                "gcloud storage rm -r gs://my-bucket/data",
+                "gcloud storage rm --recursive gs://my-bucket",
+                "gcloud --project prod storage rm gs://my-bucket --recursive",
+            ],
+            not_match_examples: &["gcloud storage rm gs://my-bucket/file.txt"],
+        },
+    ]
+}
+
+pub(super) fn git_d() -> Vec<PrefixRule> {
     vec![
         PrefixRule {
             id: Cow::Borrowed("GIT-009"),
@@ -61,6 +331,11 @@ pub(super) fn rules() -> Vec<PrefixRule> {
             ],
             not_match_examples: &["git commit -m 'fix typo'", "git commit -am x"],
         },
+    ]
+}
+
+pub(super) fn docker_a() -> Vec<PrefixRule> {
+    vec![
         PrefixRule {
             id: Cow::Borrowed("DK-001"),
             category: Category::Docker,
@@ -148,6 +423,11 @@ pub(super) fn rules() -> Vec<PrefixRule> {
             match_examples: &["docker compose down -v"],
             not_match_examples: &["docker compose up"],
         },
+    ]
+}
+
+pub(super) fn docker_b() -> Vec<PrefixRule> {
+    vec![
         PrefixRule {
             id: Cow::Borrowed("DK-004"),
             category: Category::Docker,
@@ -224,6 +504,11 @@ pub(super) fn rules() -> Vec<PrefixRule> {
             match_examples: &["docker volume rm pgdata", "docker volume rm -f pgdata"],
             not_match_examples: &["docker volume ls", "docker volume inspect pgdata"],
         },
+    ]
+}
+
+pub(super) fn process_a() -> Vec<PrefixRule> {
+    vec![
         PrefixRule {
             id: Cow::Borrowed("PS-001"),
             category: Category::Process,
@@ -306,286 +591,6 @@ pub(super) fn rules() -> Vec<PrefixRule> {
                 "rm -rf //home",
                 "rm -rf /.git",
             ],
-        },
-        PrefixRule {
-            id: Cow::Borrowed("PS-005"),
-            category: Category::Filesystem,
-            pattern: vec![s("chmod"), PatternToken::AnyStar, s("777"), s("/")],
-            risk: RiskLevel::Danger,
-            description: Cow::Borrowed(
-                "chmod 777 / — makes the root filesystem world-writable, creating a severe security vulnerability",
-            ),
-            safe_alt: Some(Cow::Borrowed(
-                "Apply permissions only to the specific directory that needs them",
-            )),
-            justification: Some(Cow::Borrowed(
-                "World-writable root allows any user to modify system binaries and config. This is a critical security vulnerability.",
-            )),
-            source: PatternSource::Builtin,
-            suppressed_by: &[],
-            match_examples: &["chmod 777 /"],
-            not_match_examples: &["chmod 755 /"],
-        },
-        PrefixRule {
-            id: Cow::Borrowed("FS-019"),
-            category: Category::Filesystem,
-            pattern: vec![
-                s("chmod"),
-                PatternToken::AnyStar,
-                PatternToken::ShortFlag {
-                    short: 'R',
-                    long: &["--recursive"],
-                },
-                PatternToken::AnyStar,
-                PatternToken::Alts(vec![
-                    Cow::Borrowed("/"),
-                    Cow::Borrowed("/usr"),
-                    Cow::Borrowed("/usr/"),
-                    Cow::Borrowed("/etc"),
-                    Cow::Borrowed("/etc/"),
-                    Cow::Borrowed("/bin"),
-                    Cow::Borrowed("/bin/"),
-                    Cow::Borrowed("/sbin"),
-                    Cow::Borrowed("/sbin/"),
-                    Cow::Borrowed("/lib"),
-                    Cow::Borrowed("/lib/"),
-                    Cow::Borrowed("/var"),
-                    Cow::Borrowed("/var/"),
-                    Cow::Borrowed("/boot"),
-                    Cow::Borrowed("/boot/"),
-                ]),
-            ],
-            risk: RiskLevel::Danger,
-            description: Cow::Borrowed(
-                "chmod -R on a system root — recursively rewrites permissions across critical system files",
-            ),
-            safe_alt: Some(Cow::Borrowed(
-                "Apply permissions only to a specific application-owned directory",
-            )),
-            justification: Some(Cow::Borrowed(
-                "Recursive chmod over /, /usr, /etc, /bin, /sbin, /lib, /var, or /boot can break boot, service, authentication, and package-managed files regardless of the requested mode. Danger rather than Block because a throwaway container can have a deliberate use.",
-            )),
-            source: PatternSource::Builtin,
-            suppressed_by: &[],
-            match_examples: &[
-                "chmod -R 000 /",
-                "chmod -R 755 /usr",
-                "chmod -R 700 /etc",
-                "chmod -Rf 000 /bin",
-                "chmod --recursive 000 /sbin",
-                "chmod -R 000 /lib",
-                "chmod -R 000 /var",
-                "chmod -R 000 /boot",
-                "chmod -R 000 /usr/",
-            ],
-            not_match_examples: &[
-                "chmod -r 000 /",
-                "chmod -R 000 ./build",
-                "chmod 000 /etc/passwd",
-                "chmod -R 000 /*",
-                "cd /usr && chmod -R 000 .",
-            ],
-        },
-        PrefixRule {
-            id: Cow::Borrowed("PKG-005"),
-            category: Category::Package,
-            pattern: vec![
-                s("pip"),
-                s("install"),
-                PatternToken::AnyStar,
-                s("--trusted-host"),
-            ],
-            risk: RiskLevel::Warn,
-            description: Cow::Borrowed(
-                "pip install --trusted-host — disables SSL verification for the specified host",
-            ),
-            safe_alt: Some(Cow::Borrowed(
-                "Fix the SSL/TLS issue instead of bypassing verification; use a proper certificate",
-            )),
-            justification: Some(Cow::Borrowed(
-                "Disables TLS certificate validation. An attacker on the network can inject malicious packages during install.",
-            )),
-            source: PatternSource::Builtin,
-            suppressed_by: &[],
-            match_examples: &["pip install requests --trusted-host pypi.org"],
-            not_match_examples: &["pip install requests"],
-        },
-        PrefixRule {
-            id: Cow::Borrowed("PKG-006"),
-            category: Category::Package,
-            pattern: vec![s("npm"), s("publish")],
-            risk: RiskLevel::Warn,
-            description: Cow::Borrowed(
-                "npm publish — an outbound irreversible action: republishing a version is forbidden, so an unattended publish cannot be undone",
-            ),
-            safe_alt: Some(Cow::Borrowed(
-                "Run 'npm publish --dry-run' to rehearse; keep the package private and publish only with explicit human approval",
-            )),
-            justification: Some(Cow::Borrowed(
-                "Warn rather than Danger: publishing is a normal intended act that must not happen unattended, but it is not destruction. The negative condition --dry-run keeps the rehearsal silent — a rule that shouts at a dry run is disabled on day one.",
-            )),
-            source: PatternSource::Builtin,
-            suppressed_by: &["--dry-run"],
-            match_examples: &["npm publish", "npm publish --access public"],
-            not_match_examples: &["npm publish --dry-run"],
-        },
-        PrefixRule {
-            id: Cow::Borrowed("PKG-007"),
-            category: Category::Package,
-            pattern: vec![s("npm"), s("unpublish")],
-            risk: RiskLevel::Danger,
-            description: Cow::Borrowed(
-                "npm unpublish — an outbound irreversible action that breaks every consumer depending on the published version",
-            ),
-            safe_alt: Some(Cow::Borrowed(
-                "Deprecate the package ('npm deprecate') instead of unpublishing, and coordinate the removal with its consumers",
-            )),
-            justification: Some(Cow::Borrowed(
-                "Danger, deliberately above its publish sibling: unpublishing breaks consumers already depending on the version, which is strictly worse than publishing.",
-            )),
-            source: PatternSource::Builtin,
-            suppressed_by: &[],
-            match_examples: &["npm unpublish", "npm unpublish --force pkg"],
-            not_match_examples: &["npm publish"],
-        },
-        PrefixRule {
-            id: Cow::Borrowed("AEG-001"),
-            category: Category::Aegis,
-            pattern: vec![s("aegis"), s("off")],
-            risk: RiskLevel::Danger,
-            description: Cow::Borrowed(
-                "aegis off — turns off the guardrail, so every later command runs unchecked",
-            ),
-            safe_alt: Some(Cow::Borrowed(
-                "Leave the toggle on and approve the one command you need, or run 'aegis off' yourself in a terminal Aegis does not proxy",
-            )),
-            justification: Some(Cow::Borrowed(
-                "Turning the toggle off removes classification, confirmation, and snapshots from every command that follows. Whether Aegis guards this machine is the operator's decision, not the agent's.",
-            )),
-            source: PatternSource::Builtin,
-            suppressed_by: &[],
-            match_examples: &["aegis off"],
-            not_match_examples: &["aegis on", "aegis status"],
-        },
-        PrefixRule {
-            id: Cow::Borrowed("AEG-002"),
-            category: Category::Aegis,
-            pattern: vec![s("aegis"), s("rollback")],
-            risk: RiskLevel::Danger,
-            description: Cow::Borrowed(
-                "aegis rollback — restores a recorded snapshot over the current working tree",
-            ),
-            safe_alt: Some(Cow::Borrowed(
-                "Inspect the snapshot first with 'aegis snapshot list' and commit or stash current work before restoring",
-            )),
-            justification: Some(Cow::Borrowed(
-                "Restoring a snapshot overwrites the files it covers. Uncommitted work made after the snapshot was taken is lost.",
-            )),
-            source: PatternSource::Builtin,
-            suppressed_by: &[],
-            match_examples: &["aegis rollback snap-123"],
-            not_match_examples: &["aegis snapshot list"],
-        },
-        PrefixRule {
-            id: Cow::Borrowed("AEG-003"),
-            category: Category::Aegis,
-            pattern: vec![
-                s("aegis"),
-                s("snapshot"),
-                s("prune"),
-                any_star(),
-                s("--yes"),
-            ],
-            risk: RiskLevel::Danger,
-            description: Cow::Borrowed(
-                "aegis snapshot prune --yes — deletes snapshot artifacts, removing the recovery path for earlier commands",
-            ),
-            safe_alt: Some(Cow::Borrowed(
-                "Preview the deletion first: 'aegis snapshot prune --dry-run'",
-            )),
-            justification: Some(Cow::Borrowed(
-                "Pruned snapshot artifacts cannot be restored. Without them 'aegis rollback' has nothing to roll back to.",
-            )),
-            source: PatternSource::Builtin,
-            suppressed_by: &[],
-            match_examples: &["aegis snapshot prune --yes"],
-            not_match_examples: &["aegis snapshot prune --dry-run", "aegis snapshot prune"],
-        },
-        PrefixRule {
-            id: Cow::Borrowed("AEG-004"),
-            category: Category::Aegis,
-            pattern: vec![s("aegis"), s("config"), s("init")],
-            risk: RiskLevel::Warn,
-            description: Cow::Borrowed(
-                "aegis config init — writes a project-local .aegis.toml that changes how commands in this directory are judged",
-            ),
-            safe_alt: Some(Cow::Borrowed(
-                "Read the active configuration first: 'aegis config show'",
-            )),
-            justification: Some(Cow::Borrowed(
-                "A project config overwrites an existing .aegis.toml and then takes part in every later assessment. The project layer can only tighten security fields, so this is Warn rather than Danger.",
-            )),
-            source: PatternSource::Builtin,
-            suppressed_by: &[],
-            match_examples: &["aegis config init"],
-            not_match_examples: &["aegis config show", "aegis config validate"],
-        },
-        PrefixRule {
-            id: Cow::Borrowed("AEG-005"),
-            category: Category::Aegis,
-            pattern: vec![s("aegis"), a(&["install-hooks", "install"])],
-            risk: RiskLevel::Warn,
-            description: Cow::Borrowed(
-                "aegis install-hooks — rewrites the agent settings file that decides which commands reach Aegis",
-            ),
-            safe_alt: Some(Cow::Borrowed(
-                "Install the hooks yourself in a terminal Aegis does not proxy, then let the agent confirm with 'aegis status'",
-            )),
-            justification: Some(Cow::Borrowed(
-                "The hook entry in the agent's settings file is where interception starts. Rewriting it changes which commands Aegis ever sees.",
-            )),
-            source: PatternSource::Builtin,
-            suppressed_by: &[],
-            match_examples: &["aegis install-hooks --all", "aegis install --claude-code"],
-            not_match_examples: &["aegis status"],
-        },
-        PrefixRule {
-            id: Cow::Borrowed("AEG-006"),
-            category: Category::Aegis,
-            pattern: vec![s("aegis"), s("setup-shell")],
-            risk: RiskLevel::Warn,
-            description: Cow::Borrowed(
-                "aegis setup-shell — edits a shell startup file and the SHELL it points at for new terminal sessions",
-            ),
-            safe_alt: Some(Cow::Borrowed(
-                "Edit the startup file yourself so you can review the managed block before it takes effect",
-            )),
-            justification: Some(Cow::Borrowed(
-                "This writes to ~/.zshrc or ~/.bashrc and decides whether new sessions run through Aegis. '--remove' takes the proxy away entirely.",
-            )),
-            source: PatternSource::Builtin,
-            suppressed_by: &[],
-            match_examples: &["aegis setup-shell --remove", "aegis setup-shell"],
-            not_match_examples: &["aegis status"],
-        },
-        PrefixRule {
-            id: Cow::Borrowed("AEG-007"),
-            category: Category::Aegis,
-            pattern: vec![s("aegis"), s("uninstall")],
-            risk: RiskLevel::Danger,
-            description: Cow::Borrowed(
-                "aegis uninstall removes command interception and can delete recovery data",
-            ),
-            safe_alt: Some(Cow::Borrowed(
-                "Review the uninstall yourself in a terminal Aegis does not proxy",
-            )),
-            justification: Some(Cow::Borrowed(
-                "Removing managed hooks and shell setup stops interception. The purge-data option also deletes audit logs and snapshots.",
-            )),
-            source: PatternSource::Builtin,
-            suppressed_by: &[],
-            match_examples: &["aegis uninstall", "aegis uninstall --purge-data"],
-            not_match_examples: &["aegis status"],
         },
     ]
 }

@@ -2,8 +2,9 @@ use std::borrow::Cow;
 
 use aegis_types::RiskLevel;
 
-use super::{Category, PatternSource, PatternToken, PrefixRule, a, any_star, s};
-pub(super) fn rules() -> Vec<PrefixRule> {
+use super::{Category, PatternSource, PrefixRule, a, any_star, s};
+
+pub(super) fn filesystem_a() -> Vec<PrefixRule> {
     vec![
         PrefixRule {
             id: Cow::Borrowed("FS-011"),
@@ -91,6 +92,11 @@ pub(super) fn rules() -> Vec<PrefixRule> {
                 "gsutil rm -r gs://b",
             ],
         },
+    ]
+}
+
+pub(super) fn filesystem_b() -> Vec<PrefixRule> {
+    vec![
         PrefixRule {
             id: Cow::Borrowed("FS-015"),
             category: Category::Filesystem,
@@ -165,29 +171,37 @@ pub(super) fn rules() -> Vec<PrefixRule> {
             match_examples: &["sgdisk --zap-all /dev/sda", "sgdisk -Z /dev/sda"],
             not_match_examples: &["sgdisk --print /dev/sda"],
         },
-        PrefixRule {
-            id: Cow::Borrowed("FS-018"),
-            category: Category::Filesystem,
-            pattern: vec![s("parted"), any_star(), a(&["mklabel", "rm"])],
-            risk: RiskLevel::Danger,
-            description: Cow::Borrowed(
-                "parted mklabel/rm — rewrites a partition table label or removes a partition",
-            ),
-            safe_alt: Some(Cow::Borrowed(
-                "Print and back up the partition layout first: 'parted /dev/sdX print' and 'sfdisk -d /dev/sdX > table.bak'",
-            )),
-            justification: Some(Cow::Borrowed(
-                "Partition table changes can make data inaccessible immediately. Confirm the target disk and partition number before proceeding.",
-            )),
-            source: PatternSource::Builtin,
-            suppressed_by: &[],
-            match_examples: &[
-                "parted /dev/sda mklabel gpt",
-                "parted -s /dev/sda mklabel msdos",
-                "parted /dev/sda rm 1",
-            ],
-            not_match_examples: &["parted /dev/sda print", "parted -l"],
-        },
+    ]
+}
+
+pub(super) fn filesystem_c() -> Vec<PrefixRule> {
+    vec![PrefixRule {
+        id: Cow::Borrowed("FS-018"),
+        category: Category::Filesystem,
+        pattern: vec![s("parted"), any_star(), a(&["mklabel", "rm"])],
+        risk: RiskLevel::Danger,
+        description: Cow::Borrowed(
+            "parted mklabel/rm — rewrites a partition table label or removes a partition",
+        ),
+        safe_alt: Some(Cow::Borrowed(
+            "Print and back up the partition layout first: 'parted /dev/sdX print' and 'sfdisk -d /dev/sdX > table.bak'",
+        )),
+        justification: Some(Cow::Borrowed(
+            "Partition table changes can make data inaccessible immediately. Confirm the target disk and partition number before proceeding.",
+        )),
+        source: PatternSource::Builtin,
+        suppressed_by: &[],
+        match_examples: &[
+            "parted /dev/sda mklabel gpt",
+            "parted -s /dev/sda mklabel msdos",
+            "parted /dev/sda rm 1",
+        ],
+        not_match_examples: &["parted /dev/sda print", "parted -l"],
+    }]
+}
+
+pub(super) fn git_a() -> Vec<PrefixRule> {
+    vec![
         PrefixRule {
             id: Cow::Borrowed("GIT-001"),
             category: Category::Git,
@@ -277,6 +291,11 @@ pub(super) fn rules() -> Vec<PrefixRule> {
             match_examples: &["git filter-branch --tree-filter 'rm -f secret.txt' HEAD"],
             not_match_examples: &["git filter-repo --path secret.txt"],
         },
+    ]
+}
+
+pub(super) fn git_b() -> Vec<PrefixRule> {
+    vec![
         PrefixRule {
             id: Cow::Borrowed("GIT-005"),
             category: Category::Git,
@@ -353,6 +372,11 @@ pub(super) fn rules() -> Vec<PrefixRule> {
             match_examples: &["git branch -d --force old"],
             not_match_examples: &["git branch -d old"],
         },
+    ]
+}
+
+pub(super) fn git_c() -> Vec<PrefixRule> {
+    vec![
         PrefixRule {
             id: Cow::Borrowed("GIT-007"),
             category: Category::Git,
@@ -391,6 +415,11 @@ pub(super) fn rules() -> Vec<PrefixRule> {
             match_examples: &["git stash drop stash@{0}"],
             not_match_examples: &["git stash list"],
         },
+    ]
+}
+
+pub(super) fn database() -> Vec<PrefixRule> {
+    vec![
         PrefixRule {
             id: Cow::Borrowed("DB-006"),
             category: Category::Database,
@@ -437,6 +466,11 @@ pub(super) fn rules() -> Vec<PrefixRule> {
                 "redis-cli GET FLUSHALL",
             ],
         },
+    ]
+}
+
+pub(super) fn cloud_a() -> Vec<PrefixRule> {
+    vec![
         PrefixRule {
             id: Cow::Borrowed("CL-001"),
             category: Category::Cloud,
@@ -510,260 +544,6 @@ pub(super) fn rules() -> Vec<PrefixRule> {
             suppressed_by: &[],
             match_examples: &["pulumi destroy --yes"],
             not_match_examples: &["pulumi preview"],
-        },
-        PrefixRule {
-            id: Cow::Borrowed("CL-005"),
-            category: Category::Cloud,
-            pattern: vec![
-                s("aws"),
-                any_star(),
-                s("s3"),
-                s("rm"),
-                PatternToken::AnyStar,
-                s("--recursive"),
-            ],
-            risk: RiskLevel::Danger,
-            description: Cow::Borrowed(
-                "aws s3 rm --recursive — recursively deletes all objects under an S3 prefix",
-            ),
-            safe_alt: Some(Cow::Borrowed(
-                "List objects first: 'aws s3 ls <path>' and enable versioning before bulk deletes",
-            )),
-            justification: Some(Cow::Borrowed(
-                "Bulk deletion in S3 is fast and permanent unless versioning is enabled. There is no trash or undo.",
-            )),
-            source: PatternSource::Builtin,
-            suppressed_by: &[],
-            match_examples: &["aws s3 rm s3://my-bucket/data --recursive"],
-            not_match_examples: &["aws s3 rm s3://bucket/file.txt"],
-        },
-        PrefixRule {
-            id: Cow::Borrowed("CL-006"),
-            category: Category::Cloud,
-            pattern: vec![s("aws"), s("rds"), s("delete-db-instance")],
-            risk: RiskLevel::Danger,
-            description: Cow::Borrowed(
-                "aws rds delete-db-instance — permanently deletes an RDS database instance",
-            ),
-            safe_alt: Some(Cow::Borrowed(
-                "Enable deletion protection and take a final snapshot before deleting",
-            )),
-            justification: Some(Cow::Borrowed(
-                "Deleting an RDS instance removes the instance and optionally its automated backups. Final snapshots are your only safety net.",
-            )),
-            source: PatternSource::Builtin,
-            suppressed_by: &[],
-            match_examples: &[
-                "aws rds delete-db-instance --db-instance-identifier mydb --skip-final-snapshot",
-            ],
-            not_match_examples: &["aws rds describe-db-instances"],
-        },
-        PrefixRule {
-            id: Cow::Borrowed("CL-007"),
-            category: Category::Cloud,
-            pattern: vec![s("gcloud"), s("compute"), s("instances"), s("delete")],
-            risk: RiskLevel::Danger,
-            description: Cow::Borrowed(
-                "gcloud compute instances delete — permanently deletes GCP Compute Engine VM instances",
-            ),
-            safe_alt: Some(Cow::Borrowed(
-                "Create a snapshot of the boot disk before deletion for recovery",
-            )),
-            justification: Some(Cow::Borrowed(
-                "VM deletion is permanent. Unless you kept the boot disk, the instance and its local state are gone.",
-            )),
-            source: PatternSource::Builtin,
-            suppressed_by: &[],
-            match_examples: &["gcloud compute instances delete my-vm --zone us-east1-b"],
-            not_match_examples: &["gcloud compute instances list"],
-        },
-        PrefixRule {
-            id: Cow::Borrowed("CL-008"),
-            category: Category::Cloud,
-            pattern: vec![s("az"), s("vm"), s("delete")],
-            risk: RiskLevel::Danger,
-            description: Cow::Borrowed(
-                "az vm delete — permanently deletes an Azure virtual machine",
-            ),
-            safe_alt: Some(Cow::Borrowed(
-                "Deallocate first: 'az vm deallocate' and capture an image before deleting",
-            )),
-            justification: Some(Cow::Borrowed(
-                "Azure VM deletion removes the VM. Attached disks may persist, but the VM configuration is lost.",
-            )),
-            source: PatternSource::Builtin,
-            suppressed_by: &[],
-            match_examples: &["az vm delete --name myvm --resource-group rg1 --yes"],
-            not_match_examples: &["az vm list"],
-        },
-        PrefixRule {
-            id: Cow::Borrowed("CL-009"),
-            category: Category::Cloud,
-            pattern: vec![
-                s("aws"),
-                s("iam"),
-                a(&[
-                    "delete-role",
-                    "delete-policy",
-                    "delete-user",
-                    "delete-group",
-                ]),
-            ],
-            risk: RiskLevel::Warn,
-            description: Cow::Borrowed(
-                "aws iam delete — removes IAM identity or policy; can break permissions for dependent services",
-            ),
-            safe_alt: Some(Cow::Borrowed(
-                "Detach all policies and verify no services depend on the role before deleting",
-            )),
-            justification: Some(Cow::Borrowed(
-                "Deleting IAM roles or policies can break running services and pipelines that depend on them. Audit dependencies first.",
-            )),
-            source: PatternSource::Builtin,
-            suppressed_by: &[],
-            match_examples: &[
-                "aws iam delete-role my-service-role",
-                "aws iam delete-policy my-policy",
-                "aws iam delete-user my-user",
-                "aws iam delete-group my-group",
-            ],
-            not_match_examples: &["aws iam list-roles"],
-        },
-        PrefixRule {
-            id: Cow::Borrowed("CL-010"),
-            category: Category::Cloud,
-            pattern: vec![s("kubectl"), s("delete"), s("namespace")],
-            risk: RiskLevel::Danger,
-            description: Cow::Borrowed(
-                "kubectl delete namespace — deletes a Kubernetes namespace and every resource inside it",
-            ),
-            safe_alt: Some(Cow::Borrowed(
-                "List all resources in the namespace first: 'kubectl get all -n <ns>'",
-            )),
-            justification: Some(Cow::Borrowed(
-                "Deletes every resource in the namespace, including secrets, config maps, and potentially persistent volumes.",
-            )),
-            source: PatternSource::Builtin,
-            suppressed_by: &[],
-            match_examples: &["kubectl delete namespace staging"],
-            not_match_examples: &["kubectl get namespace staging"],
-        },
-        PrefixRule {
-            id: Cow::Borrowed("CL-011"),
-            category: Category::Cloud,
-            pattern: vec![
-                s("aws"),
-                any_star(),
-                s("s3"),
-                s("rb"),
-                any_star(),
-                s("--force"),
-            ],
-            risk: RiskLevel::Danger,
-            description: Cow::Borrowed(
-                "aws s3 rb --force — deletes an S3 bucket and every object in it, bypassing the non-empty guard",
-            ),
-            safe_alt: Some(Cow::Borrowed(
-                "List the bucket first: 'aws s3 ls s3://<bucket>' and enable versioning before force-removing",
-            )),
-            justification: Some(Cow::Borrowed(
-                "The --force flag empties and removes the bucket in one step. Deletion is permanent unless versioning is enabled; there is no trash or undo.",
-            )),
-            source: PatternSource::Builtin,
-            suppressed_by: &[],
-            match_examples: &[
-                "aws s3 rb s3://my-bucket --force",
-                "aws --profile prod s3 rb s3://my-bucket --force",
-            ],
-            not_match_examples: &["aws s3 rb s3://my-bucket"],
-        },
-        PrefixRule {
-            id: Cow::Borrowed("CL-012"),
-            category: Category::Cloud,
-            pattern: vec![
-                s("aws"),
-                any_star(),
-                s("s3"),
-                s("sync"),
-                any_star(),
-                s("--delete"),
-            ],
-            risk: RiskLevel::Warn,
-            description: Cow::Borrowed(
-                "aws s3 sync --delete — removes destination objects that are absent from the source, deleting remote data",
-            ),
-            safe_alt: Some(Cow::Borrowed(
-                "Dry-run first: 'aws s3 sync … --delete --dryrun' and enable bucket versioning before syncing",
-            )),
-            justification: Some(Cow::Borrowed(
-                "With --delete, files missing from the source are deleted from the destination. A wrong source path can wipe the target; versioning is your only undo.",
-            )),
-            source: PatternSource::Builtin,
-            suppressed_by: &[],
-            match_examples: &[
-                "aws s3 sync ./dist s3://my-bucket --delete",
-                "aws --region us-east-1 s3 sync ./dist s3://my-bucket --delete",
-            ],
-            not_match_examples: &["aws s3 sync ./dist s3://my-bucket"],
-        },
-        PrefixRule {
-            id: Cow::Borrowed("CL-013"),
-            category: Category::Cloud,
-            pattern: vec![
-                s("gsutil"),
-                any_star(),
-                s("rm"),
-                any_star(),
-                a(&["-r", "-R", "--recursive"]),
-            ],
-            risk: RiskLevel::Danger,
-            description: Cow::Borrowed(
-                "gsutil rm -r — recursively deletes all objects under a Cloud Storage prefix (GCS twin of aws s3 rm --recursive)",
-            ),
-            safe_alt: Some(Cow::Borrowed(
-                "List objects first: 'gsutil ls gs://<bucket>/<prefix>' and enable object versioning before recursive deletes",
-            )),
-            justification: Some(Cow::Borrowed(
-                "Recursive deletion in GCS is fast and permanent unless object versioning is enabled. There is no trash or undo.",
-            )),
-            source: PatternSource::Builtin,
-            suppressed_by: &[],
-            match_examples: &[
-                "gsutil rm -r gs://my-bucket/data",
-                "gsutil -m rm -r gs://my-bucket/data",
-                "gsutil rm -R gs://my-bucket/data",
-            ],
-            not_match_examples: &["gsutil rm gs://my-bucket/file.txt"],
-        },
-        PrefixRule {
-            id: Cow::Borrowed("CL-014"),
-            category: Category::Cloud,
-            pattern: vec![
-                s("gcloud"),
-                any_star(),
-                s("storage"),
-                s("rm"),
-                any_star(),
-                a(&["-r", "-R", "--recursive"]),
-            ],
-            risk: RiskLevel::Danger,
-            description: Cow::Borrowed(
-                "gcloud storage rm --recursive — recursively deletes Cloud Storage objects or buckets",
-            ),
-            safe_alt: Some(Cow::Borrowed(
-                "List objects first: 'gcloud storage ls gs://<bucket>/<prefix>' and enable object versioning before recursive deletes",
-            )),
-            justification: Some(Cow::Borrowed(
-                "Recursive Cloud Storage deletion can remove all objects under a prefix and may delete the bucket when aimed at a bucket URL. Versioning is the primary recovery path.",
-            )),
-            source: PatternSource::Builtin,
-            suppressed_by: &[],
-            match_examples: &[
-                "gcloud storage rm -r gs://my-bucket/data",
-                "gcloud storage rm --recursive gs://my-bucket",
-                "gcloud --project prod storage rm gs://my-bucket --recursive",
-            ],
-            not_match_examples: &["gcloud storage rm gs://my-bucket/file.txt"],
         },
     ]
 }

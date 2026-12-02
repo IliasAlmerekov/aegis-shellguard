@@ -80,42 +80,9 @@ fn uninstall(args: &crate::UninstallArgs) -> Result<String, InstallError> {
             "Delete the file by hand, then rerun `aegis uninstall`.",
         )?;
     }
-    let mut settings = Vec::new();
-    for relative in [".claude/settings.json", ".codex/hooks.json"] {
-        let path = home.join(relative);
-        if path.try_exists().map_err(InstallError::Os)? {
-            let mut value = super::load_settings(&path)?;
-            if prune_registrations(&mut value)? {
-                reject_symlinks(
-                    &path,
-                    "Remove the Aegis hook entries from it by hand, then rerun `aegis uninstall`.",
-                )?;
-                settings.push((path, value));
-            }
-        }
-    }
-    let mut shell_files = Vec::new();
-    for path in &rc_paths {
-        let Some(content) = read_optional(path)? else {
-            continue;
-        };
-        if has_managed_block(&content)? {
-            reject_symlinks(
-                path,
-                "Remove the aegis shell setup block from it by hand, then rerun `aegis uninstall`.",
-            )?;
-            shell_files.push((path.clone(), strip_managed_blocks(&content)));
-        }
-    }
-    for (path, value) in settings {
-        let content =
-            serde_json::to_string_pretty(&value).map_err(|source| InstallError::SerializeJson {
-                action: "cannot serialize",
-                path: path.clone(),
-                source,
-            })?;
-        write_existing_file(&path, &format!("{content}\n"))?;
-    }
+    let settings = plan_settings(&home)?;
+    let shell_files = plan_shell_files(&rc_paths)?;
+    write_settings(settings)?;
     let shell_message = if shell_files.is_empty() {
         format!(
             "No managed shell block found in {}.",
@@ -133,20 +100,7 @@ fn uninstall(args: &crate::UninstallArgs) -> Result<String, InstallError> {
     for path in payloads {
         remove_if_present(&path).map_err(InstallError::io("cannot remove", &path))?;
     }
-    let data_message = if args.purge_data {
-        match fs::remove_dir_all(&data) {
-            Ok(()) => format!("Removed data directory {}.", data.display()),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                format!("No data directory at {}.", data.display())
-            }
-            Err(error) => return Err(InstallError::io("cannot purge", &data)(error)),
-        }
-    } else {
-        format!(
-            "Data kept at {} if present. Use --purge-data to delete audit logs, snapshots, and update state.",
-            data.display()
-        )
-    };
+    let data_message = purge_or_keep_data(&data, args.purge_data)?;
     let codex_message = if codex_hooks_feature_enabled(&home.join(".codex/config.toml")) {
         "\nCodex features.hooks stays enabled in ~/.codex/config.toml; turn it off there if no other hook needs it."
     } else {
@@ -171,6 +125,71 @@ fn uninstall(args: &crate::UninstallArgs) -> Result<String, InstallError> {
         binary.display(),
         removal_command(channel, &binary)
     ))
+}
+
+fn plan_settings(home: &Path) -> Result<Vec<(PathBuf, Value)>, InstallError> {
+    let mut settings = Vec::new();
+    for relative in [".claude/settings.json", ".codex/hooks.json"] {
+        let path = home.join(relative);
+        if path.try_exists().map_err(InstallError::Os)? {
+            let mut value = super::load_settings(&path)?;
+            if prune_registrations(&mut value)? {
+                reject_symlinks(
+                    &path,
+                    "Remove the Aegis hook entries from it by hand, then rerun `aegis uninstall`.",
+                )?;
+                settings.push((path, value));
+            }
+        }
+    }
+    Ok(settings)
+}
+
+fn plan_shell_files(rc_paths: &[PathBuf]) -> Result<Vec<(PathBuf, String)>, InstallError> {
+    let mut shell_files = Vec::new();
+    for path in rc_paths {
+        let Some(content) = read_optional(path)? else {
+            continue;
+        };
+        if has_managed_block(&content)? {
+            reject_symlinks(
+                path,
+                "Remove the aegis shell setup block from it by hand, then rerun `aegis uninstall`.",
+            )?;
+            shell_files.push((path.clone(), strip_managed_blocks(&content)));
+        }
+    }
+    Ok(shell_files)
+}
+
+fn write_settings(settings: Vec<(PathBuf, Value)>) -> Result<(), InstallError> {
+    for (path, value) in settings {
+        let content =
+            serde_json::to_string_pretty(&value).map_err(|source| InstallError::SerializeJson {
+                action: "cannot serialize",
+                path: path.clone(),
+                source,
+            })?;
+        write_existing_file(&path, &format!("{content}\n"))?;
+    }
+    Ok(())
+}
+
+fn purge_or_keep_data(data: &Path, purge_data: bool) -> Result<String, InstallError> {
+    if purge_data {
+        match fs::remove_dir_all(data) {
+            Ok(()) => Ok(format!("Removed data directory {}.", data.display())),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                Ok(format!("No data directory at {}.", data.display()))
+            }
+            Err(error) => Err(InstallError::io("cannot purge", data)(error)),
+        }
+    } else {
+        Ok(format!(
+            "Data kept at {} if present. Use --purge-data to delete audit logs, snapshots, and update state.",
+            data.display()
+        ))
+    }
 }
 
 fn codex_hooks_feature_enabled(config: &Path) -> bool {

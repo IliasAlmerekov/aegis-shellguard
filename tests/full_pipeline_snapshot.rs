@@ -8,11 +8,23 @@ mod support;
 
 use std::fs;
 use std::io::Write;
+use std::path::Path;
 use std::process::Stdio;
 
 use tempfile::TempDir;
 
 use support::*;
+
+fn run_git_commit(workspace: &Path, args: &[&str]) {
+    let mut full = vec![
+        "-c",
+        "user.email=test@aegis.dev",
+        "-c",
+        "user.name=Aegis Test",
+    ];
+    full.extend_from_slice(args);
+    run_git(workspace, &full);
+}
 
 #[test]
 fn snapshot_registry_git_flag_false_skips_plugin_and_audit() {
@@ -316,19 +328,7 @@ reason = "strict override allowlist"
     .unwrap();
 
     run_git(workspace.path(), &["init"]);
-    run_git(
-        workspace.path(),
-        &[
-            "-c",
-            "user.email=test@aegis.dev",
-            "-c",
-            "user.name=Aegis Test",
-            "commit",
-            "--allow-empty",
-            "-m",
-            "init",
-        ],
-    );
+    run_git_commit(workspace.path(), &["commit", "--allow-empty", "-m", "init"]);
     fs::write(workspace.path().join("dirty.txt"), "needs snapshot\n").unwrap();
 
     let path = format!(
@@ -400,33 +400,10 @@ reason = "rollback test allowlist"
     .unwrap();
 
     run_git(workspace.path(), &["init"]);
-    run_git(
-        workspace.path(),
-        &[
-            "-c",
-            "user.email=test@aegis.dev",
-            "-c",
-            "user.name=Aegis Test",
-            "commit",
-            "--allow-empty",
-            "-m",
-            "init",
-        ],
-    );
+    run_git_commit(workspace.path(), &["commit", "--allow-empty", "-m", "init"]);
     fs::write(workspace.path().join("tracked.txt"), "original\n").unwrap();
     run_git(workspace.path(), &["add", "tracked.txt"]);
-    run_git(
-        workspace.path(),
-        &[
-            "-c",
-            "user.email=test@aegis.dev",
-            "-c",
-            "user.name=Aegis Test",
-            "commit",
-            "-m",
-            "add tracked file",
-        ],
-    );
+    run_git_commit(workspace.path(), &["commit", "-m", "add tracked file"]);
 
     fs::write(workspace.path().join("tracked.txt"), "needs rollback\n").unwrap();
 

@@ -6,7 +6,7 @@ use crossterm::{
 };
 
 use aegis_explanation::{CommandExplanation, GitTargetExplanation, PolicyRationale};
-use aegis_types::{Assessment, MatchEvidence, RiskLevel, SnapshotRecord};
+use aegis_types::{Assessment, MatchEvidence, MatchResult, RiskLevel, SnapshotRecord};
 
 use super::shared::{
     PromptDecision, confirmation_reason_text, decision_source_label, pattern_source_label,
@@ -56,78 +56,7 @@ pub(super) fn render_dialog<W: Write>(
     if !assessment.matched.is_empty() {
         let _ = queue!(out, Print("\n  Matched rules:\n"));
         for m in &assessment.matched {
-            let source_label = pattern_source_label(m.pattern.source);
-            let role = if m.pattern.risk == assessment.risk {
-                "decisive"
-            } else {
-                "detail"
-            };
-            let _ = queue!(
-                out,
-                SetForegroundColor(color),
-                Print(format!(
-                    "    [{}] {role} | {:?} | {}",
-                    m.pattern.id, m.pattern.category, m.pattern.description
-                )),
-                ResetColor,
-            );
-            if let Some(alt) = &m.pattern.safe_alt {
-                let _ = queue!(
-                    out,
-                    SetForegroundColor(Color::Green),
-                    Print(format!("  ->  safe alternative: {alt}")),
-                    ResetColor,
-                );
-            }
-            if let Some(justification) = &m.pattern.justification {
-                let _ = queue!(
-                    out,
-                    SetForegroundColor(Color::DarkGrey),
-                    Print(format!("\n         {}", justification)),
-                    ResetColor,
-                );
-            }
-            match &m.evidence {
-                MatchEvidence::LanguageRule {
-                    operation,
-                    provenance,
-                    ..
-                } => {
-                    let language = provenance.language.as_deref().unwrap_or("unknown");
-                    let location = provenance.span.map_or_else(
-                        || "unknown".to_string(),
-                        |span| {
-                            format!(
-                                "{}:{} (bytes {}..{})",
-                                span.line, span.column, span.byte_start, span.byte_end
-                            )
-                        },
-                    );
-                    let _ = queue!(
-                        out,
-                        SetForegroundColor(Color::DarkGrey),
-                        Print(format!(
-                            "\n         evidence: operation={:?} language={language} \
-                             origin={:?} location={location} certainty={:?}",
-                            operation.kind, provenance.source_origin, operation.certainty
-                        )),
-                        ResetColor,
-                        Print("\n"),
-                    );
-                }
-                _ => {
-                    let _ = queue!(
-                        out,
-                        SetForegroundColor(Color::DarkGrey),
-                        Print(format!(
-                            "\n         matched: {:?}  source: {}",
-                            m.matched_text, source_label
-                        )),
-                        ResetColor,
-                        Print("\n"),
-                    );
-                }
-            }
+            print_matched_rule(m, assessment.risk, color, out);
         }
 
         let decision_label = decision_source_label(assessment.decision_source());
@@ -137,6 +66,103 @@ pub(super) fn render_dialog<W: Write>(
         );
     }
 
+    print_git_targets(explanation, out);
+
+    if let Some(disclosure) = &explanation.context.no_rollback_disclosure {
+        let _ = queue!(
+            out,
+            SetForegroundColor(Color::Red),
+            Print(format!("\n  {disclosure}\n")),
+            ResetColor
+        );
+    }
+
+    print_snapshots(snapshots, out);
+
+    let _ = out.flush();
+}
+
+fn print_matched_rule<W: Write>(
+    m: &MatchResult,
+    assessment_risk: RiskLevel,
+    color: Color,
+    out: &mut W,
+) {
+    let source_label = pattern_source_label(m.pattern.source);
+    let role = if m.pattern.risk == assessment_risk {
+        "decisive"
+    } else {
+        "detail"
+    };
+    let _ = queue!(
+        out,
+        SetForegroundColor(color),
+        Print(format!(
+            "    [{}] {role} | {:?} | {}",
+            m.pattern.id, m.pattern.category, m.pattern.description
+        )),
+        ResetColor,
+    );
+    if let Some(alt) = &m.pattern.safe_alt {
+        let _ = queue!(
+            out,
+            SetForegroundColor(Color::Green),
+            Print(format!("  ->  safe alternative: {alt}")),
+            ResetColor,
+        );
+    }
+    if let Some(justification) = &m.pattern.justification {
+        let _ = queue!(
+            out,
+            SetForegroundColor(Color::DarkGrey),
+            Print(format!("\n         {}", justification)),
+            ResetColor,
+        );
+    }
+    match &m.evidence {
+        MatchEvidence::LanguageRule {
+            operation,
+            provenance,
+            ..
+        } => {
+            let language = provenance.language.as_deref().unwrap_or("unknown");
+            let location = provenance.span.map_or_else(
+                || "unknown".to_string(),
+                |span| {
+                    format!(
+                        "{}:{} (bytes {}..{})",
+                        span.line, span.column, span.byte_start, span.byte_end
+                    )
+                },
+            );
+            let _ = queue!(
+                out,
+                SetForegroundColor(Color::DarkGrey),
+                Print(format!(
+                    "\n         evidence: operation={:?} language={language} \
+                         origin={:?} location={location} certainty={:?}",
+                    operation.kind, provenance.source_origin, operation.certainty
+                )),
+                ResetColor,
+                Print("\n"),
+            );
+        }
+        _ => {
+            let _ = queue!(
+                out,
+                SetForegroundColor(Color::DarkGrey),
+                Print(format!(
+                    "\n         matched: {:?}  source: {}",
+                    m.matched_text, source_label
+                )),
+                ResetColor,
+                Print("\n"),
+            );
+        }
+    }
+}
+
+fn print_git_targets<W: Write>(explanation: &CommandExplanation, out: &mut W) {
     for target in &explanation.context.git_targets {
         match target {
             GitTargetExplanation::Resolved { path } => {
@@ -159,16 +185,9 @@ pub(super) fn render_dialog<W: Write>(
             }
         }
     }
+}
 
-    if let Some(disclosure) = &explanation.context.no_rollback_disclosure {
-        let _ = queue!(
-            out,
-            SetForegroundColor(Color::Red),
-            Print(format!("\n  {disclosure}\n")),
-            ResetColor
-        );
-    }
-
+fn print_snapshots<W: Write>(snapshots: &[SnapshotRecord], out: &mut W) {
     if !snapshots.is_empty() {
         let _ = queue!(out, Print("\n  Snapshots created:\n"));
         for s in snapshots {
@@ -180,8 +199,6 @@ pub(super) fn render_dialog<W: Write>(
             );
         }
     }
-
-    let _ = out.flush();
 }
 
 pub(super) fn prompt_danger_with_always<R: BufRead, W: Write>(

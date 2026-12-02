@@ -198,10 +198,19 @@ mod tests {
         }
     }
 
+    fn s(v: &str) -> String {
+        v.to_string()
+    }
+
+    fn assert_messages(cases: Vec<(SnapshotError, &str)>) {
+        for (error, expected) in cases {
+            assert_eq!(error.to_string(), expected);
+        }
+    }
+
     #[test]
     fn grouped_variants_render_the_messages_of_the_strings_they_replace() {
-        let s = |v: &str| v.to_string();
-        let cases: Vec<(SnapshotError, &str)> = vec![
+        assert_messages(vec![
             (
                 SnapshotError::CommandFailed {
                     command: s("pg_dump"),
@@ -255,6 +264,12 @@ mod tests {
                 },
                 "snapshot error: manifest bundle root is required",
             ),
+        ]);
+    }
+
+    #[test]
+    fn grouped_variants_render_the_remaining_replaced_messages() {
+        assert_messages(vec![
             (
                 SnapshotError::RequiredWhen {
                     subject: "manifest target.db",
@@ -304,10 +319,7 @@ mod tests {
                 SnapshotError::ParkedStashDisappeared { hash: s("abc") },
                 "snapshot error: stash entry disappeared while parking current work; parked work was retained and rollback stopped for hash abc",
             ),
-        ];
-        for (error, expected) in cases {
-            assert_eq!(error.to_string(), expected);
-        }
+        ]);
     }
 
     #[test]

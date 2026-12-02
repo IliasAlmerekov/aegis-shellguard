@@ -48,6 +48,21 @@ fn decode_adapter_result_recovers_the_hand_derived_bytes() {
     );
 }
 
+fn plain_operation(
+    kind: OperationKind,
+    certainty: OperandCertainty,
+    span: ByteSpan,
+    payload: Option<NestedTarget>,
+) -> DetectedOperation {
+    DetectedOperation {
+        kind,
+        modifiers: OperationModifiers::default(),
+        certainty,
+        span,
+        payload,
+    }
+}
+
 fn vocabulary_result() -> AdapterResult {
     let span = ByteSpan {
         line: 1,
@@ -71,6 +86,7 @@ fn vocabulary_result() -> AdapterResult {
         source: "rm x".to_string(),
         span: payload_span,
     });
+    let known = OperandCertainty::Known;
     AdapterResult {
         parse_errors: 2,
         degradation: None,
@@ -82,7 +98,7 @@ fn vocabulary_result() -> AdapterResult {
                     forced: true,
                     destructive_mode: false,
                 },
-                certainty: OperandCertainty::Known,
+                certainty: known,
                 span,
                 payload: None,
             },
@@ -97,62 +113,24 @@ fn vocabulary_result() -> AdapterResult {
                 span,
                 payload: None,
             },
-            DetectedOperation {
-                kind: OperationKind::PermissionOrOwnershipChange,
-                modifiers: OperationModifiers::default(),
-                certainty: OperandCertainty::Dynamic,
+            plain_operation(
+                OperationKind::PermissionOrOwnershipChange,
+                OperandCertainty::Dynamic,
                 span,
-                payload: None,
-            },
-            DetectedOperation {
-                kind: OperationKind::DeviceOrCriticalWrite,
-                modifiers: OperationModifiers::default(),
-                certainty: OperandCertainty::Known,
+                None,
+            ),
+            plain_operation(OperationKind::DeviceOrCriticalWrite, known, span, None),
+            plain_operation(OperationKind::DatabaseDestructive, known, span, None),
+            plain_operation(OperationKind::CodeExecution, known, span, py_payload),
+            plain_operation(
+                OperationKind::CodeExecution,
+                OperandCertainty::Dynamic,
                 span,
-                payload: None,
-            },
-            DetectedOperation {
-                kind: OperationKind::DatabaseDestructive,
-                modifiers: OperationModifiers::default(),
-                certainty: OperandCertainty::Known,
-                span,
-                payload: None,
-            },
-            DetectedOperation {
-                kind: OperationKind::CodeExecution,
-                modifiers: OperationModifiers::default(),
-                certainty: OperandCertainty::Known,
-                span,
-                payload: py_payload.clone(),
-            },
-            DetectedOperation {
-                kind: OperationKind::CodeExecution,
-                modifiers: OperationModifiers::default(),
-                certainty: OperandCertainty::Dynamic,
-                span,
-                payload: None,
-            },
-            DetectedOperation {
-                kind: OperationKind::CloudDestructive,
-                modifiers: OperationModifiers::default(),
-                certainty: OperandCertainty::Known,
-                span,
-                payload: None,
-            },
-            DetectedOperation {
-                kind: OperationKind::ContainerDestructive,
-                modifiers: OperationModifiers::default(),
-                certainty: OperandCertainty::Known,
-                span,
-                payload: None,
-            },
-            DetectedOperation {
-                kind: OperationKind::PackageDestructive,
-                modifiers: OperationModifiers::default(),
-                certainty: OperandCertainty::Known,
-                span,
-                payload: bash_payload.clone(),
-            },
+                None,
+            ),
+            plain_operation(OperationKind::CloudDestructive, known, span, None),
+            plain_operation(OperationKind::ContainerDestructive, known, span, None),
+            plain_operation(OperationKind::PackageDestructive, known, span, bash_payload),
         ],
     }
 }

@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use aegis_types::{
     AnalysisProvenance, Category, DetectedOperation, DetectionSource, HighlightRange,
-    LANGUAGE_AWARE_MATCH_LABEL, MatchEvidence, MatchResult, OperationKind, Pattern, PatternSource,
-    RiskLevel,
+    LANGUAGE_AWARE_MATCH_LABEL, MatchEvidence, MatchResult, OperationKind, OperationModifiers,
+    Pattern, PatternSource, RiskLevel,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,61 +21,8 @@ fn classify(op: &DetectedOperation) -> Classification {
     let mods = op.modifiers;
 
     match kind {
-        OperationKind::FilesystemDelete => {
-            let (rule_id, risk, description, safe_alt) = if mods.recursive && mods.forced {
-                (
-                    "LANG-FS-DEL-RF",
-                    RiskLevel::Danger,
-                    "Recursive, forced filesystem deletion detected in source",
-                    Some("Remove a specific path with a bounded, non-recursive call"),
-                )
-            } else if mods.recursive {
-                (
-                    "LANG-FS-DEL-R",
-                    RiskLevel::Danger,
-                    "Recursive filesystem deletion detected in source",
-                    Some("Remove a specific path with a bounded, non-recursive call"),
-                )
-            } else if mods.forced {
-                (
-                    "LANG-FS-DEL-F",
-                    RiskLevel::Warn,
-                    "Forced filesystem deletion detected in source",
-                    Some("Remove the path without --force and confirm the target first"),
-                )
-            } else {
-                (
-                    "LANG-FS-DEL",
-                    RiskLevel::Warn,
-                    "Filesystem deletion detected in source",
-                    Some("Confirm the exact path before deleting"),
-                )
-            };
-            Classification {
-                category: Category::Filesystem,
-                risk,
-                rule_id,
-                description,
-                safe_alt,
-            }
-        }
-        OperationKind::FilesystemOverwrite => {
-            let (rule_id, description) = if mods.destructive_mode {
-                (
-                    "LANG-FS-OVR-W",
-                    "Destructive-mode file overwrite or truncation detected in source",
-                )
-            } else {
-                ("LANG-FS-OVR", "File overwrite detected in source")
-            };
-            Classification {
-                category: Category::Filesystem,
-                risk: RiskLevel::Warn,
-                rule_id,
-                description,
-                safe_alt: Some("Write to a new path or back up the existing file first"),
-            }
-        }
+        OperationKind::FilesystemDelete => classify_fs_delete(mods),
+        OperationKind::FilesystemOverwrite => classify_fs_overwrite(mods),
         OperationKind::PermissionOrOwnershipChange => Classification {
             category: Category::Filesystem,
             risk: RiskLevel::Danger,
@@ -125,6 +72,63 @@ fn classify(op: &DetectedOperation) -> Classification {
             description: "Process, shell, or eval execution sink detected in source",
             safe_alt: Some("Run a known, bounded command instead of arbitrary code"),
         },
+    }
+}
+
+fn classify_fs_delete(mods: OperationModifiers) -> Classification {
+    let (rule_id, risk, description, safe_alt) = if mods.recursive && mods.forced {
+        (
+            "LANG-FS-DEL-RF",
+            RiskLevel::Danger,
+            "Recursive, forced filesystem deletion detected in source",
+            Some("Remove a specific path with a bounded, non-recursive call"),
+        )
+    } else if mods.recursive {
+        (
+            "LANG-FS-DEL-R",
+            RiskLevel::Danger,
+            "Recursive filesystem deletion detected in source",
+            Some("Remove a specific path with a bounded, non-recursive call"),
+        )
+    } else if mods.forced {
+        (
+            "LANG-FS-DEL-F",
+            RiskLevel::Warn,
+            "Forced filesystem deletion detected in source",
+            Some("Remove the path without --force and confirm the target first"),
+        )
+    } else {
+        (
+            "LANG-FS-DEL",
+            RiskLevel::Warn,
+            "Filesystem deletion detected in source",
+            Some("Confirm the exact path before deleting"),
+        )
+    };
+    Classification {
+        category: Category::Filesystem,
+        risk,
+        rule_id,
+        description,
+        safe_alt,
+    }
+}
+
+fn classify_fs_overwrite(mods: OperationModifiers) -> Classification {
+    let (rule_id, description) = if mods.destructive_mode {
+        (
+            "LANG-FS-OVR-W",
+            "Destructive-mode file overwrite or truncation detected in source",
+        )
+    } else {
+        ("LANG-FS-OVR", "File overwrite detected in source")
+    };
+    Classification {
+        category: Category::Filesystem,
+        risk: RiskLevel::Warn,
+        rule_id,
+        description,
+        safe_alt: Some("Write to a new path or back up the existing file first"),
     }
 }
 
