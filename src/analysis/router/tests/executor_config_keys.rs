@@ -3,15 +3,15 @@ use super::*;
 #[test]
 fn git_dash_c_new_top_level_executor_keys_running_a_script_are_routed() {
     for command in [
-        r#"git -c diff.external='python3 ./evil.py' diff"#,
-        r#"git -c credential.helper='python3 ./evil.py' fetch"#,
-        r#"git -c core.fsmonitor='python3 ./evil.py' status"#,
-        r#"git -c sequence.editor='python3 ./evil.py' rebase -i HEAD~3"#,
-        r#"git -c gpg.program='python3 ./evil.py' commit -S"#,
-        r#"git -c core.askPass='python3 ./evil.py' fetch"#,
-        r#"git -c core.gitProxy='python3 ./evil.py' fetch"#,
-        r#"git -c uploadpack.packObjectsHook='python3 ./evil.py' upload-pack ."#,
-        r#"git -c sendemail.sendmailcmd='python3 ./evil.py' send-email x"#,
+        r"git -c diff.external='python3 ./evil.py' diff",
+        r"git -c credential.helper='python3 ./evil.py' fetch",
+        r"git -c core.fsmonitor='python3 ./evil.py' status",
+        r"git -c sequence.editor='python3 ./evil.py' rebase -i HEAD~3",
+        r"git -c gpg.program='python3 ./evil.py' commit -S",
+        r"git -c core.askPass='python3 ./evil.py' fetch",
+        r"git -c core.gitProxy='python3 ./evil.py' fetch",
+        r"git -c uploadpack.packObjectsHook='python3 ./evil.py' upload-pack .",
+        r"git -c sendemail.sendmailcmd='python3 ./evil.py' send-email x",
     ] {
         assert_eq!(route(command, &[]), vec![unresolved_dynamic()], "{command}");
     }
@@ -20,8 +20,8 @@ fn git_dash_c_new_top_level_executor_keys_running_a_script_are_routed() {
 #[test]
 fn git_dash_c_executor_key_behind_a_leading_git_global_option_is_still_routed() {
     for command in [
-        r#"git -C . -c core.pager='python x.py' log"#,
-        r#"git --no-pager -c core.pager='python x.py' log"#,
+        r"git -C . -c core.pager='python x.py' log",
+        r"git --no-pager -c core.pager='python x.py' log",
     ] {
         assert_eq!(route(command, &[]), vec![unresolved_dynamic()], "{command}");
     }
@@ -30,14 +30,14 @@ fn git_dash_c_executor_key_behind_a_leading_git_global_option_is_still_routed() 
 #[test]
 fn git_dash_c_executor_key_families_with_a_user_chosen_middle_segment_are_routed() {
     for command in [
-        r#"git -c gpg.openpgp.program='python3 ./evil.py' commit -S"#,
-        r#"git -c credential.https://example.com.helper='python3 ./evil.py' fetch"#,
-        r#"git -c filter.lfs.clean='python3 ./evil.py' add x"#,
-        r#"git -c filter.lfs.smudge='python3 ./evil.py' add x"#,
-        r#"git -c filter.lfs.process='python3 ./evil.py' add x"#,
-        r#"git -c diff.mydrv.command='python3 ./evil.py' diff"#,
-        r#"git -c diff.mydrv.textconv='python3 ./evil.py' diff"#,
-        r#"git -c merge.mydrv.driver='python3 ./evil.py' merge"#,
+        r"git -c gpg.openpgp.program='python3 ./evil.py' commit -S",
+        r"git -c credential.https://example.com.helper='python3 ./evil.py' fetch",
+        r"git -c filter.lfs.clean='python3 ./evil.py' add x",
+        r"git -c filter.lfs.smudge='python3 ./evil.py' add x",
+        r"git -c filter.lfs.process='python3 ./evil.py' add x",
+        r"git -c diff.mydrv.command='python3 ./evil.py' diff",
+        r"git -c diff.mydrv.textconv='python3 ./evil.py' diff",
+        r"git -c merge.mydrv.driver='python3 ./evil.py' merge",
     ] {
         assert_eq!(route(command, &[]), vec![unresolved_dynamic()], "{command}");
     }
@@ -47,7 +47,7 @@ fn git_dash_c_executor_key_families_with_a_user_chosen_middle_segment_are_routed
 fn config_env_glued_form_resolves_its_named_variable_from_the_assignment_prefix() {
     assert_eq!(
         route(
-            r#"RUNNER='python3 ./evil.py' git --config-env=core.pager=RUNNER -p log"#,
+            r"RUNNER='python3 ./evil.py' git --config-env=core.pager=RUNNER -p log",
             &[]
         ),
         vec![unresolved_dynamic()]
@@ -58,7 +58,7 @@ fn config_env_glued_form_resolves_its_named_variable_from_the_assignment_prefix(
 fn config_env_two_token_form_resolves_its_named_variable_from_the_assignment_prefix() {
     assert_eq!(
         route(
-            r#"RUNNER='python3 ./evil.py' git --config-env core.pager=RUNNER -p log"#,
+            r"RUNNER='python3 ./evil.py' git --config-env core.pager=RUNNER -p log",
             &[]
         ),
         vec![unresolved_dynamic()]
@@ -76,10 +76,7 @@ fn config_env_naming_an_unassigned_variable_fails_closed() {
 #[test]
 fn config_env_resolving_to_a_benign_value_is_not_routed() {
     assert_eq!(
-        route(
-            r#"RUNNER=cat git --config-env=core.pager=RUNNER -p log"#,
-            &[]
-        ),
+        route(r"RUNNER=cat git --config-env=core.pager=RUNNER -p log", &[]),
         Vec::new()
     );
 }
@@ -87,14 +84,14 @@ fn config_env_resolving_to_a_benign_value_is_not_routed() {
 #[test]
 fn new_executor_env_vars_running_a_script_are_routed() {
     for command in [
-        r#"VISUAL='python3 ./evil.py' git commit"#,
-        r#"GIT_ASKPASS='python3 ./evil.py' git fetch"#,
-        r#"SSH_ASKPASS='python3 ./evil.py' git fetch"#,
-        r#"GIT_EXTERNAL_DIFF='python3 ./evil.py' git diff"#,
-        r#"GIT_SEQUENCE_EDITOR='python3 ./evil.py' git rebase -i HEAD~3"#,
-        r#"GIT_SSH='python3 ./evil.py' git fetch"#,
-        r#"GIT_PROXY_COMMAND='python3 ./evil.py' git fetch"#,
-        r#"BROWSER='python3 ./evil.py' git help status"#,
+        r"VISUAL='python3 ./evil.py' git commit",
+        r"GIT_ASKPASS='python3 ./evil.py' git fetch",
+        r"SSH_ASKPASS='python3 ./evil.py' git fetch",
+        r"GIT_EXTERNAL_DIFF='python3 ./evil.py' git diff",
+        r"GIT_SEQUENCE_EDITOR='python3 ./evil.py' git rebase -i HEAD~3",
+        r"GIT_SSH='python3 ./evil.py' git fetch",
+        r"GIT_PROXY_COMMAND='python3 ./evil.py' git fetch",
+        r"BROWSER='python3 ./evil.py' git help status",
     ] {
         assert_eq!(route(command, &[]), vec![unresolved_dynamic()], "{command}");
     }
@@ -103,7 +100,7 @@ fn new_executor_env_vars_running_a_script_are_routed() {
 #[test]
 fn env_launcher_wrapped_pager_assignment_running_a_script_is_routed() {
     assert_eq!(
-        route(r#"env PAGER='python3 ./evil.py' man ls"#, &[]),
+        route(r"env PAGER='python3 ./evil.py' man ls", &[]),
         vec![unresolved_dynamic()]
     );
 }
@@ -111,7 +108,7 @@ fn env_launcher_wrapped_pager_assignment_running_a_script_is_routed() {
 #[test]
 fn env_launcher_with_its_own_flag_before_the_assignment_is_routed() {
     assert_eq!(
-        route(r#"env -i PAGER='python3 ./evil.py' man ls"#, &[]),
+        route(r"env -i PAGER='python3 ./evil.py' man ls", &[]),
         vec![unresolved_dynamic()]
     );
 }
@@ -189,11 +186,11 @@ fn env_launcher_wrapped_plain_assignment_is_not_routed() {
 #[test]
 fn ssh_command_options_running_an_interpreter_are_routed() {
     for command in [
-        r#"ssh -o ProxyCommand='python3 ./evil.py' host"#,
-        r#"ssh -o 'ProxyCommand python3 ./evil.py' host"#,
-        r#"ssh -oProxyCommand='python3 ./evil.py' host"#,
-        r#"ssh -o proxycommand='python3 ./evil.py' host"#,
-        r#"ssh -oLocalCommand='python3 ./evil.py' host"#,
+        r"ssh -o ProxyCommand='python3 ./evil.py' host",
+        r"ssh -o 'ProxyCommand python3 ./evil.py' host",
+        r"ssh -oProxyCommand='python3 ./evil.py' host",
+        r"ssh -o proxycommand='python3 ./evil.py' host",
+        r"ssh -oLocalCommand='python3 ./evil.py' host",
     ] {
         assert_eq!(route(command, &[]), vec![unresolved_dynamic()], "{command}");
     }
@@ -202,9 +199,9 @@ fn ssh_command_options_running_an_interpreter_are_routed() {
 #[test]
 fn scp_and_sftp_command_options_running_an_interpreter_are_routed() {
     for command in [
-        r#"scp -o ProxyCommand='python3 ./evil.py' file host:/tmp"#,
-        r#"scp -o KnownHostsCommand='python3 ./evil.py' file host:/tmp"#,
-        r#"sftp -o ProxyCommand='python3 ./evil.py' host"#,
+        r"scp -o ProxyCommand='python3 ./evil.py' file host:/tmp",
+        r"scp -o KnownHostsCommand='python3 ./evil.py' file host:/tmp",
+        r"sftp -o ProxyCommand='python3 ./evil.py' host",
     ] {
         assert_eq!(route(command, &[]), vec![unresolved_dynamic()], "{command}");
     }
@@ -213,10 +210,10 @@ fn scp_and_sftp_command_options_running_an_interpreter_are_routed() {
 #[test]
 fn ssh_family_command_option_spelling_matrix_is_routed() {
     for command in [
-        r#"ssh -o 'proxycommand python3 ./evil.py' host"#,
-        r#"ssh -o'LocalCommand python3 ./evil.py' host"#,
-        r#"scp -o 'KnownHostsCommand python3 ./evil.py' file host:/tmp"#,
-        r#"sftp -o 'ProxyCommand python3 ./evil.py' host"#,
+        r"ssh -o 'proxycommand python3 ./evil.py' host",
+        r"ssh -o'LocalCommand python3 ./evil.py' host",
+        r"scp -o 'KnownHostsCommand python3 ./evil.py' file host:/tmp",
+        r"sftp -o 'ProxyCommand python3 ./evil.py' host",
     ] {
         assert_eq!(route(command, &[]), vec![unresolved_dynamic()], "{command}");
     }
@@ -225,11 +222,11 @@ fn ssh_family_command_option_spelling_matrix_is_routed() {
 #[test]
 fn ssh_family_command_option_in_a_short_flag_group_is_routed() {
     for command in [
-        r#"ssh -vo 'ProxyCommand python3 ./evil.py' host"#,
-        r#"ssh -vo'ProxyCommand python3 ./evil.py' host"#,
-        r#"ssh -4vo ProxyCommand='python3 ./evil.py' host"#,
-        r#"scp -qo 'ProxyCommand python3 ./evil.py' file host:/tmp"#,
-        r#"sftp -vo 'ProxyCommand python3 ./evil.py' host"#,
+        r"ssh -vo 'ProxyCommand python3 ./evil.py' host",
+        r"ssh -vo'ProxyCommand python3 ./evil.py' host",
+        r"ssh -4vo ProxyCommand='python3 ./evil.py' host",
+        r"scp -qo 'ProxyCommand python3 ./evil.py' file host:/tmp",
+        r"sftp -vo 'ProxyCommand python3 ./evil.py' host",
     ] {
         assert_eq!(route(command, &[]), vec![unresolved_dynamic()], "{command}");
     }
@@ -238,10 +235,10 @@ fn ssh_family_command_option_in_a_short_flag_group_is_routed() {
 #[test]
 fn ssh_command_option_key_ends_at_the_first_space_or_equals() {
     for command in [
-        r#"ssh -o 'ProxyCommand python3 ./evil.py a=b' host"#,
-        r#"ssh -o 'ProxyCommand python3 -c x=1' host"#,
-        r#"ssh -o 'ProxyCommand = python3 ./evil.py' host"#,
-        r#"ssh -o 'ProxyCommand =python3 ./evil.py' host"#,
+        r"ssh -o 'ProxyCommand python3 ./evil.py a=b' host",
+        r"ssh -o 'ProxyCommand python3 -c x=1' host",
+        r"ssh -o 'ProxyCommand = python3 ./evil.py' host",
+        r"ssh -o 'ProxyCommand =python3 ./evil.py' host",
     ] {
         assert_eq!(route(command, &[]), vec![unresolved_dynamic()], "{command}");
     }

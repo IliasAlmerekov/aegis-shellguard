@@ -289,10 +289,7 @@ mod tests {
     fn escape_sbpl_path_escapes_backslash() {
         let path = std::path::Path::new("/tmp/fo\\o");
         let escaped = super::escape_sbpl_path(path).expect("ASCII path must not fail");
-        assert_eq!(
-            escaped, r#"/tmp/fo\\o"#,
-            "backslash must be escaped as \\\\"
-        );
+        assert_eq!(escaped, r"/tmp/fo\\o", "backslash must be escaped as \\\\");
     }
 
     #[cfg(target_os = "macos")]

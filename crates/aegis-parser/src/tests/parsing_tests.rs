@@ -264,7 +264,7 @@ fn top_level_pipelines_splits_command_groups_on_background_ampersand() {
 
 #[test]
 fn top_level_pipelines_ignores_quoted_pipe_characters() {
-    let pipelines = top_level_pipelines(r#"printf 'a|b' | bash"#);
+    let pipelines = top_level_pipelines(r"printf 'a|b' | bash");
 
     assert_eq!(pipelines.len(), 1);
     assert_eq!(

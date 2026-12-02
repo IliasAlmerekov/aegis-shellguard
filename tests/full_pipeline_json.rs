@@ -286,10 +286,10 @@ fn json_output_snapshot_policy_none_disables_snapshot_request_for_danger() {
     write_global_config(home.path(), "snapshot_policy = \"None\"\n");
     fs::write(
         workspace.path().join(".aegis.toml"),
-        r#"
+        r"
 auto_snapshot_git = true
 auto_snapshot_docker = true
-"#,
+",
     )
     .unwrap();
 

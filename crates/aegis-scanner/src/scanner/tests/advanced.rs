@@ -364,7 +364,7 @@ fn nested_execution_recursive_payloads_escalate_to_inner_risk() {
     let s = scanner();
 
     let cases: &[(&str, RiskLevel)] = &[
-        (r#"source <(bash -c 'rm -rf /')"#, RiskLevel::Block),
+        (r"source <(bash -c 'rm -rf /')", RiskLevel::Block),
         (r#"eval "bash -c 'rm -rf /'""#, RiskLevel::Block),
         ("bash <<'EOF'\nbash -c 'rm -rf /'\nEOF", RiskLevel::Block),
         (

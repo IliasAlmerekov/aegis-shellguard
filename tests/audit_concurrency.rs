@@ -24,13 +24,13 @@ fn write_rotation_config(home: &Path, max_file_size_bytes: u64) {
     fs::write(
         config_dir.join("config.toml"),
         format!(
-            r#"
+            r"
 [audit]
 rotation_enabled = true
 max_file_size_bytes = {max_file_size_bytes}
 retention_files = 128
 compress_rotated = false
-"#
+"
         ),
     )
     .unwrap();
@@ -46,13 +46,13 @@ fn write_rotation_config_with_compression(
     fs::write(
         config_dir.join("config.toml"),
         format!(
-            r#"
+            r"
 [audit]
 rotation_enabled = true
 max_file_size_bytes = {max_file_size_bytes}
 retention_files = 128
 compress_rotated = {compress_rotated}
-"#
+"
         ),
     )
     .unwrap();

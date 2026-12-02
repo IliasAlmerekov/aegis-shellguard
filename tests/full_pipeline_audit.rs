@@ -129,13 +129,13 @@ fn audit_rotation_config_rotates_and_audit_command_reads_archives() {
     fs::create_dir_all(&global_dir).unwrap();
     fs::write(
         global_dir.join("config.toml"),
-        r#"
+        r"
 [audit]
 rotation_enabled = true
 max_file_size_bytes = 1
 retention_files = 3
 compress_rotated = false
-"#,
+",
     )
     .unwrap();
 

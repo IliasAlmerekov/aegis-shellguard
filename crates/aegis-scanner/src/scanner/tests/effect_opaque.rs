@@ -127,11 +127,11 @@ fn effect_opaque_script_file_survives_in_a_compound_command() {
 #[test]
 fn inline_flag_after_script_file_still_marks_effect_opaque() {
     let cases = [
-        r#"python ./x.py -c"#,
-        r#"bash ./x.sh -c"#,
-        r#"python3 ./x.py --flag -c"#,
+        r"python ./x.py -c",
+        r"bash ./x.sh -c",
+        r"python3 ./x.py --flag -c",
         r#"sh ./x.sh -c "echo hi""#,
-        r#"node ./x.js -e"#,
+        r"node ./x.js -e",
     ];
     for cmd in cases {
         let assessment = assess(cmd);
@@ -176,10 +176,7 @@ fn value_consuming_option_does_not_spoof_script_file_slot() {
 
 #[test]
 fn value_consuming_option_value_skipped_so_real_script_file_is_detected() {
-    let cases = [
-        r#"python -W ignore ./x.py"#,
-        r#"ruby -r ./lib.rb ./script.rb"#,
-    ];
+    let cases = [r"python -W ignore ./x.py", r"ruby -r ./lib.rb ./script.rb"];
     for cmd in cases {
         let assessment = assess(cmd);
         assert!(
