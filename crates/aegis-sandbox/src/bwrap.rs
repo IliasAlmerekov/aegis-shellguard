@@ -228,16 +228,12 @@ pub(crate) fn wsl1_unavailable() -> bool {
 fn proc_version_indicates_wsl1(proc_version: &str) -> bool {
     let proc_version = proc_version.to_ascii_lowercase();
     let mut remaining = proc_version.as_str();
-    while let Some(marker) = remaining.find("wsl") {
-        let version_start = marker + "wsl".len();
-        let version_digits: String = remaining[version_start..]
-            .chars()
-            .take_while(char::is_ascii_digit)
-            .collect();
+    while let Some((_, after)) = remaining.split_once("wsl") {
+        let version_digits: String = after.chars().take_while(char::is_ascii_digit).collect();
         if let Ok(version) = version_digits.parse::<u32>() {
             return version == 1;
         }
-        remaining = &remaining[version_start..];
+        remaining = after;
     }
     proc_version.contains("microsoft") && !proc_version.contains("microsoft-standard")
 }
@@ -602,5 +598,46 @@ mod tests {
             "--share-net (pos {share_net_pos}) must appear BEFORE --bind /tmp /tmp \
              (pos {bind_pos}). Full args: {args:?}"
         );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn available_bwrap_program_finds_working_bwrap_when_unforced() {
+        assert!(super::available_bwrap_program(&SandboxConfig::default()).is_some());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn production_bwrap_options_are_only_double_dash_flags_excluding_inner_flag() {
+        let options = super::production_bwrap_options();
+        assert!(!options.is_empty());
+        assert!(
+            options
+                .iter()
+                .all(|o| o.to_string_lossy().starts_with("--") && o != crate::INNER_LANDLOCK_FLAG),
+            "{options:?}"
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn find_system_bwrap_in_paths_allows_system_bwrap_when_cwd_is_root() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let fake_bwrap = dir.path().join("bwrap");
+        let options: Vec<String> = super::production_bwrap_options()
+            .into_iter()
+            .map(|o| o.to_string_lossy().into_owned())
+            .collect();
+        let script = format!("#!/bin/sh\nprintf '%s\\n' '{}'\n", options.join(" "));
+        std::fs::write(&fake_bwrap, script).unwrap();
+        std::fs::set_permissions(&fake_bwrap, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let found = find_system_bwrap_in_paths(
+            [dir.path().to_path_buf()],
+            std::path::Path::new("/"),
+        );
+        assert_eq!(found, Some(fake_bwrap.canonicalize().unwrap()));
     }
 }

@@ -206,4 +206,10 @@ mod tests {
         });
         assert_eq!(resolved.paths, vec![base.join("src")]);
     }
+
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[test]
+    fn is_forced_sandbox_unavailable_is_false_by_default() {
+        assert!(!super::is_forced_sandbox_unavailable());
+    }
 }

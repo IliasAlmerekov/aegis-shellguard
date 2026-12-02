@@ -484,4 +484,24 @@ mod tests {
             "add_path_beneath on a non-ruleset fd must fail"
         );
     }
+
+    #[test]
+    fn landlock_abi_access_bitmasks_and_env_limit_match_contract() {
+        use super::syscalls;
+
+        assert_eq!(syscalls::ACCESS_FS_WRITE_FILE, 0x0002);
+        assert_eq!(syscalls::ACCESS_FS_REMOVE_DIR, 0x0010);
+        assert_eq!(syscalls::ACCESS_FS_REMOVE_FILE, 0x0020);
+        assert_eq!(syscalls::ACCESS_FS_MAKE_CHAR, 0x0040);
+        assert_eq!(syscalls::ACCESS_FS_MAKE_DIR, 0x0080);
+        assert_eq!(syscalls::ACCESS_FS_MAKE_REG, 0x0100);
+        assert_eq!(syscalls::ACCESS_FS_MAKE_SOCK, 0x0200);
+        assert_eq!(syscalls::ACCESS_FS_MAKE_FIFO, 0x0400);
+        assert_eq!(syscalls::ACCESS_FS_MAKE_BLOCK, 0x0800);
+        assert_eq!(syscalls::ACCESS_FS_MAKE_SYM, 0x1000);
+        assert_eq!(syscalls::ACCESS_FS_REFER, 0x2000);
+        assert_eq!(syscalls::ACCESS_FS_TRUNCATE, 0x4000);
+        assert_eq!(syscalls::ALL_WRITE_V1, 0x1ff2);
+        assert_eq!(super::MAX_ALLOW_WRITE_ENV_LEN, 131_072);
+    }
 }

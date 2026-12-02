@@ -457,4 +457,86 @@ mod tests {
         let rc = unsafe { libc::fcntl(raw_fd, libc::F_GETFD) };
         assert_eq!(rc, -1, "Drop must close release_fd");
     }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn read_status_from_fd_handles_all_status_bytes_eof_and_bad_fd() {
+        use std::io::Write;
+        use std::os::unix::io::AsRawFd;
+
+        for (byte, expected) in [
+            (b'u', SandboxStatus::Unavailable),
+            (b'n', SandboxStatus::NotAttempted),
+            (b'c', SandboxStatus::NotConfigured),
+        ] {
+            let (reader, mut writer) = std::io::pipe().expect("pipe must succeed");
+            writer.write_all(&[byte]).expect("write must succeed");
+            drop(writer);
+            assert_eq!(
+                read_status_from_fd(reader.as_raw_fd()).expect("read must succeed"),
+                expected
+            );
+        }
+
+        let (reader, writer) = std::io::pipe().expect("pipe must succeed");
+        drop(writer);
+        assert_eq!(
+            read_status_from_fd(reader.as_raw_fd()).expect("eof must succeed"),
+            SandboxStatus::NotAttempted
+        );
+
+        assert!(read_status_from_fd(-1).is_err());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn reported_sandbox_child_release_checks_write_result() {
+        use std::io::Read;
+        use std::os::unix::io::IntoRawFd;
+
+        let (mut reader, writer) = std::io::pipe().expect("pipe must succeed");
+        let child = std::process::Command::new("/bin/true")
+            .spawn()
+            .or_else(|_| std::process::Command::new("/usr/bin/true").spawn())
+            .expect("true must spawn");
+        let reported = ReportedSandboxChild {
+            child: Some(child),
+            status: SandboxStatus::Active,
+            release_fd: Some(writer.into_raw_fd()),
+        };
+        let mut child = reported.release().expect("release with live pipe must succeed");
+        child.wait().expect("true must exit");
+        let mut buf = [0u8; 1];
+        reader.read_exact(&mut buf).expect("release byte must arrive");
+        assert_eq!(buf[0], b'1');
+
+        let child = std::process::Command::new("/bin/true")
+            .spawn()
+            .or_else(|_| std::process::Command::new("/usr/bin/true").spawn())
+            .expect("true must spawn");
+        let mut bad = ReportedSandboxChild {
+            child: Some(child),
+            status: SandboxStatus::Active,
+            release_fd: Some(-1),
+        };
+        let child_handle = bad.child.take();
+        let err = bad.release();
+        if let Some(mut c) = child_handle {
+            c.wait().expect("true must exit");
+        }
+        assert!(err.is_err());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn spawn_and_report_without_status_pipe_returns_active() {
+        let prepared = prepare_for_spawn(&SandboxConfig::default(), OsStr::new("/bin/true"), &[])
+            .expect("prepare_for_spawn must succeed");
+        let reported = prepared
+            .spawn_and_report()
+            .expect("spawn_and_report must succeed");
+        assert_eq!(reported.status(), SandboxStatus::Active);
+        let mut child = reported.release().expect("release must succeed");
+        child.wait().expect("child must exit");
+    }
 }

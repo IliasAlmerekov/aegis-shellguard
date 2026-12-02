@@ -16,9 +16,33 @@ exclude_re = [
     # macOS-only Seatbelt profile builder; macOS CI covers it.
     "replace build_seatbelt_profile",
     # cargo-mutants runs only the mutated package's tests, and only the root
-    # crate's tests reach spawn_and_report (the Landlock wrapper re-execs the
-    # aegis binary).
-    "replace != with == in PreparedSandboxCommand::spawn_and_report",
+    # crate's tests reach the pre_exec dup2 error path in spawn_and_report
+    # (the Landlock wrapper re-execs the aegis binary); the non-Linux twin is
+    # compiled out on Linux.
+    "replace .* in PreparedSandboxCommand::spawn_and_report",
+    "replace PreparedSandboxCommand::spawn_and_report",
+    "delete - in PreparedSandboxCommand::spawn_and_report",
+    # ALL_WRITE_V1 combines disjoint single-bit Landlock ABI flags, where
+    # bitwise `|` and `^` are mathematically equivalent.
+    "crates/aegis-sandbox/src/landlock\\.rs:.*replace \\| with \\^",
+    # memfd_create/write/fchmod syscall wrapper for the embedded bwrap binary:
+    # syscall failure and partial-write branches cannot be triggered on a
+    # healthy Linux kernel, and partial-write arithmetic mutants infinite-loop.
+    "replace .* in extract_embedded_bwrap",
+    # Debian-only sysctl (/proc/sys/kernel/unprivileged_userns_clone) does not
+    # exist on Ubuntu CI runners, so the unwrap_or(true) fallback always runs.
+    "replace sysctl_userns_available",
+    "replace .* in sysctl_userns_available",
+    # Linux Landlock kernel syscall return-code wrappers: host kernel ABI is
+    # fixed on the runner, stdin keeps fd > 0, and restrict_self would confine
+    # the test process (covered by tests/sandbox_ceiling.rs e2e).
+    "replace .* in syscalls::detect_abi",
+    "replace .* in syscalls::create_ruleset",
+    "replace .* in syscalls::restrict_self",
+    "replace landlock_abi",
+    # Inner Landlock wrapper helper reading AEGIS_LANDLOCK_RELEASE_FD; runs
+    # only inside the re-execed wrapper (covered by tests/sandbox_ceiling.rs).
+    "replace .* in wait_for_release",
     # Watch stdout emitter for blocked confinement: the Linux runner always has
     # a working Sandbox; the lifecycle tests in src/watch/sandbox.rs pin which
     # event is emitted.
