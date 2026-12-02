@@ -329,15 +329,27 @@ jobs:
             echo "No Rust change in the diff; nothing to mutate."
             exit 0
           fi
-          args=()
+          # Run one package at a time so package-scoped features only apply to
+          # the crate that defines them (cargo rejects unknown --features on
+          # other packages). cargo-mutants copies the tree without .git by
+          # default, and tests that call `git ls-files` (audit_integrity_wording)
+          # then fail the baseline before any mutant runs.
+          status=0
           for pkg in $PACKAGES; do
-            args+=(--package "$pkg")
+            feat_args=()
+            case "$pkg" in
+              aegis) feat_args=(--features language-analysis) ;;
+              aegis-language) feat_args=(--features grammars) ;;
+            esac
+            mkdir -p "mutants.out/$pkg"
+            if ! cargo mutants --in-diff pr.diff --package "$pkg" "${feat_args[@]}" \
+              --no-shuffle --copy-vcs=true \
+              --shard "$SHARD/4" --sharding round-robin \
+              -o "mutants.out/$pkg"; then
+              status=1
+            fi
           done
-          # cargo-mutants copies the tree without .git by default, and tests
-          # that call `git ls-files` (audit_integrity_wording) then fail the
-          # baseline before any mutant runs.
-          cargo mutants --in-diff pr.diff "${args[@]}" --no-shuffle --copy-vcs=true \
-            --shard "$SHARD/4" --sharding round-robin
+          exit "$status"
 
       - name: Upload mutants.out
         if: always()
