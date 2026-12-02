@@ -311,7 +311,7 @@ fn heredoc_cat_after_a_mid_word_closing_brace_is_not_flagged() {
 }
 
 #[test]
-fn heredoc_cat_after_a_closed_backtick_command_is_flagged() {
+fn heredoc_cat_after_a_group_holding_a_closed_backtick_is_flagged() {
     let cmd = "(echo `echo a`); cat <<'EOF'\nsome text\nEOF";
     let bodies = extract_heredoc_bodies(cmd);
     assert!(bodies[0].is_data_consumer_target);
