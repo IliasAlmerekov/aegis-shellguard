@@ -29,6 +29,21 @@ fn watch_context_fields_round_trip_through_json() {
 }
 
 #[test]
+fn watch_context_returns_the_watch_entry_only_for_watch_entries() {
+    let plain = entry(1, RiskLevel::Safe);
+    let watched = entry(2, RiskLevel::Safe).with_watch_context(
+        Some("claude".to_string()),
+        None,
+        Some("frame-7".to_string()),
+    );
+
+    assert!(plain.watch_context().is_none());
+    let watch = watched.watch_context().unwrap();
+    assert_eq!(watch.source.as_deref(), Some("claude"));
+    assert_eq!(watch.id.as_deref(), Some("frame-7"));
+}
+
+#[test]
 fn watch_context_fields_absent_when_not_set() {
     let entry = AuditEntry::new(
         "ls",
