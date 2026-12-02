@@ -214,7 +214,6 @@ impl<'a> Intake<'a> {
             #[cfg(feature = "language-analysis")]
             origin: match target {
                 RoutedTarget::Inline { .. } => SourceOrigin::Inline,
-                RoutedTarget::Dynamic { .. } => SourceOrigin::Stdin,
                 _ => SourceOrigin::ScriptFile,
             },
             #[cfg(feature = "language-analysis")]

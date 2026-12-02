@@ -141,12 +141,15 @@ impl SupabasePlugin {
     }
 
     fn create_bundle_dir(&self) -> Result<PathBuf> {
-        create_store_dir("supabase", &self.snapshots_dir)?;
-
         let timestamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|duration| duration.as_nanos())
             .unwrap_or(0);
+        self.create_bundle_dir_at(timestamp)
+    }
+
+    fn create_bundle_dir_at(&self, timestamp: u128) -> Result<PathBuf> {
+        create_store_dir("supabase", &self.snapshots_dir)?;
 
         let mut suffix = 0usize;
         loop {

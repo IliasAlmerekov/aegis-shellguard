@@ -19,8 +19,6 @@ pub(super) async fn execute_prepared_and_emit(
     cwd: Option<&std::path::Path>,
     id: Option<String>,
 ) {
-    #[cfg(unix)]
-    use std::os::unix::process::ExitStatusExt;
     use tokio::process::Command;
 
     if let Some(cwd) = cwd {
@@ -109,18 +107,39 @@ pub(super) async fn execute_prepared_and_emit(
     }
 
     let exit_code = match child.wait().await {
-        Ok(status) => status.code().unwrap_or_else(|| {
-            #[cfg(unix)]
-            {
-                128 + status.signal().unwrap_or(0)
-            }
-            #[cfg(not(unix))]
-            {
-                128
-            }
-        }),
+        Ok(status) => exit_code_from_status(status),
         Err(_) => EXIT_INTERNAL,
     };
 
     emit_result_or_exit(id, OutputDecision::Approved, exit_code);
+}
+
+fn exit_code_from_status(status: std::process::ExitStatus) -> i32 {
+    #[cfg(unix)]
+    use std::os::unix::process::ExitStatusExt;
+
+    status.code().unwrap_or_else(|| {
+        #[cfg(unix)]
+        {
+            128 + status.signal().unwrap_or(0)
+        }
+        #[cfg(not(unix))]
+        {
+            128
+        }
+    })
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::exit_code_from_status;
+
+    #[test]
+    fn exit_code_from_status_reports_128_plus_signal_when_killed_by_signal() {
+        let status = std::process::Command::new("/bin/sh")
+            .args(["-c", "kill -15 $$"])
+            .status()
+            .expect("sh must run");
+        assert_eq!(exit_code_from_status(status), 143);
+    }
 }

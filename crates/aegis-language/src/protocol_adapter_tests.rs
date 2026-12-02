@@ -322,3 +322,14 @@ fn decode_adapter_result_rejects_trailing_bytes() {
         "trailing bytes after the declared operations must be rejected"
     );
 }
+
+#[test]
+fn cursor_read_bytes_succeeds_when_buffer_ends_exactly_at_len() {
+    let mut cur = Cursor::new(b"abc");
+    assert_eq!(cur.read_bytes(3, "exact").unwrap(), b"abc");
+    assert!(cur.is_empty());
+    assert_eq!(
+        cur.read_bytes(1, "short"),
+        Err(DecodeError::InvalidPayload("short"))
+    );
+}

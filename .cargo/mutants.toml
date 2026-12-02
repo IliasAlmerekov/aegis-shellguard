@@ -49,6 +49,10 @@ exclude_re = [
     # every matching pipeline; keeping !has_pipeline_chain protects future
     # semantic pipeline rules that lack an AC keyword.
     "crates/aegis-scanner/src/scanner/assessment\\.rs:.*delete ! in Scanner::assess_canonical",
+    # Real shell path only reached when the host lacks a usable sandbox; CI
+    # runners have a working sandbox, and sandbox_unavailable_code_and_message
+    # itself is unit-tested in src/runtime/sandbox.rs (#707/#716).
+    "replace <impl ShellLifecycle for ShellPath<'_, R>>::unavailable_message",
     # Watch stdout emitter for blocked confinement: the Linux runner always has
     # a working Sandbox; the lifecycle tests in src/watch/sandbox.rs pin which
     # event is emitted.
