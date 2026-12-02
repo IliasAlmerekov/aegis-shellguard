@@ -132,14 +132,13 @@ fn exit_code_from_status(status: std::process::ExitStatus) -> i32 {
 
 #[cfg(all(test, unix))]
 mod tests {
+    use std::os::unix::process::ExitStatusExt;
+
     use super::exit_code_from_status;
 
     #[test]
     fn exit_code_from_status_reports_128_plus_signal_when_killed_by_signal() {
-        let status = std::process::Command::new("/bin/sh")
-            .args(["-c", "kill -15 $$"])
-            .status()
-            .expect("sh must run");
+        let status = std::process::ExitStatus::from_raw(15);
         assert_eq!(exit_code_from_status(status), 143);
     }
 }

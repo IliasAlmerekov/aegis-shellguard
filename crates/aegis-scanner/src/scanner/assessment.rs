@@ -10,6 +10,10 @@ use super::{Scanner, highlighting, pipeline_semantics, recursive};
 
 const INEXACT_ANSI_C_ID: &str = "SCAN-005";
 
+fn no_pipeline_chain(maybe_pipelines: Option<&[aegis_parser::PipelineChain]>) -> bool {
+    maybe_pipelines.is_none_or(<[aegis_parser::PipelineChain]>::is_empty)
+}
+
 impl Scanner {
     pub fn assess(&self, cmd: &str) -> Assessment {
         let canonical = aegis_parser::canonical_ansi_c_quoting(cmd);
@@ -76,13 +80,10 @@ impl Scanner {
         let maybe_pipelines = cmd
             .contains('|')
             .then(|| aegis_parser::top_level_pipelines(cmd));
-        let has_pipeline_chain = maybe_pipelines
-            .as_ref()
-            .is_some_and(|pipelines| !pipelines.is_empty());
 
         let effect_opaque = super::effect_opaque::detect(cmd, &command, maybe_pipelines.as_deref());
 
-        if !self.quick_scan(&command.normalized) && !has_pipeline_chain {
+        if !self.quick_scan(&command.normalized) && no_pipeline_chain(maybe_pipelines.as_deref()) {
             return Assessment {
                 risk: RiskLevel::Safe,
                 effect_opaque,

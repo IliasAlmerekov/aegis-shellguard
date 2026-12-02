@@ -232,6 +232,10 @@ fn wait_for_release() -> Result<(), SandboxError> {
             .map_err(|_| SandboxError::Execution("invalid release fd".into()))?,
         Err(_) => return Ok(()),
     };
+    wait_for_release_from_fd(fd)
+}
+
+fn wait_for_release_from_fd(fd: i32) -> Result<(), SandboxError> {
     let mut byte = [0_u8; 1];
     // SAFETY: `byte` is valid for 1 writable byte; `fd` is dedicated by the parent wrapper
     // protocol (`AEGIS_LANDLOCK_RELEASE_FD`), and `read` returns `EBADF` rather than UB if invalid.
@@ -503,5 +507,25 @@ mod tests {
         assert_eq!(syscalls::ACCESS_FS_TRUNCATE, 0x4000);
         assert_eq!(syscalls::ALL_WRITE_V1, 0x1ff2);
         assert_eq!(super::MAX_ALLOW_WRITE_ENV_LEN, 131_072);
+    }
+
+    #[test]
+    fn wait_for_release_from_fd_handles_byte_eof_and_bad_fd() {
+        use std::io::Write;
+        use std::os::unix::io::IntoRawFd;
+
+        let (reader, mut writer) = std::io::pipe().expect("pipe must succeed");
+        writer.write_all(b"1").expect("write must succeed");
+        drop(writer);
+        let raw_fd = reader.into_raw_fd();
+        assert!(super::wait_for_release_from_fd(raw_fd).is_ok());
+        // SAFETY: `fcntl(F_GETFD)` takes no pointers and returns `-1` (`EBADF`) once `raw_fd` is closed.
+        assert_eq!(unsafe { libc::fcntl(raw_fd, libc::F_GETFD) }, -1);
+
+        let (reader, writer) = std::io::pipe().expect("pipe must succeed");
+        drop(writer);
+        assert!(super::wait_for_release_from_fd(reader.into_raw_fd()).is_err());
+
+        assert!(super::wait_for_release_from_fd(-1).is_err());
     }
 }
