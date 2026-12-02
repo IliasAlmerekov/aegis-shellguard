@@ -39,7 +39,11 @@ where
             append_audit(decision, status)?;
             spawn(command).await;
         }
-        Err(err) => emit_event(SandboxFailure::record(&err, append_audit)?),
+        Err(err) => {
+            let failure = SandboxFailure::from(&err);
+            append_audit(Decision::Blocked, failure.audit_status())?;
+            emit_event(failure);
+        }
     }
     Ok(())
 }
