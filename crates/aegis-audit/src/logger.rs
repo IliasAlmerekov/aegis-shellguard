@@ -168,7 +168,7 @@ impl AuditEntry {
     pub fn watch_context(&self) -> Option<&WatchEntry> {
         match self {
             AuditEntry::Watch(w) => Some(w),
-            _ => None,
+            AuditEntry::Decision(_) => None,
         }
     }
 }

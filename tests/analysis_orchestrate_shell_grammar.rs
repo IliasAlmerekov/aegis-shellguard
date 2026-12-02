@@ -49,7 +49,7 @@ async fn assert_recursive_delete_found_in(workspace: &tempfile::TempDir, command
     .await;
     let assessment = match outcome {
         Outcome::Analyzed { assessment, .. } => assessment,
-        other => panic!("{command} must spawn the worker: {other:?}"),
+        other @ Outcome::NotStarted { .. } => panic!("{command} must spawn the worker: {other:?}"),
     };
     assert!(
         assessment.risk >= RiskLevel::Danger,

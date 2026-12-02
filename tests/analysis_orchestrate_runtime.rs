@@ -63,7 +63,9 @@ async fn run_resolves_relative_script_file_against_command_cwd() {
     .await;
     let assessment = match outcome {
         Outcome::Analyzed { assessment, .. } => assessment,
-        other => panic!("relative script file must be analyzed: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("relative script file must be analyzed: {other:?}")
+        }
     };
 
     assert_eq!(
@@ -100,7 +102,9 @@ async fn run_resolves_relative_direct_exec_against_command_cwd() {
     .await;
     let assessment = match outcome {
         Outcome::Analyzed { assessment, .. } => assessment,
-        other => panic!("relative direct executable must be analyzed: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("relative direct executable must be analyzed: {other:?}")
+        }
     };
 
     assert!(
@@ -132,7 +136,9 @@ async fn run_degrades_relative_script_when_command_cwd_is_unavailable() {
     .await;
     let assessment = match outcome {
         Outcome::Analyzed { assessment, .. } => assessment,
-        other => panic!("unavailable cwd must produce degradation: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("unavailable cwd must produce degradation: {other:?}")
+        }
     };
 
     assert!(assessment.analysis.as_ref().is_some_and(|analysis| {
@@ -170,7 +176,9 @@ async fn run_degrades_relative_direct_exec_after_dynamic_cd() {
             assert_eq!(target_count, 1, "the unresolvable target is retained");
             assessment
         }
-        other => panic!("dynamic cwd must produce degradation: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("dynamic cwd must produce degradation: {other:?}")
+        }
     };
 
     assert!(assessment.analysis.as_ref().is_some_and(|analysis| {
@@ -194,7 +202,9 @@ async fn run_preserves_dynamic_source_as_typed_degradation() {
     .await;
     let assessment = match outcome {
         Outcome::Analyzed { assessment, .. } => assessment,
-        other => panic!("dynamic source must produce a degraded assessment: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("dynamic source must produce a degraded assessment: {other:?}")
+        }
     };
 
     assert_eq!(
@@ -242,7 +252,9 @@ async fn worker_failures_degrade_the_full_assessment_without_fail_open() {
         );
         let assessment = match outcome {
             Outcome::Analyzed { assessment, .. } => assessment,
-            other => panic!("{name} must return a degraded Assessment, got {other:?}"),
+            other @ Outcome::NotStarted { .. } => {
+                panic!("{name} must return a degraded Assessment, got {other:?}")
+            }
         };
         assert_eq!(
             assessment.risk,
@@ -305,7 +317,7 @@ async fn run_resolves_script_file_and_honors_file_limit() {
     .await;
     let assessment = match analyzed {
         Outcome::Analyzed { assessment, .. } => assessment,
-        other => panic!("script file must be analyzed: {other:?}"),
+        other @ Outcome::NotStarted { .. } => panic!("script file must be analyzed: {other:?}"),
     };
     assert!(
         assessment
@@ -328,7 +340,7 @@ async fn run_resolves_script_file_and_honors_file_limit() {
     .await;
     let assessment = match degraded {
         Outcome::Analyzed { assessment, .. } => assessment,
-        other => panic!("oversized script must degrade: {other:?}"),
+        other @ Outcome::NotStarted { .. } => panic!("oversized script must degrade: {other:?}"),
     };
     assert!(assessment.analysis.as_ref().is_some_and(|a| {
         a.degradation_reasons
@@ -349,7 +361,9 @@ async fn run_degrades_missing_script_file_instead_of_auto_safe() {
     .await;
     let assessment = match outcome {
         Outcome::Analyzed { assessment, .. } => assessment,
-        other => panic!("missing script must produce degradation: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("missing script must produce degradation: {other:?}")
+        }
     };
     assert!(assessment.analysis.as_ref().is_some_and(|a| {
         a.degradation_reasons
@@ -377,7 +391,9 @@ async fn run_analyzes_direct_exec_with_verified_shebang() {
     .await;
     let assessment = match outcome {
         Outcome::Analyzed { assessment, .. } => assessment,
-        other => panic!("verified direct script must be analyzed: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("verified direct script must be analyzed: {other:?}")
+        }
     };
     assert!(
         assessment
@@ -421,7 +437,9 @@ async fn run_records_target_aggregate_and_total_time_budget_exhaustion() {
         .await;
         let assessment = match outcome {
             Outcome::Analyzed { assessment, .. } => assessment,
-            other => panic!("budget exhaustion must degrade: {other:?}"),
+            other @ Outcome::NotStarted { .. } => {
+                panic!("budget exhaustion must degrade: {other:?}")
+            }
         };
         assert!(
             assessment.analysis.as_ref().is_some_and(|a| a
@@ -454,7 +472,9 @@ async fn script_resolution_is_inside_total_deadline_and_preserves_original_byte_
     .await;
     let timed_out = match timed_out {
         Outcome::Analyzed { assessment, .. } => assessment,
-        other => panic!("zero deadline must degrade before file resolution: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("zero deadline must degrade before file resolution: {other:?}")
+        }
     };
     assert!(timed_out.analysis.as_ref().is_some_and(|a| {
         a.degradation_reasons
@@ -471,7 +491,7 @@ async fn script_resolution_is_inside_total_deadline_and_preserves_original_byte_
     .await;
     let analyzed = match analyzed {
         Outcome::Analyzed { assessment, .. } => assessment,
-        other => panic!("BOM script must be analyzed: {other:?}"),
+        other @ Outcome::NotStarted { .. } => panic!("BOM script must be analyzed: {other:?}"),
     };
     let expected_hash = support::installer::sha256_hex(bytes);
     let provenance = analyzed.matched.iter().find_map(|matched| {
@@ -522,7 +542,9 @@ async fn run_launcher_operand_directories_beyond_max_script_files_do_not_prompt(
 
     let assessment = match outcome {
         Outcome::Analyzed { assessment, .. } => assessment,
-        other => panic!("nine speculative directory operands must not fail closed: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("nine speculative directory operands must not fail closed: {other:?}")
+        }
     };
     assert!(
         !assessment.analysis.as_ref().is_some_and(|a| a
@@ -565,7 +587,9 @@ async fn run_launcher_operand_candidates_beyond_the_pre_resolution_cap_fail_clos
             assessment,
             target_count,
         } => (assessment, target_count),
-        other => panic!("candidates beyond the hard cap must fail closed: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("candidates beyond the hard cap must fail closed: {other:?}")
+        }
     };
     assert!(
         assessment.analysis.as_ref().is_some_and(|a| a
@@ -613,7 +637,9 @@ async fn run_launcher_operand_real_script_files_beyond_max_script_files_still_li
 
     let assessment = match outcome {
         Outcome::Analyzed { assessment, .. } => assessment,
-        other => panic!("nine real scripts must still be budgeted: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("nine real scripts must still be budgeted: {other:?}")
+        }
     };
     assert!(
         assessment.analysis.as_ref().is_some_and(|a| a
@@ -671,7 +697,9 @@ async fn run_launcher_operand_mix_of_scripts_and_directories_only_budgets_real_s
             assessment,
             target_count,
         } => (assessment, target_count),
-        other => panic!("a mix of scripts and directories must still be analyzed: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("a mix of scripts and directories must still be analyzed: {other:?}")
+        }
     };
     assert!(
         !assessment.analysis.as_ref().is_some_and(|a| a

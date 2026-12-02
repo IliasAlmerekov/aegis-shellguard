@@ -287,7 +287,7 @@ mod tests {
             AssessmentBasis::Decisive { match_ids } => {
                 assert_eq!(match_ids, &vec!["FS-001".to_string()]);
             }
-            other => panic!("expected Decisive basis, got {other:?}"),
+            other @ AssessmentBasis::Fallback => panic!("expected Decisive basis, got {other:?}"),
         }
         assert_eq!(explanation.scan.matched_patterns[0].id, "FS-001");
         assert_eq!(

@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ---
 
 ## [Unreleased]
+- Changed: `clippy::match_wildcard_for_single_variants` is denied; wildcard match arms that stood for a single variant now name it. Command behaviour is unchanged (#757).
 - Changed: `SandboxFailure` no longer takes injected closures. `SandboxFailure::record` is replaced by `From<&SandboxError>`, callers write the blocked audit entry themselves, and `message` takes the unavailable text as a value. Audit entries, messages and exit codes are unchanged (#759).
 - Changed: the PR `mutants` pipeline job now passes crate-scoped features (`aegis` with `language-analysis`, `aegis-language` with `grammars`), and the mutation pass over `aegis-scanner`, `aegis-policy`, `aegis-sandbox`, `aegis-config` ratchet/merge, and the #707/#758 backlog adds unit tests, removes equivalent dead branches, and documents untestable kernel/host exclusions in `.cargo/mutants.toml`. Command behaviour is unchanged (#758).
 - Changed: `clippy::needless_raw_string_hashes` is denied; unnecessary hashes on raw string literals in tests are removed. Command behaviour is unchanged (#757).

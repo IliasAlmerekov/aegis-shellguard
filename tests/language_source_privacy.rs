@@ -119,7 +119,9 @@ async fn assert_assessment_surface(scanner: &Scanner, cwd: &Path, command: &str)
     .await
     {
         Outcome::Analyzed { assessment, .. } => assessment,
-        outcome => panic!("script-file fixture must reach language analysis: {outcome:?}"),
+        outcome @ Outcome::NotStarted { .. } => {
+            panic!("script-file fixture must reach language analysis: {outcome:?}")
+        }
     };
     assert!(
         assessment

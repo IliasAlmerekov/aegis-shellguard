@@ -59,7 +59,9 @@ async fn run_joins_a_literal_cd_inside_a_subshell_and_reads_the_right_file() {
     .await;
     let assessment = match outcome {
         Outcome::Analyzed { assessment, .. } => assessment,
-        other => panic!("a literal cd inside a subshell must still spawn the worker: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("a literal cd inside a subshell must still spawn the worker: {other:?}")
+        }
     };
     assert!(
         assessment.risk >= RiskLevel::Danger,
@@ -101,7 +103,9 @@ async fn run_degrades_rather_than_auto_approving_a_non_literal_cd_inside_a_subsh
     .await;
     let assessment = match outcome {
         Outcome::Analyzed { assessment, .. } => assessment,
-        other => panic!("a cd-tainted subshell must never silently report no analysis: {other:?}"),
+        other @ Outcome::NotStarted { .. } => {
+            panic!("a cd-tainted subshell must never silently report no analysis: {other:?}")
+        }
     };
     assert_eq!(
         assessment.analysis.as_ref().map(|analysis| analysis.status),
