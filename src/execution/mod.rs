@@ -278,18 +278,17 @@ fn complete_shell_execution(decision: Decision, lifecycle: &mut impl ShellLifecy
                 }
             }
         }
-        Err(err) => match SandboxFailure::record(&err, |decision, status| {
-            lifecycle.append_audit(decision, status)
-        }) {
-            Ok(failure) => {
-                lifecycle.report_error(&failure.message(|| lifecycle.unavailable_message()));
-                failure.exit_code()
-            }
-            Err(audit_err) => {
+        Err(err) => {
+            let failure = SandboxFailure::from(&err);
+            if let Err(audit_err) =
+                lifecycle.append_audit(Decision::Blocked, failure.audit_status())
+            {
                 lifecycle.report_error(&format!("failed to write audit log: {audit_err}"));
-                EXIT_INTERNAL
+                return EXIT_INTERNAL;
             }
-        },
+            lifecycle.report_error(&failure.message(lifecycle.unavailable_message()));
+            failure.exit_code()
+        }
     }
 }
 

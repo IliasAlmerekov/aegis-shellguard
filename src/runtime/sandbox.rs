@@ -3,7 +3,7 @@ use std::ffi::OsString;
 use std::path::Path;
 use std::process::Command;
 
-use aegis_types::{Decision, EXIT_BLOCKED, EXIT_INTERNAL, SandboxStatus};
+use aegis_types::{EXIT_BLOCKED, EXIT_INTERNAL, SandboxStatus};
 
 pub const SANDBOX_WSL1_UNAVAILABLE_CODE: &str = "sandbox_wsl1_unavailable";
 
@@ -201,23 +201,20 @@ pub enum SandboxFailure {
     SetupFailed(String),
 }
 
-impl SandboxFailure {
-    pub fn record<E>(
-        error: &aegis_sandbox::SandboxError,
-        append_audit: impl FnOnce(Decision, SandboxStatus) -> Result<(), E>,
-    ) -> Result<Self, E> {
-        let failure = match error {
+impl From<&aegis_sandbox::SandboxError> for SandboxFailure {
+    fn from(error: &aegis_sandbox::SandboxError) -> Self {
+        match error {
             aegis_sandbox::SandboxError::Required => Self::RequiredBlocked,
             aegis_sandbox::SandboxError::RequiredNestedUnderOuterSandbox => {
                 Self::RequiredBlockedNested
             }
             other => Self::SetupFailed(other.to_string()),
-        };
-        append_audit(Decision::Blocked, failure.audit_status())?;
-        Ok(failure)
+        }
     }
+}
 
-    fn audit_status(&self) -> SandboxStatus {
+impl SandboxFailure {
+    pub fn audit_status(&self) -> SandboxStatus {
         match self {
             Self::RequiredBlocked | Self::RequiredBlockedNested => SandboxStatus::Unavailable,
             Self::SetupFailed(_) => SandboxStatus::NotAttempted,
@@ -231,9 +228,9 @@ impl SandboxFailure {
         }
     }
 
-    pub fn message(&self, unavailable: impl FnOnce() -> &'static str) -> Cow<'static, str> {
+    pub fn message(&self, unavailable: &'static str) -> Cow<'static, str> {
         match self {
-            Self::RequiredBlocked => Cow::Borrowed(unavailable()),
+            Self::RequiredBlocked => Cow::Borrowed(unavailable),
             Self::RequiredBlockedNested => {
                 Cow::Borrowed(SANDBOX_REQUIRED_NESTED_UNAVAILABLE_MESSAGE)
             }
@@ -269,5 +266,74 @@ mod status_tests {
             super::prepare_shell(None, std::path::Path::new("/bin/sh"), &[]).unwrap();
         assert!(matches!(prepared, super::PreparedShellCommand::Direct(_)));
         assert_eq!(status, SandboxStatus::NotConfigured);
+    }
+}
+
+#[cfg(test)]
+mod failure_tests {
+    use super::{SandboxFailure, setup_failed_message};
+    use aegis_sandbox::SandboxError;
+    use aegis_types::SandboxStatus;
+
+    #[test]
+    fn required_maps_to_required_blocked_with_unavailable_status() {
+        let failure = SandboxFailure::from(&SandboxError::Required);
+        assert_eq!(failure, SandboxFailure::RequiredBlocked);
+        assert_eq!(failure.audit_status(), SandboxStatus::Unavailable);
+    }
+
+    #[test]
+    fn nested_maps_to_required_blocked_nested_with_unavailable_status() {
+        let failure = SandboxFailure::from(&SandboxError::RequiredNestedUnderOuterSandbox);
+        assert_eq!(failure, SandboxFailure::RequiredBlockedNested);
+        assert_eq!(failure.audit_status(), SandboxStatus::Unavailable);
+    }
+
+    #[test]
+    fn every_other_error_maps_to_setup_failed_with_its_text() {
+        let errors = [
+            SandboxError::SetupFailed("bad root".into()),
+            SandboxError::Execution("no memfd".into()),
+            SandboxError::Spawn {
+                operation: "spawn",
+                source: std::io::Error::other("boom"),
+            },
+            SandboxError::Io(std::io::Error::other("disk")),
+        ];
+        let texts = [
+            "sandbox setup failed: bad root",
+            "sandbox execution error: no memfd",
+            "failed to spawn sandboxed command: boom",
+            "sandbox I/O error: disk",
+        ];
+        for (error, text) in errors.iter().zip(texts) {
+            let failure = SandboxFailure::from(error);
+            assert_eq!(failure, SandboxFailure::SetupFailed(text.to_owned()));
+            assert_eq!(failure.audit_status(), SandboxStatus::NotAttempted);
+        }
+    }
+
+    #[test]
+    fn message_uses_the_given_text_for_required_blocked() {
+        assert_eq!(
+            SandboxFailure::RequiredBlocked.message("given text"),
+            "given text"
+        );
+    }
+
+    #[test]
+    fn message_uses_the_nested_text_for_required_blocked_nested() {
+        assert_eq!(
+            SandboxFailure::RequiredBlockedNested.message("ignored"),
+            super::SANDBOX_REQUIRED_NESTED_UNAVAILABLE_MESSAGE
+        );
+    }
+
+    #[test]
+    fn message_uses_the_setup_failed_text_for_setup_failed() {
+        assert_eq!(
+            SandboxFailure::SetupFailed("why".into()).message("ignored"),
+            setup_failed_message(&"why")
+        );
     }
 }
