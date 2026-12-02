@@ -229,7 +229,7 @@ impl Scanner {
     fn prefix_lookup(&self, prog: &str) -> Option<&Vec<Arc<PrefixRule>>> {
         self.prefix_by_program
             .iter()
-            .find(|(key, _)| str_eq_ignore_ascii_case(key, prog))
+            .find(|(key, _)| key.eq_ignore_ascii_case(prog))
             .map(|(_, rules)| rules)
     }
 
@@ -249,13 +249,6 @@ static TRY_NEW_CALLS: AtomicUsize = AtomicUsize::new(0);
 #[doc(hidden)]
 pub fn try_new_call_count_for_tests() -> usize {
     TRY_NEW_CALLS.load(Ordering::Relaxed)
-}
-
-fn str_eq_ignore_ascii_case(a: &str, b: &str) -> bool {
-    a.len() == b.len()
-        && a.bytes()
-            .zip(b.bytes())
-            .all(|(a, b)| a.eq_ignore_ascii_case(&b))
 }
 
 #[cfg(test)]

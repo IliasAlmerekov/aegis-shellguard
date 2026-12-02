@@ -124,34 +124,20 @@ fn interpreter_invocation_is_effect_opaque(program: &str, tokens: &[String]) -> 
         .find(|(interp, _)| *interp == program)
         .map(|(_, options)| *options);
 
-    let mut inline_idx = None;
-    let mut first_positional_idx = None;
-    let mut idx = 1;
-    while idx < tokens.len() {
-        let token = tokens[idx].as_str();
+    let mut iter = tokens.iter().skip(1);
+    while let Some(token) = iter.next() {
+        let token = token.as_str();
         if inline_flag.is_some_and(|flag| token == flag) {
-            if inline_idx.is_none() {
-                inline_idx = Some(idx);
-            }
-        } else if value_consuming.is_some_and(|options| options.contains(&token)) {
-            idx += 2;
-            continue;
-        } else if !token.starts_with('-') && first_positional_idx.is_none() {
-            first_positional_idx = Some(idx);
+            return false;
         }
-        idx += 1;
-    }
-
-    if let Some(idx) = inline_idx
-        && first_positional_idx.is_none_or(|positional| idx < positional)
-    {
-        return false;
-    }
-
-    if let Some(positional) = first_positional_idx
-        && is_script_file_token(&tokens[positional])
-    {
-        return true;
+        if value_consuming.is_some_and(|options| options.contains(&token)) {
+            let _ = iter.next();
+            continue;
+        }
+        if !token.starts_with('-') {
+            return is_script_file_token(token)
+                || (is_shell_interpreter(program) && tokens.iter().any(|t| t == "-s"));
+        }
     }
 
     is_shell_interpreter(program) && tokens.iter().any(|token| token == "-s")
@@ -167,4 +153,33 @@ fn has_script_file_token(tokens: &[String]) -> bool {
 fn is_script_file_token(token: &str) -> bool {
     let lower = token.to_ascii_lowercase();
     lower.contains('/') || SCRIPT_EXTENSIONS.iter().any(|ext| lower.ends_with(ext))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::interpreter_invocation_is_effect_opaque;
+
+    #[test]
+    fn interpreter_inline_flag_is_scoped_to_matching_interpreter() {
+        let node_with_sh_flag: Vec<String> = ["node", "-c", "script.js"]
+            .into_iter()
+            .map(String::from)
+            .collect();
+        assert!(interpreter_invocation_is_effect_opaque(
+            "node",
+            &node_with_sh_flag
+        ));
+
+        let py_inline_with_script_arg: Vec<String> = ["python3", "-c", "print(1)", "arg.py"]
+            .into_iter()
+            .map(String::from)
+            .collect();
+        assert!(!interpreter_invocation_is_effect_opaque(
+            "python3",
+            &py_inline_with_script_arg
+        ));
+
+        let sh_non_script: Vec<String> = ["sh", "foo"].into_iter().map(String::from).collect();
+        assert!(!interpreter_invocation_is_effect_opaque("sh", &sh_non_script));
+    }
 }

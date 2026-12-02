@@ -53,9 +53,7 @@ pub fn recursive_scan_targets(cmd: &str) -> RecursiveScanReport {
 
         for target in expand_nested_targets(&candidate) {
             let trimmed = target.trim();
-            if !trimmed.is_empty() && !seen.contains(trimmed) {
-                queue.push_back((trimmed.to_string(), depth + 1));
-            }
+            queue.push_back((trimmed.to_string(), depth + 1));
         }
     }
 

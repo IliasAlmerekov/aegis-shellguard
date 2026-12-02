@@ -54,3 +54,36 @@ pub fn sorted_highlight_ranges_for_tests(
 ) -> Vec<HighlightRange> {
     sorted_highlight_ranges(cmd, matches)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use aegis_types::{Category, DetectionSource, MatchEvidence, Pattern, PatternSource, RiskLevel};
+    use std::borrow::Cow;
+    use std::sync::Arc;
+
+    #[test]
+    fn fallback_highlight_range_uses_start_plus_fragment_len() {
+        let m = MatchResult {
+            pattern: Arc::new(Pattern {
+                id: Cow::Borrowed("FS-001"),
+                category: Category::Filesystem,
+                risk: RiskLevel::Danger,
+                pattern: Cow::Borrowed("rm -rf"),
+                description: Cow::Borrowed("desc"),
+                safe_alt: None,
+                justification: None,
+                source: PatternSource::Builtin,
+            }),
+            matched_text: "rm -rf".to_string(),
+            highlight_range: None,
+            evidence: MatchEvidence::RegexPattern {
+                source: DetectionSource::Builtin,
+            },
+        };
+        assert_eq!(
+            sorted_highlight_ranges("echo rm -rf /tmp", &[m]),
+            vec![HighlightRange { start: 5, end: 11 }]
+        );
+    }
+}

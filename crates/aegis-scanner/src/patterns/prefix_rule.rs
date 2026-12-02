@@ -233,13 +233,11 @@ fn redis_cli_flush_is_command(tokens: &[&str]) -> bool {
         "redis_cli_flush_is_command called on non-redis-cli tokens"
     );
 
-    let mut i = 1;
-    while i < tokens.len() {
-        let token = tokens[i];
+    let mut iter = tokens.iter().skip(1);
+    while let Some(&token) = iter.next() {
         if token.starts_with('-') {
-            i += 1;
             if REDIS_CLI_FLAGS_WITH_VALUE.contains(&token) {
-                i += 1;
+                let _ = iter.next();
             }
         } else {
             return token.eq_ignore_ascii_case("FLUSHALL") || token.eq_ignore_ascii_case("FLUSHDB");
@@ -718,5 +716,12 @@ mod tests {
             rule.validate_examples().is_err(),
             "validate_examples must reject a rule whose not_match_examples actually match"
         );
+    }
+
+    #[test]
+    fn is_rm_recursive_flag_rejects_bare_double_dash_and_unrelated_long_flag() {
+        assert!(!super::is_rm_recursive_flag("--"));
+        assert!(!super::is_rm_recursive_flag("--force"));
+        assert!(super::is_rm_recursive_flag("--rec"));
     }
 }

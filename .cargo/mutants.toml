@@ -43,6 +43,12 @@ exclude_re = [
     # Inner Landlock wrapper helper reading AEGIS_LANDLOCK_RELEASE_FD; runs
     # only inside the re-execed wrapper (covered by tests/sandbox_ceiling.rs).
     "replace .* in wait_for_release",
+    # Defense-in-depth fast-path bypass in Scanner::assess_canonical: every
+    # current PIPE-* sink (sh/rm/curl/wget) and prefix program is already in
+    # the Aho-Corasick quick_scan table, so quick_scan is already true for
+    # every matching pipeline; keeping !has_pipeline_chain protects future
+    # semantic pipeline rules that lack an AC keyword.
+    "crates/aegis-scanner/src/scanner/assessment\\.rs:.*delete ! in Scanner::assess_canonical",
     # Watch stdout emitter for blocked confinement: the Linux runner always has
     # a working Sandbox; the lifecycle tests in src/watch/sandbox.rs pin which
     # event is emitted.
