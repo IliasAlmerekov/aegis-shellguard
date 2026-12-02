@@ -203,14 +203,18 @@ mod tests {
         assert!(cap_ids.contains(&"FS-001"), "{cap_ids:?}");
         assert!(cap_ids.contains(&GIT_OPTION_CAP_EXCEEDED_ID), "{cap_ids:?}");
 
-        let git_with_prior = scanner.assess("rm -rf /tmp/x && git -C /tmp/repo push --force origin main");
+        let git_with_prior =
+            scanner.assess("rm -rf /tmp/x && git -C /tmp/repo push --force origin main");
         let git_ids: Vec<&str> = git_with_prior
             .matched
             .iter()
             .map(|m| m.pattern.id.as_ref())
             .collect();
         assert!(git_ids.contains(&"FS-001"), "{git_ids:?}");
-        assert!(git_ids.iter().any(|id| id.starts_with("GIT-")), "{git_ids:?}");
+        assert!(
+            git_ids.iter().any(|id| id.starts_with("GIT-")),
+            "{git_ids:?}"
+        );
 
         let custom_git = Pattern {
             id: std::borrow::Cow::Borrowed("CUSTOM-GIT-1"),

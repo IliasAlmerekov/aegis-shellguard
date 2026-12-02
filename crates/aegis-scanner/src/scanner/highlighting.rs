@@ -58,7 +58,9 @@ pub fn sorted_highlight_ranges_for_tests(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use aegis_types::{Category, DetectionSource, MatchEvidence, Pattern, PatternSource, RiskLevel};
+    use aegis_types::{
+        Category, DetectionSource, MatchEvidence, Pattern, PatternSource, RiskLevel,
+    };
     use std::borrow::Cow;
     use std::sync::Arc;
 

@@ -634,10 +634,8 @@ mod tests {
         std::fs::write(&fake_bwrap, script).unwrap();
         std::fs::set_permissions(&fake_bwrap, std::fs::Permissions::from_mode(0o755)).unwrap();
 
-        let found = find_system_bwrap_in_paths(
-            [dir.path().to_path_buf()],
-            std::path::Path::new("/"),
-        );
+        let found =
+            find_system_bwrap_in_paths([dir.path().to_path_buf()], std::path::Path::new("/"));
         assert_eq!(found, Some(fake_bwrap.canonicalize().unwrap()));
     }
 }

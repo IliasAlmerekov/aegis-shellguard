@@ -504,10 +504,14 @@ mod tests {
             status: SandboxStatus::Active,
             release_fd: Some(writer.into_raw_fd()),
         };
-        let mut child = reported.release().expect("release with live pipe must succeed");
+        let mut child = reported
+            .release()
+            .expect("release with live pipe must succeed");
         child.wait().expect("true must exit");
         let mut buf = [0u8; 1];
-        reader.read_exact(&mut buf).expect("release byte must arrive");
+        reader
+            .read_exact(&mut buf)
+            .expect("release byte must arrive");
         assert_eq!(buf[0], b'1');
 
         let child = std::process::Command::new("/bin/true")

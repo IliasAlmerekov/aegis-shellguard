@@ -180,6 +180,9 @@ mod tests {
         ));
 
         let sh_non_script: Vec<String> = ["sh", "foo"].into_iter().map(String::from).collect();
-        assert!(!interpreter_invocation_is_effect_opaque("sh", &sh_non_script));
+        assert!(!interpreter_invocation_is_effect_opaque(
+            "sh",
+            &sh_non_script
+        ));
     }
 }
