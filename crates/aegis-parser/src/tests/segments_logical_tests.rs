@@ -283,3 +283,27 @@ fn segments_escaped_lt_then_background_split() {
         vec!["echo a<", "git push --force"]
     );
 }
+
+#[test]
+fn top_level_split_treats_a_backslash_in_single_quotes_as_literal() {
+    assert_eq!(
+        crate::segmentation::split_top_level_segments(r"echo 'a\'; rm b"),
+        vec![r"echo 'a\'", "rm b"]
+    );
+}
+
+#[test]
+fn top_level_split_keeps_a_command_substitution_whole() {
+    assert_eq!(
+        crate::segmentation::split_top_level_segments("echo $(a; b); c"),
+        vec!["echo $(a; b)", "c"]
+    );
+}
+
+#[test]
+fn top_level_split_ignores_a_pipe_inside_quotes() {
+    assert_eq!(
+        crate::segmentation::split_top_level_segments("echo 'a|b'"),
+        vec!["echo 'a|b'"]
+    );
+}

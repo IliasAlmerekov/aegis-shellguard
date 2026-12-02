@@ -285,4 +285,85 @@ mod tests {
             assert_eq!(shell_word(text), None, "{text:?}");
         }
     }
+
+    #[test]
+    fn pipe_after_a_redirect_stays_in_the_word() {
+        assert_eq!(shell_word("a>|b").as_deref(), Some("a>|b"));
+    }
+
+    #[test]
+    fn quoted_pipe_stays_in_the_word() {
+        assert_eq!(shell_word(r#""a|b""#).as_deref(), Some("a|b"));
+    }
+
+    #[test]
+    fn quoted_ifs_expansion_does_not_split_the_word() {
+        assert_eq!(shell_word(r#""a$IFS""#).as_deref(), Some("a$IFS"));
+    }
+
+    #[test]
+    fn a_lone_pipe_reads_as_its_own_separator_word() {
+        assert_eq!(shell_word("|").as_deref(), Some("|"));
+        assert_eq!(shell_word("||").as_deref(), Some("||"));
+    }
+
+    #[test]
+    fn quotes_and_separators_read_as_bash_splits_them() {
+        for (text, word) in [
+            (r#""a'b""#, Some("a'b")),
+            (r#"'a"b'"#, Some("a\"b")),
+            (r"'a\'", Some("a\\")),
+            (r#""a;b""#, Some("a;b")),
+            ("a&&b", None),
+            ("&&", Some("&&")),
+            ("a&b", Some("a&b")),
+            (r#""a&&b""#, Some("a&&b")),
+            (r"\\\>|b", None),
+            ("a$IFSb", Some("a$IFSb")),
+            ("a$IFS", Some("a")),
+            ("a$IFS-b", None),
+            ("$IFS_x", Some("$IFS_x")),
+            ("$IFS-x", Some("-x")),
+            ("$IF", Some("$IF")),
+            ("${IFS", Some("${IFS")),
+        ] {
+            assert_eq!(shell_word(text).as_deref(), word, "{text}");
+        }
+    }
+
+    #[test]
+    fn ansi_c_escapes_decode_as_bash_decodes_them() {
+        for (text, word) in [
+            (r"$'\a'", "\x07"),
+            (r"$'\b'", "\x08"),
+            (r"$'\e'", "\x1b"),
+            (r"$'\E'", "\x1b"),
+            (r"$'\f'", "\x0c"),
+            (r"$'\n'", "\n"),
+            (r"$'\r'", "\r"),
+            (r"$'\t'", "\t"),
+            (r"$'\v'", "\x0b"),
+            (r"$'\\'", "\\"),
+            (r"$'\''", "'"),
+            (r#"$'\"'"#, "\""),
+            (r"$'\?'", "?"),
+            (r"$'r0'", "r0"),
+            (r"$'\U000000720'", "r0"),
+            (r"$'\ca'", "\x01"),
+            (r"$'\cA'", "\x01"),
+            (r"$'\cz'", "\x1a"),
+            (r"$'\c?'", "\x7f"),
+            (r"$'\c'", "\\c"),
+            (r"$'\cé'", "\\cé"),
+            (r"$'\c\\x'", "\x1cx"),
+            (r"$'\c\x'", "\x1cx"),
+        ] {
+            assert_eq!(shell_word(text).as_deref(), Some(word), "{text}");
+        }
+    }
+
+    #[test]
+    fn dollar_double_quote_reads_as_the_quoted_text() {
+        assert_eq!(shell_word(r#"$"rm""#).as_deref(), Some("rm"));
+    }
 }
