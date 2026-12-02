@@ -624,8 +624,8 @@ fn codex_pre_tool_use_rejects_malformed_aegis_wrappers_and_allows_embedded_quote
     assert!(install_output.status.success());
 
     for malformed in [
-        r#"aegis --command '\''"#,
-        r#"aegis --command '\''echo '\''oops'\'''"#,
+        r"aegis --command '\''",
+        r"aegis --command '\''echo '\''oops'\'''",
     ] {
         let output = run_codex_pre_tool_use(home.path(), malformed);
         assert!(

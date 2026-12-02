@@ -263,7 +263,7 @@ fn glued_flag_lookalike_is_not_misread_as_inline_body() {
 
 #[test]
 fn printf_percent_s_literal_producer_piped_to_interpreter_is_routed() {
-    let targets = route(r#"printf '%s' 'print(1)' | python3"#, &[]);
+    let targets = route(r"printf '%s' 'print(1)' | python3", &[]);
     assert_eq!(
         targets,
         vec![RoutedTarget::Inline {

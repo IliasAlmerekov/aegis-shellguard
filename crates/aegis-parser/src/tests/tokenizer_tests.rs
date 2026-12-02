@@ -524,13 +524,13 @@ fn process_substitution_body_nested_parens() {
 #[test]
 fn eval_payload_literal_string() {
     let payloads = extract_eval_payloads(r#"eval "python3 -c 'print(42)'"#);
-    assert_eq!(payloads, vec![r#"python3 -c 'print(42)'"#]);
+    assert_eq!(payloads, vec![r"python3 -c 'print(42)'"]);
 }
 
 #[test]
 fn eval_payload_with_env_prefix() {
     let payloads = extract_eval_payloads(r#"FOO=bar eval "$DEPLOY_CMD""#);
-    assert_eq!(payloads, vec![r#"$DEPLOY_CMD"#]);
+    assert_eq!(payloads, vec![r"$DEPLOY_CMD"]);
 }
 
 mod ifs_obfuscation {

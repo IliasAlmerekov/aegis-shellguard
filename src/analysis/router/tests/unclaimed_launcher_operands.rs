@@ -51,9 +51,9 @@ fn quoted_or_escaped_substitution_syntax_is_literal_path_text() {
 #[test]
 fn ansi_c_quoting_does_not_let_substitution_masking_hide_an_operand() {
     for command in [
-        r#"strace -o $'\'$(echo x' $HOME/pyx ')'"#,
-        r#"taskset -c 0 $'\'$(echo x' $HOME/pyx ')'"#,
-        r#"strace -o $'\'`echo x' $HOME/pyx '`'"#,
+        r"strace -o $'\'$(echo x' $HOME/pyx ')'",
+        r"taskset -c 0 $'\'$(echo x' $HOME/pyx ')'",
+        r"strace -o $'\'`echo x' $HOME/pyx '`'",
     ] {
         assert_eq!(route(command, &[]), vec![unresolved_dynamic()], "{command}");
     }

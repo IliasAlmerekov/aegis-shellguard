@@ -345,11 +345,11 @@ fn project_audit_reduction_does_not_abort_shell_wrapper() {
     let config_path = workspace.path().join(".aegis.toml");
     fs::write(
         &config_path,
-        r#"
+        r"
 [audit]
 rotation_enabled = true
 max_file_size_bytes = 0
-"#,
+",
     )
     .unwrap();
 

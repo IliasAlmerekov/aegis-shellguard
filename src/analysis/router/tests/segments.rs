@@ -96,7 +96,7 @@ fn two_scripts_separated_by_a_semicolon_are_both_routed_in_order() {
 #[test]
 fn an_inline_body_after_a_semicolon_is_routed() {
     assert_eq!(
-        route(r#"true; python3 -c 'x'"#, &[]),
+        route(r"true; python3 -c 'x'", &[]),
         vec![RoutedTarget::Inline {
             language: SourceLanguage::Python,
             source: "x".to_owned(),

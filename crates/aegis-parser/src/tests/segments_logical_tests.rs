@@ -41,7 +41,7 @@ fn segments_pipe() {
 fn segments_quoted_operator_not_split() {
     assert_eq!(
         logical_segments(r#"bash -c "cmd1 && cmd2""#),
-        vec![r#"bash -c cmd1 && cmd2"#, "cmd1", "cmd2"]
+        vec![r"bash -c cmd1 && cmd2", "cmd1", "cmd2"]
     );
 }
 

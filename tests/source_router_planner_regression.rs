@@ -152,9 +152,9 @@ fn ansi_c_quoted_unclaimed_stages_require_approval() {
     let workspace = TempDir::new().unwrap();
 
     for command in [
-        r#"strace -o $'\'$(echo x' ./pyx ')'"#,
-        r#"sed $'s/\t/ /' file"#,
-        r#"strace -o$'\'' ./pyx #'"#,
+        r"strace -o $'\'$(echo x' ./pyx ')'",
+        r"sed $'s/\t/ /' file",
+        r"strace -o$'\'' ./pyx #'",
     ] {
         assert_requires_approval(home.path(), workspace.path(), command);
     }

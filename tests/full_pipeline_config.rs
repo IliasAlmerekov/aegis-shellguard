@@ -220,20 +220,20 @@ fn config_validate_layered_scalar_reductions_point_to_project_source() {
     fs::create_dir_all(&global_dir).unwrap();
     fs::write(
         &global_path,
-        r#"
+        r"
 [audit]
 rotation_enabled = false
 max_file_size_bytes = 1024
-"#,
+",
     )
     .unwrap();
     fs::write(
         &project_path,
-        r#"
+        r"
 [audit]
 rotation_enabled = true
 retention_files = 0
-"#,
+",
     )
     .unwrap();
 
@@ -291,19 +291,19 @@ fn config_validate_reports_global_stage_error_even_if_project_overrides_value() 
     fs::create_dir_all(&global_dir).unwrap();
     fs::write(
         &global_path,
-        r#"
+        r"
 [audit]
 rotation_enabled = true
 max_file_size_bytes = 0
-"#,
+",
     )
     .unwrap();
     fs::write(
         &project_path,
-        r#"
+        r"
 [audit]
 max_file_size_bytes = 1024
-"#,
+",
     )
     .unwrap();
 
@@ -352,11 +352,11 @@ fn config_validate_stops_after_global_hard_failure() {
     fs::create_dir_all(&global_dir).unwrap();
     fs::write(
         &global_path,
-        r#"
+        r"
 [audit]
 rotation_enabled = true
 max_file_size_bytes = 0
-"#,
+",
     )
     .unwrap();
     fs::write(

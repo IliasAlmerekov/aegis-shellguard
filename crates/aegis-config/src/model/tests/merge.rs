@@ -272,22 +272,22 @@ fn audit_rotation_settings_merge_per_field() {
 
     fs::write(
         global_dir.join(GLOBAL_CONFIG_FILE),
-        r#"
+        r"
 [audit]
 rotation_enabled = true
 max_file_size_bytes = 2048
 retention_files = 7
 compress_rotated = true
-"#,
+",
     )
     .unwrap();
     fs::write(
         workspace.path().join(PROJECT_CONFIG_FILE),
-        r#"
+        r"
 [audit]
 retention_files = 2
 compress_rotated = false
-"#,
+",
     )
     .unwrap();
 
@@ -309,12 +309,12 @@ fn invalid_audit_rotation_config_is_rejected() {
 
     fs::write(
         &config_path,
-        r#"
+        r"
 [audit]
 rotation_enabled = true
 max_file_size_bytes = 0
 retention_files = 0
-"#,
+",
     )
     .unwrap();
 
