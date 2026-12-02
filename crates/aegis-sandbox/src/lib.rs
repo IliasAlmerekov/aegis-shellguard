@@ -180,81 +180,83 @@ impl PreparedSandboxCommand {
         SandboxError::Io(self.command.exec())
     }
 
-    #[cfg(target_os = "linux")]
     pub fn spawn_and_report(mut self) -> Result<ReportedSandboxChild, SandboxError> {
-        if !self.reports_status {
+        #[cfg(not(target_os = "linux"))]
+        {
             let child = self.command.spawn().map_err(SandboxError::Io)?;
-            return Ok(ReportedSandboxChild {
+            Ok(ReportedSandboxChild {
                 child: Some(child),
                 status: self.status,
-                release_fd: None,
-            });
+            })
         }
 
-        let mut fds = [0; 2];
-        // SAFETY: `fds` is a valid 2-element `i32` array writable by `pipe2`.
-        if unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_CLOEXEC) } != 0 {
-            return Err(SandboxError::Io(std::io::Error::last_os_error()));
+        #[cfg(target_os = "linux")]
+        {
+            if !self.reports_status {
+                let child = self.command.spawn().map_err(SandboxError::Io)?;
+                return Ok(ReportedSandboxChild {
+                    child: Some(child),
+                    status: self.status,
+                    release_fd: None,
+                });
+            }
+
+            let mut fds = [0; 2];
+            // SAFETY: `fds` is a valid 2-element `i32` array writable by `pipe2`.
+            if unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_CLOEXEC) } != 0 {
+                return Err(SandboxError::Io(std::io::Error::last_os_error()));
+            }
+            let (read_fd, write_fd) = (fds[0], fds[1]);
+            let mut gate_fds = [0; 2];
+            // SAFETY: `gate_fds` is a valid 2-element `i32` array writable by `pipe2`.
+            if unsafe { libc::pipe2(gate_fds.as_mut_ptr(), libc::O_CLOEXEC) } != 0 {
+                // SAFETY: `read_fd` is an open pipe descriptor owned here and is not used after close.
+                unsafe { libc::close(read_fd) };
+                // SAFETY: `write_fd` is an open pipe descriptor owned here and is not used after close.
+                unsafe { libc::close(write_fd) };
+                return Err(SandboxError::Io(std::io::Error::last_os_error()));
+            }
+            let (gate_read_fd, gate_write_fd) = (gate_fds[0], gate_fds[1]);
+
+            self.command.env(landlock::AEGIS_LANDLOCK_STATUS_FD, "3");
+            self.command.env(landlock::AEGIS_LANDLOCK_RELEASE_FD, "4");
+            use std::os::unix::process::CommandExt;
+            // SAFETY: the closure calls only async-signal-safe `dup2` and `close` on the open pipe fds created above.
+            unsafe {
+                self.command.pre_exec(move || {
+                    if libc::dup2(write_fd, 3) == -1 || libc::dup2(gate_read_fd, 4) == -1 {
+                        return Err(std::io::Error::last_os_error());
+                    }
+                    if write_fd != 3 {
+                        libc::close(write_fd);
+                    }
+                    if gate_read_fd != 4 {
+                        libc::close(gate_read_fd);
+                    }
+                    Ok(())
+                });
+            }
+
+            let child = self.command.spawn().map_err(SandboxError::Io)?;
+
+            // SAFETY: `write_fd` and `gate_read_fd` are open pipe descriptors owned by the parent and are not used after close.
+            unsafe {
+                libc::close(write_fd);
+                libc::close(gate_read_fd);
+            }
+
+            let status = read_status_from_fd(read_fd)?;
+            // SAFETY: `read_fd` is an open pipe descriptor owned by the parent and is not used after close.
+            unsafe {
+                libc::close(read_fd);
+            }
+
+            Ok(ReportedSandboxChild {
+                child: Some(child),
+                status,
+                release_fd: Some(gate_write_fd),
+            })
         }
-        let (read_fd, write_fd) = (fds[0], fds[1]);
-        let mut gate_fds = [0; 2];
-        // SAFETY: `gate_fds` is a valid 2-element `i32` array writable by `pipe2`.
-        if unsafe { libc::pipe2(gate_fds.as_mut_ptr(), libc::O_CLOEXEC) } != 0 {
-            // SAFETY: `read_fd` is an open pipe descriptor owned here and is not used after close.
-            unsafe { libc::close(read_fd) };
-            // SAFETY: `write_fd` is an open pipe descriptor owned here and is not used after close.
-            unsafe { libc::close(write_fd) };
-            return Err(SandboxError::Io(std::io::Error::last_os_error()));
-        }
-        let (gate_read_fd, gate_write_fd) = (gate_fds[0], gate_fds[1]);
-
-        self.command.env(landlock::AEGIS_LANDLOCK_STATUS_FD, "3");
-        self.command.env(landlock::AEGIS_LANDLOCK_RELEASE_FD, "4");
-        use std::os::unix::process::CommandExt;
-        // SAFETY: the closure calls only async-signal-safe `dup2` and `close` on the open pipe fds created above.
-        unsafe {
-            self.command.pre_exec(move || {
-                if libc::dup2(write_fd, 3) == -1 || libc::dup2(gate_read_fd, 4) == -1 {
-                    return Err(std::io::Error::last_os_error());
-                }
-                if write_fd != 3 {
-                    libc::close(write_fd);
-                }
-                if gate_read_fd != 4 {
-                    libc::close(gate_read_fd);
-                }
-                Ok(())
-            });
-        }
-
-        let child = self.command.spawn().map_err(SandboxError::Io)?;
-
-        // SAFETY: `write_fd` and `gate_read_fd` are open pipe descriptors owned by the parent and are not used after close.
-        unsafe {
-            libc::close(write_fd);
-            libc::close(gate_read_fd);
-        }
-
-        let status = read_status_from_fd(read_fd)?;
-        // SAFETY: `read_fd` is an open pipe descriptor owned by the parent and is not used after close.
-        unsafe {
-            libc::close(read_fd);
-        }
-
-        Ok(ReportedSandboxChild {
-            child: Some(child),
-            status,
-            release_fd: Some(gate_write_fd),
-        })
-    }
-
-    #[cfg(not(target_os = "linux"))]
-    pub fn spawn_and_report(mut self) -> Result<ReportedSandboxChild, SandboxError> {
-        let child = self.command.spawn().map_err(SandboxError::Io)?;
-        Ok(ReportedSandboxChild {
-            child: Some(child),
-            status: self.status,
-        })
     }
 }
 
@@ -456,5 +458,116 @@ mod tests {
         // SAFETY: `fcntl(F_GETFD)` takes no pointers and returns `-1` (`EBADF`) once `raw_fd` is closed.
         let rc = unsafe { libc::fcntl(raw_fd, libc::F_GETFD) };
         assert_eq!(rc, -1, "Drop must close release_fd");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn read_status_from_fd_handles_all_status_bytes_eof_and_bad_fd() {
+        use std::io::Write;
+        use std::os::unix::io::AsRawFd;
+
+        for (byte, expected) in [
+            (b'u', SandboxStatus::Unavailable),
+            (b'n', SandboxStatus::NotAttempted),
+            (b'c', SandboxStatus::NotConfigured),
+        ] {
+            let (reader, mut writer) = std::io::pipe().expect("pipe must succeed");
+            writer.write_all(&[byte]).expect("write must succeed");
+            drop(writer);
+            assert_eq!(
+                read_status_from_fd(reader.as_raw_fd()).expect("read must succeed"),
+                expected
+            );
+        }
+
+        let (reader, writer) = std::io::pipe().expect("pipe must succeed");
+        drop(writer);
+        assert_eq!(
+            read_status_from_fd(reader.as_raw_fd()).expect("eof must succeed"),
+            SandboxStatus::NotAttempted
+        );
+
+        assert!(read_status_from_fd(-1).is_err());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn reported_sandbox_child_release_checks_write_result() {
+        use std::io::Read;
+        use std::os::unix::io::IntoRawFd;
+
+        let (mut reader, writer) = std::io::pipe().expect("pipe must succeed");
+        let child = std::process::Command::new("/bin/true")
+            .spawn()
+            .or_else(|_| std::process::Command::new("/usr/bin/true").spawn())
+            .expect("true must spawn");
+        let reported = ReportedSandboxChild {
+            child: Some(child),
+            status: SandboxStatus::Active,
+            release_fd: Some(writer.into_raw_fd()),
+        };
+        let mut child = reported
+            .release()
+            .expect("release with live pipe must succeed");
+        child.wait().expect("true must exit");
+        let mut buf = [0u8; 1];
+        reader
+            .read_exact(&mut buf)
+            .expect("release byte must arrive");
+        assert_eq!(buf[0], b'1');
+
+        let child = std::process::Command::new("/bin/true")
+            .spawn()
+            .or_else(|_| std::process::Command::new("/usr/bin/true").spawn())
+            .expect("true must spawn");
+        let bad = ReportedSandboxChild {
+            child: Some(child),
+            status: SandboxStatus::Active,
+            release_fd: Some(-1),
+        };
+        match bad.release() {
+            Err(SandboxError::Io(_)) => {}
+            Ok(mut c) => {
+                let _ = c.wait();
+                panic!("release with invalid fd must fail with SandboxError::Io");
+            }
+            Err(other) => panic!("expected SandboxError::Io, got {other:?}"),
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn spawn_and_report_without_status_pipe_returns_active() {
+        if !sandbox_available_for(&SandboxConfig::default()) {
+            assert!(
+                std::env::var_os("AEGIS_CI_REQUIRE_SANDBOX").as_deref() != Some(OsStr::new("1")),
+                "AEGIS_CI_REQUIRE_SANDBOX=1 is set, but sandbox is unavailable on this host"
+            );
+        } else {
+            let prepared =
+                prepare_for_spawn(&SandboxConfig::default(), OsStr::new("/bin/true"), &[])
+                    .expect("prepare_for_spawn must succeed");
+            let reported = prepared
+                .spawn_and_report()
+                .expect("spawn_and_report must succeed");
+            assert_eq!(reported.status(), SandboxStatus::Active);
+            let mut child = reported.release().expect("release must succeed");
+            child.wait().expect("child must exit");
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn spawn_and_report_handshake_reports_status_and_releases_child() {
+        let mut cmd = std::process::Command::new("/bin/sh");
+        cmd.args(["-c", "printf a >&3; dd bs=1 count=1 <&4 >/dev/null 2>&1"]);
+        let prepared = PreparedSandboxCommand::active(cmd, true);
+        let reported = prepared
+            .spawn_and_report()
+            .expect("spawn_and_report with status pipe must succeed");
+        assert_eq!(reported.status(), SandboxStatus::Active);
+        let mut child = reported.release().expect("release must succeed");
+        let status = child.wait().expect("sh must exit");
+        assert!(status.success(), "{status}");
     }
 }

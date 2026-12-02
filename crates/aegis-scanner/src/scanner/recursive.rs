@@ -39,3 +39,17 @@ fn push_unique_target(targets: &mut Vec<String>, target: String) {
         targets.push(target);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::push_unique_target;
+
+    #[test]
+    fn push_unique_target_rejects_empty_and_duplicate_entries() {
+        let mut targets = vec!["a".to_string()];
+        push_unique_target(&mut targets, String::new());
+        push_unique_target(&mut targets, "a".to_string());
+        push_unique_target(&mut targets, "b".to_string());
+        assert_eq!(targets, vec!["a", "b"]);
+    }
+}

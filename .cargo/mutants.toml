@@ -1,5 +1,6 @@
 # Mutants that cannot be killed on the Linux CI runner. Each regex matches the
-# mutant name as `cargo mutants --list` prints it, without the file position.
+# full mutant description as `cargo mutants --list` prints it (including the
+# file path when scoped to a specific file).
 exclude_re = [
     # getpwuid_r ERANGE retry arithmetic: needs a passwd entry longer than the
     # initial buffer; the null-result and home-value mutants stay in scope.
@@ -15,10 +16,38 @@ exclude_re = [
     "replace .* in run_inner_landlock_wrapper",
     # macOS-only Seatbelt profile builder; macOS CI covers it.
     "replace build_seatbelt_profile",
-    # cargo-mutants runs only the mutated package's tests, and only the root
-    # crate's tests reach spawn_and_report (the Landlock wrapper re-execs the
-    # aegis binary).
-    "replace != with == in PreparedSandboxCommand::spawn_and_report",
+    # pre_exec dup2 error-check and O_CLOEXEC close-if-distinct branches in
+    # spawn_and_report: dup2 never fails on a healthy kernel (so `||`->`&&` and
+    # `-1`->`1` are untestable), and pipe2 sets O_CLOEXEC so skipping close()
+    # when fd != 3/4 is invisible after exec. The pipe2 and dup2 == -1 checks
+    # and `!self.reports_status` stay in scope and are caught by unit tests.
+    "replace \\|\\| with && in PreparedSandboxCommand::spawn_and_report",
+    "delete - in PreparedSandboxCommand::spawn_and_report",
+    "crates/aegis-sandbox/src/lib\\.rs:23[03]:.*replace != with == in PreparedSandboxCommand::spawn_and_report",
+    # ALL_WRITE_V1 combines disjoint single-bit Landlock ABI flags, where
+    # bitwise `|` and `^` are mathematically equivalent.
+    "crates/aegis-sandbox/src/landlock\\.rs:.*replace \\| with \\^",
+    # memfd_create/write/fchmod syscall wrapper for the embedded bwrap binary:
+    # syscall failure and partial-write branches cannot be triggered on a
+    # healthy Linux kernel, and partial-write arithmetic mutants infinite-loop.
+    "replace .* in extract_embedded_bwrap",
+    # Linux Landlock kernel syscall return-code wrappers: host kernel ABI is
+    # fixed on the runner, stdin keeps fd > 0, and restrict_self would confine
+    # the test process (covered by tests/sandbox_ceiling.rs e2e).
+    "replace .* in syscalls::detect_abi",
+    "replace .* in syscalls::create_ruleset",
+    "replace .* in syscalls::restrict_self",
+    "replace landlock_abi",
+    # Defense-in-depth fast-path bypass in Scanner::assess_canonical: every
+    # current PIPE-* sink (sh/rm/curl/wget) and prefix program is already in
+    # the Aho-Corasick quick_scan table, so quick_scan is already true for
+    # every matching pipeline; keeping no_pipeline_chain protects future
+    # semantic pipeline rules that lack an AC keyword.
+    "replace no_pipeline_chain -> bool with",
+    # Real shell path only reached when the host lacks a usable sandbox; CI
+    # runners have a working sandbox, and sandbox_unavailable_code_and_message
+    # itself is unit-tested in src/runtime/sandbox.rs (#707/#716).
+    "replace <impl ShellLifecycle for ShellPath<'_, R>>::unavailable_message",
     # Watch stdout emitter for blocked confinement: the Linux runner always has
     # a working Sandbox; the lifecycle tests in src/watch/sandbox.rs pin which
     # event is emitted.

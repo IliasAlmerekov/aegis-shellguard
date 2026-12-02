@@ -63,3 +63,13 @@ impl Scanner {
             .map(|(program, _)| program.as_str())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn prefix_programs_returns_only_programs_owning_rule_id() {
+        let scanner = crate::builtin_scanner().unwrap();
+        let programs: Vec<&str> = scanner.prefix_programs("GIT-001").collect();
+        assert_eq!(programs, vec!["git"]);
+    }
+}

@@ -117,3 +117,17 @@ fn text_names_an_interpreter(text: &str, trusted_aliases: &[(&str, &str)]) -> bo
                 .next()
                 .is_some_and(|word| resolve_interpreter(basename(word), trusted_aliases).is_some()))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::d4_value;
+
+    #[test]
+    fn d4_value_rejects_empty_or_whitespace_outer_and_inner_names() {
+        assert_eq!(d4_value("=python3"), None);
+        assert_eq!(d4_value("a b=python3"), None);
+        assert_eq!(d4_value("FOO==python3"), Some("=python3"));
+        assert_eq!(d4_value("FOO=a b=python3"), Some("a b=python3"));
+        assert_eq!(d4_value("FOO=BAR=python3"), Some("python3"));
+    }
+}

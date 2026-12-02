@@ -350,7 +350,6 @@ fn without_redirections(words: Vec<CdWord>) -> Vec<CdWord> {
             continue;
         }
         if let Some((at, prefix_dynamic)) = word.redirect
-            && at > 0
             && !word.value[..at]
                 .bytes()
                 .all(|b| b.is_ascii_digit() || b == b'&')
@@ -507,4 +506,37 @@ fn wrapped_cd_like(tokens: &[String]) -> Option<&str> {
     words
         .find(|token| !token.starts_with('-'))
         .filter(|program| CD_LIKE.contains(program))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CdWord, without_redirections, wrapped_cd_like};
+
+    #[test]
+    fn without_redirections_drops_leading_and_quoted_redirect_words() {
+        let words = vec![
+            CdWord {
+                value: ">/tmp/out".to_string(),
+                dynamic: false,
+                quoted: false,
+                redirect: Some((0, false)),
+            },
+            CdWord {
+                value: ">\"/tmp/out\"".to_string(),
+                dynamic: false,
+                quoted: true,
+                redirect: Some((0, false)),
+            },
+        ];
+        assert!(without_redirections(words).is_empty());
+    }
+
+    #[test]
+    fn wrapped_cd_like_skips_leading_env_assignments() {
+        let tokens: Vec<String> = ["FOO=bar", "command", "cd", "/tmp"]
+            .into_iter()
+            .map(String::from)
+            .collect();
+        assert_eq!(wrapped_cd_like(&tokens), Some("cd"));
+    }
 }

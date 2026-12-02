@@ -34,14 +34,16 @@ impl RecursiveScanReport {
 pub fn recursive_scan_targets(cmd: &str) -> RecursiveScanReport {
     let mut targets = Vec::new();
     let mut seen = HashSet::new();
-    let mut queue = VecDeque::from([(cmd.trim().to_string(), 0usize)]);
+    let mut queue = VecDeque::new();
+    let initial = cmd.trim();
+    if !initial.is_empty() {
+        let owned = initial.to_string();
+        seen.insert(owned.clone());
+        queue.push_back((owned, 0usize));
+    }
     let mut limit_hit = None;
 
     while let Some((candidate, depth)) = queue.pop_front() {
-        if candidate.is_empty() || !seen.insert(candidate.clone()) {
-            continue;
-        }
-
         targets.push(mask_inert_heredoc_substitution_markers(&candidate));
 
         if depth >= MAX_NESTED_SCAN_DEPTH {
@@ -54,7 +56,9 @@ pub fn recursive_scan_targets(cmd: &str) -> RecursiveScanReport {
         for target in expand_nested_targets(&candidate) {
             let trimmed = target.trim();
             if !trimmed.is_empty() && !seen.contains(trimmed) {
-                queue.push_back((trimmed.to_string(), depth + 1));
+                let owned = trimmed.to_string();
+                seen.insert(owned.clone());
+                queue.push_back((owned, depth + 1));
             }
         }
     }

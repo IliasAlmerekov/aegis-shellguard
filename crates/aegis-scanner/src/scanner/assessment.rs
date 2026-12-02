@@ -10,6 +10,10 @@ use super::{Scanner, highlighting, pipeline_semantics, recursive};
 
 const INEXACT_ANSI_C_ID: &str = "SCAN-005";
 
+fn no_pipeline_chain(maybe_pipelines: Option<&[aegis_parser::PipelineChain]>) -> bool {
+    maybe_pipelines.is_none_or(<[aegis_parser::PipelineChain]>::is_empty)
+}
+
 impl Scanner {
     pub fn assess(&self, cmd: &str) -> Assessment {
         let canonical = aegis_parser::canonical_ansi_c_quoting(cmd);
@@ -76,14 +80,10 @@ impl Scanner {
         let maybe_pipelines = cmd
             .contains('|')
             .then(|| aegis_parser::top_level_pipelines(cmd));
-        let has_pipeline_chain = maybe_pipelines
-            .as_ref()
-            .map(|pipelines| pipelines.iter().any(|chain| chain.segments.len() > 1))
-            .unwrap_or(false);
 
         let effect_opaque = super::effect_opaque::detect(cmd, &command, maybe_pipelines.as_deref());
 
-        if !self.quick_scan(&command.normalized) && !has_pipeline_chain {
+        if !self.quick_scan(&command.normalized) && no_pipeline_chain(maybe_pipelines.as_deref()) {
             return Assessment {
                 risk: RiskLevel::Safe,
                 effect_opaque,
@@ -266,9 +266,57 @@ pub(super) fn assess_for_tests(scanner: &Scanner, cmd: &str) -> Assessment {
 
 #[cfg(test)]
 mod tests {
+    use super::super::{MAX_SCAN_COMMAND_LEN, Scanner, try_new_call_count_for_tests};
+    use aegis_types::RiskLevel;
+
     #[test]
     fn uncertain_match_produces_pattern_with_no_justification() {
         let result = super::uncertain_match("SCAN-001", "desc".to_string(), None);
         assert!(result.pattern.justification.is_none());
+    }
+
+    #[test]
+    fn assess_canonical_enforces_exact_length_limits_and_pipeline_chain_gate() {
+        let scanner = crate::builtin_scanner().unwrap();
+
+        let exact_cmd = format!("echo {}", "a".repeat(MAX_SCAN_COMMAND_LEN - 5));
+        assert_eq!(exact_cmd.len(), MAX_SCAN_COMMAND_LEN);
+        assert_eq!(scanner.assess(&exact_cmd).risk, RiskLevel::Safe);
+
+        let exact_inline = format!("python3 -c '{}'", "x".repeat(16_384));
+        assert!(
+            !scanner
+                .assess(&exact_inline)
+                .matched
+                .iter()
+                .any(|m| m.pattern.id.as_ref() == "SCAN-002")
+        );
+        let over_inline = format!("python3 -c '{}'", "x".repeat(16_385));
+        assert!(
+            scanner
+                .assess(&over_inline)
+                .matched
+                .iter()
+                .any(|m| m.pattern.id.as_ref() == "SCAN-002")
+        );
+
+        let pipe_res = scanner.assess("echo a | tr a b | dash");
+        assert!(
+            pipe_res
+                .matched
+                .iter()
+                .any(|m| m.pattern.id.as_ref() == "PIPE-001"),
+            "{:?}",
+            pipe_res.matched
+        );
+        assert_eq!(scanner.assess("echo \"a|b\"").risk, RiskLevel::Safe);
+    }
+
+    #[test]
+    fn try_new_call_count_for_tests_tracks_scanner_constructions() {
+        let before = try_new_call_count_for_tests();
+        let _ = Scanner::try_new(crate::PatternSet::load().unwrap()).unwrap();
+        let _ = Scanner::try_new(crate::PatternSet::load().unwrap()).unwrap();
+        assert!(try_new_call_count_for_tests() >= before + 2);
     }
 }

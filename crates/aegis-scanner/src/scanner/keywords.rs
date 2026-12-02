@@ -310,4 +310,39 @@ mod tests {
             "keywords extraction hot path must not use chars.next().unwrap() in production code"
         );
     }
+
+    #[test]
+    fn derive_program_keys_dedups_validates_names_and_expands_optional_classes() {
+        assert_eq!(super::derive_program_keys("^rm|^rm"), vec!["rm"]);
+        assert!(super::derive_program_keys("^123").is_empty());
+        assert_eq!(
+            super::derive_program_keys("^redis-cli|^foo_bar|^bad/name"),
+            vec!["redis-cli", "foo_bar"]
+        );
+        assert_eq!(super::derive_program_keys("^foo[0-9]?"), vec!["foo"]);
+        assert_eq!(super::derive_program_keys("^foo[ab]"), vec!["foo"]);
+        assert_eq!(
+            super::derive_program_keys("^python[23]?"),
+            vec!["python", "python2", "python3"]
+        );
+    }
+
+    #[test]
+    fn combined_optional_prefix_and_embedded_literal_cover_boundaries() {
+        assert_eq!(super::combined_optional_prefix_keyword("rm -rf"), None);
+        assert_eq!(super::combined_optional_prefix_keyword("(unclosed"), None);
+        assert_eq!(super::combined_optional_prefix_keyword("(sudo )rm"), None);
+        assert_eq!(super::combined_optional_prefix_keyword("(a(b))?rm"), None);
+        assert_eq!(super::combined_optional_prefix_keyword("(foo.*)?bar"), None);
+        assert_eq!(super::combined_optional_prefix_keyword("(ab)?c"), None);
+        assert_eq!(
+            super::combined_optional_prefix_keyword("(foo)?bar"),
+            Some("foobar".to_string())
+        );
+
+        let kws = super::extract_keywords("(foo)?bar");
+        assert!(kws.contains(&"foobar".to_string()), "{kws:?}");
+        assert!(kws.contains(&"bar".to_string()), "{kws:?}");
+        assert_eq!(super::extract_keywords("[ab]foo"), vec!["foo"]);
+    }
 }

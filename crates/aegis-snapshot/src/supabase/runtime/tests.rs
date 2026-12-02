@@ -753,6 +753,7 @@ async fn rollback_uses_manifest_target_as_source_of_truth() {
     );
 }
 
+mod bundle_lifecycle_tests;
 mod liveness_tests;
 mod preflight_tests;
 mod readiness_tests;

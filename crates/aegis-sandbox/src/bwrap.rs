@@ -228,16 +228,12 @@ pub(crate) fn wsl1_unavailable() -> bool {
 fn proc_version_indicates_wsl1(proc_version: &str) -> bool {
     let proc_version = proc_version.to_ascii_lowercase();
     let mut remaining = proc_version.as_str();
-    while let Some(marker) = remaining.find("wsl") {
-        let version_start = marker + "wsl".len();
-        let version_digits: String = remaining[version_start..]
-            .chars()
-            .take_while(char::is_ascii_digit)
-            .collect();
+    while let Some((_, after)) = remaining.split_once("wsl") {
+        let version_digits: String = after.chars().take_while(char::is_ascii_digit).collect();
         if let Ok(version) = version_digits.parse::<u32>() {
             return version == 1;
         }
-        remaining = &remaining[version_start..];
+        remaining = after;
     }
     proc_version.contains("microsoft") && !proc_version.contains("microsoft-standard")
 }
@@ -266,8 +262,23 @@ fn apparmor_sysctl_restricted(content: Option<&str>) -> bool {
     content.is_some_and(|value| value.trim() == "1")
 }
 
+#[cfg(test)]
+thread_local! {
+    static USERNS_SYSCTL_PATH: std::cell::RefCell<Option<std::path::PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+fn set_userns_sysctl_path(path: Option<std::path::PathBuf>) {
+    USERNS_SYSCTL_PATH.with(|value| *value.borrow_mut() = path);
+}
+
 pub(crate) fn sysctl_userns_available() -> bool {
-    std::fs::read_to_string("/proc/sys/kernel/unprivileged_userns_clone")
+    let path = std::path::Path::new("/proc/sys/kernel/unprivileged_userns_clone");
+    #[cfg(test)]
+    let path = USERNS_SYSCTL_PATH
+        .with(|value| value.borrow().clone())
+        .unwrap_or_else(|| path.to_path_buf());
+    std::fs::read_to_string(path)
         .map(|v| v.trim() == "1")
         .unwrap_or(true)
 }
@@ -602,5 +613,83 @@ mod tests {
             "--share-net (pos {share_net_pos}) must appear BEFORE --bind /tmp /tmp \
              (pos {bind_pos}). Full args: {args:?}"
         );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn available_bwrap_program_finds_working_bwrap_when_unforced() {
+        let host_can_bwrap = super::bwrap_program().is_some_and(|program| {
+            std::process::Command::new(program)
+                .args([
+                    "--ro-bind",
+                    "/",
+                    "/",
+                    "--proc",
+                    "/proc",
+                    "--dev",
+                    "/dev",
+                    "--unshare-all",
+                    "--",
+                    "true",
+                ])
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .is_ok_and(|s| s.success())
+        });
+        if !host_can_bwrap {
+            assert!(
+                std::env::var_os("AEGIS_CI_REQUIRE_SANDBOX").as_deref()
+                    != Some(std::ffi::OsStr::new("1")),
+                "AEGIS_CI_REQUIRE_SANDBOX=1 is set, but bwrap cannot confine on this host"
+            );
+        } else {
+            assert!(super::available_bwrap_program(&SandboxConfig::default()).is_some());
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn sysctl_userns_available_reads_all_sysctl_states() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("userns_sysctl");
+        super::set_userns_sysctl_path(Some(path.clone()));
+        std::fs::write(&path, "1\n").unwrap();
+        assert!(super::sysctl_userns_available());
+        std::fs::write(&path, "0\n").unwrap();
+        assert!(!super::sysctl_userns_available());
+        std::fs::remove_file(&path).unwrap();
+        assert!(super::sysctl_userns_available());
+        super::set_userns_sysctl_path(None);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn production_bwrap_options_are_only_double_dash_flags_excluding_inner_flag() {
+        let options = super::production_bwrap_options();
+        assert!(!options.is_empty());
+        assert!(
+            options
+                .iter()
+                .all(|o| o.to_string_lossy().starts_with("--") && o != crate::INNER_LANDLOCK_FLAG),
+            "{options:?}"
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn find_system_bwrap_in_paths_allows_system_bwrap_when_cwd_is_root() {
+        let dir = tempfile::tempdir().unwrap();
+        let fake_bwrap = dir.path().join("bwrap");
+        let options: Vec<String> = super::production_bwrap_options()
+            .into_iter()
+            .map(|o| o.to_string_lossy().into_owned())
+            .collect();
+        let script = format!("#!/bin/sh\nprintf '%s\\n' '{}'\n", options.join(" "));
+        write_fake_bwrap(&fake_bwrap, &script);
+
+        let found =
+            find_system_bwrap_in_paths([dir.path().to_path_buf()], std::path::Path::new("/"));
+        assert_eq!(found, Some(fake_bwrap.canonicalize().unwrap()));
     }
 }
