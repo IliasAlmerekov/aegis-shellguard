@@ -12,43 +12,16 @@ pub fn shell_word(text: &str) -> Option<String> {
         match ch {
             '\'' if !double => single = !single,
             '"' if !single => double = !double,
-            '\\' if !single => match chars.next() {
-                Some('\n') | None => {}
-                Some(next) if double && !matches!(next, '$' | '`' | '"' | '\\') => {
-                    words.current.push('\\');
-                    words.current.push(next);
-                }
-                Some(next) => words.current.push(next),
-            },
+            '\\' if !single => words.escaped(chars.next(), double),
             ';' if !quoted => words.separator(";"),
             '&' if !quoted && chars.peek() == Some(&'&') => {
                 chars.next();
                 words.separator("&&");
             }
             '|' if !quoted && ends_with_redirect(&words.current) => words.current.push(ch),
-            '|' if !quoted => {
-                if chars.peek() == Some(&'|') {
-                    chars.next();
-                    words.separator("||");
-                } else {
-                    words.separator("|");
-                }
-            }
+            '|' if !quoted => words.pipe(&mut chars),
             c if c.is_whitespace() && !quoted => words.split(),
-            '$' if !quoted && chars.peek() == Some(&'\'') => {
-                chars.next();
-                words.current.push_str(&read_ansi_c_quoted(&mut chars));
-            }
-            '$' if !quoted && chars.peek() == Some(&'"') => {}
-            '$' if !quoted => match ifs_marker_len(&chars) {
-                Some(len) => {
-                    words.split();
-                    for _ in 1..len {
-                        chars.next();
-                    }
-                }
-                None => words.current.push(ch),
-            },
+            '$' if !quoted => words.dollar(&mut chars),
             c => words.current.push(c),
         }
         if words.count > 1 {
@@ -80,6 +53,45 @@ impl Words {
     fn separator(&mut self, sep: &str) {
         self.split();
         self.push(sep.to_string());
+    }
+
+    fn escaped(&mut self, next: Option<char>, double: bool) {
+        match next {
+            Some('\n') | None => {}
+            Some(next) if double && !matches!(next, '$' | '`' | '"' | '\\') => {
+                self.current.push('\\');
+                self.current.push(next);
+            }
+            Some(next) => self.current.push(next),
+        }
+    }
+
+    fn pipe(&mut self, chars: &mut Peekable<Chars<'_>>) {
+        if chars.peek() == Some(&'|') {
+            chars.next();
+            self.separator("||");
+        } else {
+            self.separator("|");
+        }
+    }
+
+    fn dollar(&mut self, chars: &mut Peekable<Chars<'_>>) {
+        match chars.peek() {
+            Some('\'') => {
+                chars.next();
+                self.current.push_str(&read_ansi_c_quoted(chars));
+            }
+            Some('"') => {}
+            _ => match ifs_marker_len(chars) {
+                Some(len) => {
+                    self.split();
+                    for _ in 1..len {
+                        chars.next();
+                    }
+                }
+                None => self.current.push('$'),
+            },
+        }
     }
 
     fn push(&mut self, word: String) {
@@ -272,5 +284,86 @@ mod tests {
         for text in ["", "''", "a b", "a;b", "a|b", "a${IFS}b"] {
             assert_eq!(shell_word(text), None, "{text:?}");
         }
+    }
+
+    #[test]
+    fn pipe_after_a_redirect_stays_in_the_word() {
+        assert_eq!(shell_word("a>|b").as_deref(), Some("a>|b"));
+    }
+
+    #[test]
+    fn quoted_pipe_stays_in_the_word() {
+        assert_eq!(shell_word(r#""a|b""#).as_deref(), Some("a|b"));
+    }
+
+    #[test]
+    fn quoted_ifs_expansion_does_not_split_the_word() {
+        assert_eq!(shell_word(r#""a$IFS""#).as_deref(), Some("a$IFS"));
+    }
+
+    #[test]
+    fn a_lone_pipe_reads_as_its_own_separator_word() {
+        assert_eq!(shell_word("|").as_deref(), Some("|"));
+        assert_eq!(shell_word("||").as_deref(), Some("||"));
+    }
+
+    #[test]
+    fn quotes_and_separators_read_as_bash_splits_them() {
+        for (text, word) in [
+            (r#""a'b""#, Some("a'b")),
+            (r#"'a"b'"#, Some("a\"b")),
+            (r"'a\'", Some("a\\")),
+            (r#""a;b""#, Some("a;b")),
+            ("a&&b", None),
+            ("&&", Some("&&")),
+            ("a&b", Some("a&b")),
+            (r#""a&&b""#, Some("a&&b")),
+            (r"\\\>|b", None),
+            ("a$IFSb", Some("a$IFSb")),
+            ("a$IFS", Some("a")),
+            ("a$IFS-b", None),
+            ("$IFS_x", Some("$IFS_x")),
+            ("$IFS-x", Some("-x")),
+            ("$IF", Some("$IF")),
+            ("${IFS", Some("${IFS")),
+        ] {
+            assert_eq!(shell_word(text).as_deref(), word, "{text}");
+        }
+    }
+
+    #[test]
+    fn ansi_c_escapes_decode_as_bash_decodes_them() {
+        for (text, word) in [
+            (r"$'\a'", "\x07"),
+            (r"$'\b'", "\x08"),
+            (r"$'\e'", "\x1b"),
+            (r"$'\E'", "\x1b"),
+            (r"$'\f'", "\x0c"),
+            (r"$'\n'", "\n"),
+            (r"$'\r'", "\r"),
+            (r"$'\t'", "\t"),
+            (r"$'\v'", "\x0b"),
+            (r"$'\\'", "\\"),
+            (r"$'\''", "'"),
+            (r#"$'\"'"#, "\""),
+            (r"$'\?'", "?"),
+            (r"$'r0'", "r0"),
+            (r"$'\U000000720'", "r0"),
+            (r"$'\ca'", "\x01"),
+            (r"$'\cA'", "\x01"),
+            (r"$'\cz'", "\x1a"),
+            (r"$'\c?'", "\x7f"),
+            (r"$'\c'", "\\c"),
+            (r"$'\cé'", "\\cé"),
+            (r"$'\c\\x'", "\x1cx"),
+            (r"$'\c\x'", "\x1cx"),
+        ] {
+            assert_eq!(shell_word(text).as_deref(), Some(word), "{text}");
+        }
+    }
+
+    #[test]
+    fn dollar_double_quote_reads_as_the_quoted_text() {
+        assert_eq!(shell_word(r#"$"rm""#).as_deref(), Some("rm"));
     }
 }

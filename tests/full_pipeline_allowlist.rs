@@ -16,25 +16,33 @@ use support::*;
 
 fn assert_allowed_then_denied_audit(entries: &[serde_json::Value]) {
     assert_eq!(entries.len(), 2);
-    assert_eq!(entries[0]["decision"], "AutoApproved");
-    assert_eq!(entries[0]["risk"], "Danger");
-    assert!(entries[0]["pattern_ids"].as_array().is_some());
-    assert_eq!(entries[0]["mode"], "Protect");
-    assert_eq!(entries[0]["ci_detected"], serde_json::json!(false));
-    assert_eq!(entries[0]["allowlist_matched"], serde_json::json!(true));
-    assert_eq!(entries[0]["allowlist_effective"], serde_json::json!(true));
+    assert_allowed_entry(&entries[0]);
+    assert_denied_entry(&entries[1]);
+}
+
+fn assert_allowed_entry(entry: &serde_json::Value) {
+    assert_eq!(entry["decision"], "AutoApproved");
+    assert_eq!(entry["risk"], "Danger");
+    assert!(entry["pattern_ids"].as_array().is_some());
+    assert_eq!(entry["mode"], "Protect");
+    assert_eq!(entry["ci_detected"], serde_json::json!(false));
+    assert_eq!(entry["allowlist_matched"], serde_json::json!(true));
+    assert_eq!(entry["allowlist_effective"], serde_json::json!(true));
     assert_eq!(
-        entries[0]["allowlist_pattern"],
+        entry["allowlist_pattern"],
         "terraform destroy -target=module.test.*"
     );
-    assert_eq!(entries[1]["decision"], "Denied");
-    assert_eq!(entries[1]["risk"], "Danger");
-    assert!(entries[1]["pattern_ids"].as_array().is_some());
-    assert_eq!(entries[1]["mode"], "Protect");
-    assert_eq!(entries[1]["ci_detected"], serde_json::json!(false));
-    assert_eq!(entries[1]["allowlist_matched"], serde_json::json!(false));
-    assert_eq!(entries[1]["allowlist_effective"], serde_json::json!(false));
-    assert!(entries[1].get("allowlist_pattern").is_none());
+}
+
+fn assert_denied_entry(entry: &serde_json::Value) {
+    assert_eq!(entry["decision"], "Denied");
+    assert_eq!(entry["risk"], "Danger");
+    assert!(entry["pattern_ids"].as_array().is_some());
+    assert_eq!(entry["mode"], "Protect");
+    assert_eq!(entry["ci_detected"], serde_json::json!(false));
+    assert_eq!(entry["allowlist_matched"], serde_json::json!(false));
+    assert_eq!(entry["allowlist_effective"], serde_json::json!(false));
+    assert!(entry.get("allowlist_pattern").is_none());
 }
 
 #[test]

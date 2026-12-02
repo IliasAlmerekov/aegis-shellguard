@@ -7,6 +7,7 @@
 mod support;
 
 use std::fs;
+use std::path::Path;
 
 use serde_json::Value;
 use tempfile::TempDir;
@@ -165,21 +166,22 @@ compress_rotated = false
     assert!(stdout.contains("printf three"));
 }
 
-#[test]
-fn audit_command_can_export_json_array() {
-    let home = TempDir::new().unwrap();
-
-    for command in ["printf one", "git stash clear"] {
-        let output = base_command(home.path())
-            .args(["-c", command])
-            .output()
-            .unwrap();
-        if command == "git stash clear" {
+fn run_commands_expecting_stash_clear_denied(home: &Path, commands: &[&str]) {
+    for command in commands {
+        let output = base_command(home).args(["-c", command]).output().unwrap();
+        if *command == "git stash clear" {
             assert_eq!(output.status.code(), Some(2));
         } else {
             assert!(output.status.success());
         }
     }
+}
+
+#[test]
+fn audit_command_can_export_json_array() {
+    let home = TempDir::new().unwrap();
+
+    run_commands_expecting_stash_clear_denied(home.path(), &["printf one", "git stash clear"]);
 
     let output = base_command(home.path())
         .args(["audit", "--format", "json"])

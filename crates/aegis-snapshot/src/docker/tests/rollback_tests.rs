@@ -157,8 +157,7 @@ fn build_run_args_minimal_config() {
     assert_eq!(args, vec!["run", "-d", "my-image"]);
 }
 
-#[test]
-fn build_run_args_full_config() {
+fn full_config_run_args() -> Vec<String> {
     let mut labels = HashMap::new();
     labels.insert("env".to_string(), "prod".to_string());
 
@@ -170,7 +169,12 @@ fn build_run_args_full_config() {
         network_mode: "custom-net".to_string(),
         restart_policy: "always".to_string(),
     };
-    let args = DockerPlugin::build_run_args("snap-image", &cfg);
+    DockerPlugin::build_run_args("snap-image", &cfg)
+}
+
+#[test]
+fn build_run_args_full_config() {
+    let args = full_config_run_args();
 
     assert!(args.contains(&"run".to_string()));
     assert!(args.contains(&"-d".to_string()));
@@ -180,13 +184,19 @@ fn build_run_args_full_config() {
     assert!(args.contains(&"/host:/container".to_string()));
     assert!(args.contains(&"-p".to_string()));
     assert!(args.contains(&"8080:80/tcp".to_string()));
+    assert_eq!(args.last().unwrap(), "snap-image");
+}
+
+#[test]
+fn build_run_args_full_config_labels_network_and_restart() {
+    let args = full_config_run_args();
+
     assert!(args.contains(&"--label".to_string()));
     assert!(args.contains(&"env=prod".to_string()));
     assert!(args.contains(&"--network".to_string()));
     assert!(args.contains(&"custom-net".to_string()));
     assert!(args.contains(&"--restart".to_string()));
     assert!(args.contains(&"always".to_string()));
-    assert_eq!(args.last().unwrap(), "snap-image");
 }
 
 #[test]

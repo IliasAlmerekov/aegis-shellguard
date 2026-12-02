@@ -252,20 +252,7 @@ pub(super) fn route_list_segment(
     let stages = &segment.pipeline.segments;
 
     if stages.len() == 1 {
-        if stage_degrades_home_trust(&stages[0].raw) {
-            position.home = HomeState::Degraded;
-        }
-        if let Some(effect) = parse_cd_like(&stages[0].raw) {
-            if let Some(target) = dynamic_stage_net(&stages[0].raw, ctx) {
-                push_unique(targets, target);
-            }
-            position.cwd = fold_cd(&position.cwd, effect, segment.separator);
-            return;
-        }
-
-        route_stage(&stages[0].raw, ctx, position, targets, depth);
-        let current = std::mem::replace(&mut position.cwd, CwdState::Unset);
-        position.cwd = advance_across_separator(current, segment.separator);
+        route_single_stage(segment, ctx, position, targets, depth);
         return;
     }
 
@@ -324,20 +311,7 @@ pub(super) fn route_list_segment(
         if index > 0
             && let Some(bare_interp) = bare_stage_interpreter(&stage.raw, ctx.trusted_aliases)
         {
-            if index == 1
-                && stages.len() == 2
-                && let Some(literal) = printf_percent_s_literal(&stages[0].raw)
-            {
-                stage_targets.push(RoutedTarget::Inline {
-                    language: bare_interp.language,
-                    source: literal,
-                });
-            } else {
-                stage_targets.push(RoutedTarget::Dynamic {
-                    language: bare_interp.language,
-                    reason: DegradationReason::DynamicSource,
-                });
-            }
+            stage_targets.push(bare_interpreter_target(bare_interp, stages, index));
             continue;
         }
         stage_targets.extend(unclaimed_interpreter_net(&stage.raw, ctx, position.home));
@@ -354,6 +328,51 @@ pub(super) fn route_list_segment(
     }
     let current = std::mem::replace(&mut position.cwd, CwdState::Unset);
     position.cwd = advance_across_separator(current, segment.separator);
+}
+
+fn route_single_stage(
+    segment: &aegis_parser::ListSegment,
+    ctx: &RouteContext<'_>,
+    position: &mut ShellPosition,
+    targets: &mut Vec<RoutedTarget>,
+    depth: u32,
+) {
+    let stages = &segment.pipeline.segments;
+    if stage_degrades_home_trust(&stages[0].raw) {
+        position.home = HomeState::Degraded;
+    }
+    if let Some(effect) = parse_cd_like(&stages[0].raw) {
+        if let Some(target) = dynamic_stage_net(&stages[0].raw, ctx) {
+            push_unique(targets, target);
+        }
+        position.cwd = fold_cd(&position.cwd, effect, segment.separator);
+        return;
+    }
+
+    route_stage(&stages[0].raw, ctx, position, targets, depth);
+    let current = std::mem::replace(&mut position.cwd, CwdState::Unset);
+    position.cwd = advance_across_separator(current, segment.separator);
+}
+
+fn bare_interpreter_target(
+    interpreter: &Interpreter,
+    stages: &[aegis_parser::PipelineSegment],
+    index: usize,
+) -> RoutedTarget {
+    if index == 1
+        && stages.len() == 2
+        && let Some(literal) = printf_percent_s_literal(&stages[0].raw)
+    {
+        RoutedTarget::Inline {
+            language: interpreter.language,
+            source: literal,
+        }
+    } else {
+        RoutedTarget::Dynamic {
+            language: interpreter.language,
+            reason: DegradationReason::DynamicSource,
+        }
+    }
 }
 
 fn push_unique(targets: &mut Vec<RoutedTarget>, target: RoutedTarget) {

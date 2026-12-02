@@ -80,19 +80,41 @@ struct OpenFrame {
     kind: FrameKind,
 }
 
-fn open_frames(text: &str) -> Vec<OpenFrame> {
-    struct Frame {
-        start: usize,
-        kind: FrameKind,
-        saved_quotes: (bool, bool),
-    }
+struct Frame {
+    start: usize,
+    kind: FrameKind,
+    saved_quotes: (bool, bool),
+}
 
+fn push_frame(
+    frames: &mut Vec<Frame>,
+    idx: usize,
+    kind: FrameKind,
+    single_quote: bool,
+    double_quote: bool,
+) {
+    frames.push(Frame {
+        start: idx,
+        kind,
+        saved_quotes: (single_quote, double_quote),
+    });
+}
+
+fn pop_frame_if(frames: &mut Vec<Frame>, closes: fn(FrameKind) -> bool) -> Option<(bool, bool)> {
+    if frames.last().is_some_and(|f| closes(f.kind)) {
+        return frames.pop().map(|frame| frame.saved_quotes);
+    }
+    None
+}
+
+fn open_frames(text: &str) -> Vec<OpenFrame> {
     let mut single_quote = false;
     let mut double_quote = false;
     let mut frames: Vec<Frame> = Vec::new();
     let mut chars = text.char_indices().peekable();
 
     while let Some((idx, ch)) = chars.next() {
+        let unquoted = !single_quote && !double_quote;
         match ch {
             '\\' if !single_quote => {
                 chars.next();
@@ -100,68 +122,70 @@ fn open_frames(text: &str) -> Vec<OpenFrame> {
             '\'' if !double_quote => single_quote = !single_quote,
             '"' if !single_quote => double_quote = !double_quote,
             '`' if !single_quote => {
-                if matches!(frames.last(), Some(f) if f.kind == FrameKind::Backtick) {
-                    if let Some(frame) = frames.pop() {
-                        (single_quote, double_quote) = frame.saved_quotes;
-                    }
+                if let Some(saved) = pop_frame_if(&mut frames, |k| k == FrameKind::Backtick) {
+                    (single_quote, double_quote) = saved;
                 } else {
-                    frames.push(Frame {
-                        start: idx,
-                        kind: FrameKind::Backtick,
-                        saved_quotes: (single_quote, double_quote),
-                    });
+                    push_frame(
+                        &mut frames,
+                        idx,
+                        FrameKind::Backtick,
+                        single_quote,
+                        double_quote,
+                    );
                     single_quote = false;
                     double_quote = false;
                 }
             }
             '$' if !single_quote && chars.peek().map(|&(_, c)| c) == Some('(') => {
                 chars.next();
-                frames.push(Frame {
-                    start: idx,
-                    kind: FrameKind::Command,
-                    saved_quotes: (single_quote, double_quote),
-                });
+                push_frame(
+                    &mut frames,
+                    idx,
+                    FrameKind::Command,
+                    single_quote,
+                    double_quote,
+                );
                 single_quote = false;
                 double_quote = false;
             }
-            '(' if !single_quote && !double_quote => {
-                frames.push(Frame {
-                    start: idx,
-                    kind: FrameKind::Paren,
-                    saved_quotes: (single_quote, double_quote),
-                });
+            '(' if unquoted => {
+                push_frame(
+                    &mut frames,
+                    idx,
+                    FrameKind::Paren,
+                    single_quote,
+                    double_quote,
+                );
             }
-            ')' if !single_quote && !double_quote => {
-                if matches!(
-                    frames.last(),
-                    Some(f) if matches!(f.kind, FrameKind::Command | FrameKind::Paren)
-                ) && let Some(frame) = frames.pop()
-                {
-                    (single_quote, double_quote) = frame.saved_quotes;
+            ')' if unquoted => {
+                let closes_group = |k| matches!(k, FrameKind::Command | FrameKind::Paren);
+                if let Some(saved) = pop_frame_if(&mut frames, closes_group) {
+                    (single_quote, double_quote) = saved;
                 }
             }
-            '{' if !single_quote
-                && !double_quote
+            '{' if unquoted
                 && starts_word(text, idx)
                 && chars.peek().is_none_or(|&(_, c)| c.is_whitespace()) =>
             {
-                frames.push(Frame {
-                    start: idx,
-                    kind: FrameKind::Brace,
-                    saved_quotes: (single_quote, double_quote),
-                });
+                push_frame(
+                    &mut frames,
+                    idx,
+                    FrameKind::Brace,
+                    single_quote,
+                    double_quote,
+                );
             }
-            '#' if !single_quote && !double_quote && starts_word(text, idx) => {
-                frames.push(Frame {
-                    start: idx,
-                    kind: FrameKind::Comment,
-                    saved_quotes: (single_quote, double_quote),
-                });
+            '#' if unquoted && starts_word(text, idx) => {
+                push_frame(
+                    &mut frames,
+                    idx,
+                    FrameKind::Comment,
+                    single_quote,
+                    double_quote,
+                );
             }
-            '}' if !single_quote && !double_quote && starts_word(text, idx) => {
-                if matches!(frames.last(), Some(f) if f.kind == FrameKind::Brace) {
-                    frames.pop();
-                }
+            '}' if unquoted && starts_word(text, idx) => {
+                pop_frame_if(&mut frames, |k| k == FrameKind::Brace);
             }
             _ => {}
         }

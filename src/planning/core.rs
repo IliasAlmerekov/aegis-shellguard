@@ -52,56 +52,16 @@ pub async fn plan_with_context_async(
         (git_targets, opportunistic_dirs) = GitTargetPlan::resolve(&report, &request.cwd_state);
     }
     if backstop && matches!(request.cwd_state, CwdState::Resolved(_)) {
-        let mut top_levels: Vec<(PathBuf, PathBuf)> = Vec::new();
-        for path in git_targets.resolved_paths() {
-            if let Some(top) = aegis_snapshot::git_toplevel(path).await {
-                top_levels.push((path.to_path_buf(), top));
-            }
-        }
-        git_targets.map_resolved(
-            |path| {
-                top_levels
-                    .iter()
-                    .find(|(from, _)| from == path)
-                    .map(|(_, top)| top.clone())
-            },
-            GitTargetUnresolved::NotAGitRepository,
-        );
+        map_git_top_levels(&mut git_targets).await;
         if context.git_snapshot_enabled() {
-            if !git_targets.process_cwd {
-                applicable_snapshot_plugins.retain(|name| *name != "git");
-            }
-            let mut covered: Vec<PathBuf> = Vec::new();
-            for path in git_targets.resolved_paths() {
-                if context.git_snapshot_applicable_at_async(path).await {
-                    covered.push(path.to_path_buf());
-                }
-            }
-            if !covered.is_empty() && !applicable_snapshot_plugins.contains(&"git") {
-                applicable_snapshot_plugins.push("git");
-            }
-            git_targets.demote_resolved(
-                |path| covered.iter().any(|c| c == path),
-                GitTargetUnresolved::NotAGitRepository,
-            );
-            let cwd_top = match (&request.cwd_state, git_targets.process_cwd) {
-                (CwdState::Resolved(path), true) => aegis_snapshot::git_toplevel(path).await,
-                _ => None,
-            };
-            if let Some(top) = &cwd_top {
-                git_targets.drop_resolved(top);
-            }
-            for dir in opportunistic_dirs {
-                if let Some(top) = aegis_snapshot::git_toplevel(&dir).await
-                    && cwd_top.as_ref() != Some(&top)
-                    && context.git_snapshot_applicable_at_async(&top).await
-                {
-                    git_targets.push_resolved(top);
-                    if !applicable_snapshot_plugins.contains(&"git") {
-                        applicable_snapshot_plugins.push("git");
-                    }
-                }
-            }
+            cover_git_targets(
+                context,
+                &request.cwd_state,
+                &mut git_targets,
+                opportunistic_dirs,
+                &mut applicable_snapshot_plugins,
+            )
+            .await;
         }
     }
 
@@ -112,6 +72,67 @@ pub async fn plan_with_context_async(
         applicable_snapshot_plugins,
         git_targets,
     )
+}
+
+async fn map_git_top_levels(git_targets: &mut GitTargetPlan) {
+    let mut top_levels: Vec<(PathBuf, PathBuf)> = Vec::new();
+    for path in git_targets.resolved_paths() {
+        if let Some(top) = aegis_snapshot::git_toplevel(path).await {
+            top_levels.push((path.to_path_buf(), top));
+        }
+    }
+    git_targets.map_resolved(
+        |path| {
+            top_levels
+                .iter()
+                .find(|(from, _)| from == path)
+                .map(|(_, top)| top.clone())
+        },
+        GitTargetUnresolved::NotAGitRepository,
+    );
+}
+
+async fn cover_git_targets(
+    context: &RuntimeContext,
+    cwd_state: &CwdState,
+    git_targets: &mut GitTargetPlan,
+    opportunistic_dirs: Vec<PathBuf>,
+    applicable_snapshot_plugins: &mut Vec<&'static str>,
+) {
+    if !git_targets.process_cwd {
+        applicable_snapshot_plugins.retain(|name| *name != "git");
+    }
+    let mut covered: Vec<PathBuf> = Vec::new();
+    for path in git_targets.resolved_paths() {
+        if context.git_snapshot_applicable_at_async(path).await {
+            covered.push(path.to_path_buf());
+        }
+    }
+    if !covered.is_empty() && !applicable_snapshot_plugins.contains(&"git") {
+        applicable_snapshot_plugins.push("git");
+    }
+    git_targets.demote_resolved(
+        |path| covered.iter().any(|c| c == path),
+        GitTargetUnresolved::NotAGitRepository,
+    );
+    let cwd_top = match (cwd_state, git_targets.process_cwd) {
+        (CwdState::Resolved(path), true) => aegis_snapshot::git_toplevel(path).await,
+        _ => None,
+    };
+    if let Some(top) = &cwd_top {
+        git_targets.drop_resolved(top);
+    }
+    for dir in opportunistic_dirs {
+        if let Some(top) = aegis_snapshot::git_toplevel(&dir).await
+            && cwd_top.as_ref() != Some(&top)
+            && context.git_snapshot_applicable_at_async(&top).await
+        {
+            git_targets.push_resolved(top);
+            if !applicable_snapshot_plugins.contains(&"git") {
+                applicable_snapshot_plugins.push("git");
+            }
+        }
+    }
 }
 
 impl PreparedPlanner {

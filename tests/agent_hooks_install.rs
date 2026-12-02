@@ -65,19 +65,23 @@ fn run_uninstall_script(home: &Path, rc_file: &Path) {
     );
 }
 
-#[test]
-fn uninstall_prunes_claude_and_codex_hook_registrations() {
-    let home = TempDir::new().unwrap();
-    prepare_agent_dirs(home.path(), true, true);
-    let rc_file = home.path().join(".bashrc");
+fn install_all_agent_hooks(home: &Path) -> PathBuf {
+    prepare_agent_dirs(home, true, true);
+    let rc_file = home.join(".bashrc");
     fs::write(&rc_file, "export FOO=bar\n").unwrap();
+    write_claude_settings_with_user_hook(&home.join(".claude").join("settings.json"));
+
+    let install_output = run_script("agent-setup.sh", home, &["--all"], None);
+    assert!(install_output.status.success());
+    rc_file
+}
+
+#[test]
+fn install_registers_claude_and_codex_hooks() {
+    let home = TempDir::new().unwrap();
+    install_all_agent_hooks(home.path());
 
     let claude_settings = home.path().join(".claude").join("settings.json");
-    write_claude_settings_with_user_hook(&claude_settings);
-
-    let install_output = run_script("agent-setup.sh", home.path(), &["--all"], None);
-    assert!(install_output.status.success());
-
     let codex_hooks = home.path().join(".codex").join("hooks.json");
     let session_hook = hook_path(home.path(), ".codex", "aegis-session-start.sh");
     let ptu_hook = hook_path(home.path(), ".codex", "aegis-pre-tool-use.sh");
@@ -111,11 +115,12 @@ fn uninstall_prunes_claude_and_codex_hook_registrations() {
         !json_contains_command(&claude_json, "PreToolUse", "aegis hook"),
         "Claude install must register the absolute shim, not the legacy bare command"
     );
+}
 
-    run_uninstall_script(home.path(), &rc_file);
-
-    assert!(!session_hook.exists());
-    assert!(!ptu_hook.exists());
+fn assert_claude_registrations_pruned(home: &Path) {
+    let claude_settings = home.join(".claude").join("settings.json");
+    let claude_shim = hook_path(home, ".claude", "aegis-pre-tool-use.sh");
+    let claude_session_hook = hook_path(home, ".claude", "aegis-session-start.sh");
     assert!(
         !claude_shim.exists(),
         "uninstall must remove the absolute Claude hook shim"
@@ -126,6 +131,7 @@ fn uninstall_prunes_claude_and_codex_hook_registrations() {
     );
 
     let claude_json = read_json(&claude_settings);
+    let claude_shim_command = claude_shim.display().to_string();
     assert!(
         !json_contains_command(&claude_json, "PreToolUse", &claude_shim_command),
         "Claude settings.json must not retain the absolute shim registration"
@@ -147,10 +153,17 @@ fn uninstall_prunes_claude_and_codex_hook_registrations() {
         claude_json["theme"], "dark",
         "uninstall must preserve unrelated top-level user settings"
     );
+}
+
+fn assert_codex_registrations_pruned(home: &Path) {
+    let session_hook = hook_path(home, ".codex", "aegis-session-start.sh");
+    let ptu_hook = hook_path(home, ".codex", "aegis-pre-tool-use.sh");
+    assert!(!session_hook.exists());
+    assert!(!ptu_hook.exists());
 
     let codex_session_command = session_hook.display().to_string();
     let codex_ptu_command = ptu_hook.display().to_string();
-    let codex_json = read_json(&codex_hooks);
+    let codex_json = read_json(&home.join(".codex").join("hooks.json"));
     assert!(
         !json_contains_command(&codex_json, "SessionStart", &codex_session_command),
         "Codex hooks.json must not retain the SessionStart registration"
@@ -159,7 +172,17 @@ fn uninstall_prunes_claude_and_codex_hook_registrations() {
         !json_contains_command(&codex_json, "PreToolUse", &codex_ptu_command),
         "Codex hooks.json must not retain the PreToolUse registration"
     );
+}
 
+#[test]
+fn uninstall_prunes_claude_and_codex_hook_registrations() {
+    let home = TempDir::new().unwrap();
+    let rc_file = install_all_agent_hooks(home.path());
+
+    run_uninstall_script(home.path(), &rc_file);
+
+    assert_claude_registrations_pruned(home.path());
+    assert_codex_registrations_pruned(home.path());
     assert_eq!(fs::read_to_string(&rc_file).unwrap(), "export FOO=bar\n");
 }
 

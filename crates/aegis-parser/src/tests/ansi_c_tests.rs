@@ -195,3 +195,30 @@ fn canonical_form_keeps_double_quotes_after_the_substitution_closes() {
     let text = r#"echo "$(echo $((1+(2))) ) $'y'""#;
     assert_eq!(canonical_ansi_c_quoting(text), text);
 }
+
+#[test]
+fn quoted_parens_do_not_change_the_substitution_depth() {
+    for (text, expected) in [
+        (r#"$(echo ")") $'rm'"#, r#"$(echo ")") 'rm'"#),
+        (r#""$(echo "(")" $'x'"#, r#""$(echo "(")" 'x'"#),
+        (r#"$(echo (a) ")" ) $'x'"#, r#"$(echo (a) ")" ) 'x'"#),
+        (r#""$(echo (a) ")" ")" $'x'"#, r#""$(echo (a) ")" ")" 'x'"#),
+        (
+            r#""$(echo $'a' (b) ")") $'x'"#,
+            r#""$(echo 'a' (b) ")") $'x'"#,
+        ),
+    ] {
+        assert_eq!(canonical_ansi_c_quoting(text), expected, "{text}");
+    }
+}
+
+#[test]
+fn backticks_nest_inside_double_quotes_within_a_backtick_frame() {
+    for (text, expected) in [
+        ("`echo \"a`b`c\" $'x'` $'y'", "`echo \"a`b`c\" 'x'` 'y'"),
+        ("`echo \"`\" $'x'` $'y'", "`echo \"`\" $'x'` 'y'"),
+        ("echo `echo \"a\" $'x'` $'y'", "echo `echo \"a\" 'x'` 'y'"),
+    ] {
+        assert_eq!(canonical_ansi_c_quoting(text), expected, "{text}");
+    }
+}
