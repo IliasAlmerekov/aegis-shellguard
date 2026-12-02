@@ -242,8 +242,7 @@ mod tests {
         }
     }
 
-    #[test]
-    fn builds_base_explanation_from_existing_pipeline_facts() {
+    fn base_explanation_fixture() -> (Assessment, CommandExplanation) {
         let assessment = pipeline_facts_assessment();
         let allowlist_match = AllowlistMatch {
             pattern: "cargo test *".to_string(),
@@ -271,6 +270,12 @@ mod tests {
             ),
             decision,
         );
+        (assessment, explanation)
+    }
+
+    #[test]
+    fn base_explanation_reports_scan_facts() {
+        let (assessment, explanation) = base_explanation_fixture();
 
         assert_eq!(explanation.scan.highest_risk, RiskLevel::Danger);
         assert_eq!(
@@ -289,6 +294,12 @@ mod tests {
             explanation.scan.matched_patterns[1].matched_text,
             "curl | sh"
         );
+    }
+
+    #[test]
+    fn base_explanation_reports_policy_facts() {
+        let (_, explanation) = base_explanation_fixture();
+
         assert_eq!(explanation.policy.action, PolicyAction::Prompt);
         assert_eq!(
             explanation.policy.rationale,
@@ -298,6 +309,13 @@ mod tests {
         assert!(explanation.policy.snapshots_required);
         assert!(!explanation.policy.allowlist_effective);
         assert_eq!(explanation.policy.block_reason, None);
+        assert_eq!(explanation.outcome, None);
+    }
+
+    #[test]
+    fn base_explanation_reports_context_facts() {
+        let (_, explanation) = base_explanation_fixture();
+
         assert_eq!(explanation.context.mode, Mode::Protect);
         assert_eq!(explanation.context.transport, ExecutionTransport::Watch);
         assert!(explanation.context.ci_detected);
@@ -313,7 +331,6 @@ mod tests {
             explanation.context.applicable_snapshot_plugins,
             vec!["git".to_string(), "docker".to_string()]
         );
-        assert_eq!(explanation.outcome, None);
     }
 
     #[test]

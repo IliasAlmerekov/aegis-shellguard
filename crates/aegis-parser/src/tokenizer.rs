@@ -33,28 +33,15 @@ fn split_tokens_checked(cmd: &str) -> (Vec<String>, bool) {
             '"' if !in_single_quote => {
                 in_double_quote = !in_double_quote;
             }
-            '\\' if !in_single_quote => match chars.next() {
-                Some('\n') | None => {}
-                Some(next) if in_double_quote && !matches!(next, '$' | '`' | '"' | '\\') => {
-                    current.push('\\');
-                    current.push(next);
-                }
-                Some(next) => current.push(next),
-            },
+            '\\' if !in_single_quote => push_escaped(&mut chars, &mut current, in_double_quote),
             ';' if !in_single_quote && !in_double_quote => {
-                if !current.is_empty() {
-                    tokens.push(current.clone());
-                    current.clear();
-                }
+                flush_token(&mut tokens, &mut current);
                 tokens.push(";".to_string());
             }
             '&' if !in_single_quote && !in_double_quote => {
                 if chars.peek() == Some(&'&') {
                     chars.next();
-                    if !current.is_empty() {
-                        tokens.push(current.clone());
-                        current.clear();
-                    }
+                    flush_token(&mut tokens, &mut current);
                     tokens.push("&&".to_string());
                 } else {
                     current.push(ch);
@@ -64,46 +51,20 @@ fn split_tokens_checked(cmd: &str) -> (Vec<String>, bool) {
                 current.push(ch);
             }
             '|' if !in_single_quote && !in_double_quote => {
-                if chars.peek() == Some(&'|') {
+                let operator = if chars.peek() == Some(&'|') {
                     chars.next();
-                    if !current.is_empty() {
-                        tokens.push(current.clone());
-                        current.clear();
-                    }
-                    tokens.push("||".to_string());
+                    "||"
                 } else {
-                    if !current.is_empty() {
-                        tokens.push(current.clone());
-                        current.clear();
-                    }
-                    tokens.push("|".to_string());
-                }
+                    "|"
+                };
+                flush_token(&mut tokens, &mut current);
+                tokens.push(operator.to_string());
             }
             c if c.is_whitespace() && !in_single_quote && !in_double_quote => {
-                if !current.is_empty() {
-                    tokens.push(current.clone());
-                    current.clear();
-                }
+                flush_token(&mut tokens, &mut current);
             }
-            '$' if !in_single_quote && !in_double_quote && chars.peek() == Some(&'\'') => {
-                chars.next();
-                let piece = read_ansi_c_quoted(&mut chars);
-                exact &= piece.exact;
-                current.push_str(&piece.text);
-            }
-            '$' if !in_single_quote && !in_double_quote && chars.peek() == Some(&'"') => {}
             '$' if !in_single_quote && !in_double_quote => {
-                if let Some(marker_len) = ifs_marker_len(&chars) {
-                    if !current.is_empty() {
-                        tokens.push(current.clone());
-                        current.clear();
-                    }
-                    for _ in 1..marker_len {
-                        chars.next();
-                    }
-                } else {
-                    current.push(ch);
-                }
+                push_dollar(&mut chars, &mut tokens, &mut current, &mut exact);
             }
             c => {
                 current.push(c);
@@ -116,6 +77,51 @@ fn split_tokens_checked(cmd: &str) -> (Vec<String>, bool) {
     }
 
     (tokens, exact)
+}
+
+fn flush_token(tokens: &mut Vec<String>, current: &mut String) {
+    if !current.is_empty() {
+        tokens.push(current.clone());
+        current.clear();
+    }
+}
+
+fn push_escaped(chars: &mut Peekable<Chars<'_>>, current: &mut String, in_double_quote: bool) {
+    match chars.next() {
+        Some('\n') | None => {}
+        Some(next) if in_double_quote && !matches!(next, '$' | '`' | '"' | '\\') => {
+            current.push('\\');
+            current.push(next);
+        }
+        Some(next) => current.push(next),
+    }
+}
+
+fn push_dollar(
+    chars: &mut Peekable<Chars<'_>>,
+    tokens: &mut Vec<String>,
+    current: &mut String,
+    exact: &mut bool,
+) {
+    match chars.peek() {
+        Some('\'') => {
+            chars.next();
+            let piece = read_ansi_c_quoted(chars);
+            *exact &= piece.exact;
+            current.push_str(&piece.text);
+        }
+        Some('"') => {}
+        _ => {
+            if let Some(marker_len) = ifs_marker_len(chars) {
+                flush_token(tokens, current);
+                for _ in 1..marker_len {
+                    chars.next();
+                }
+            } else {
+                current.push('$');
+            }
+        }
+    }
 }
 
 fn ifs_marker_len(chars: &Peekable<Chars<'_>>) -> Option<usize> {

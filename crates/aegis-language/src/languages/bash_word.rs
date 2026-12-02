@@ -12,43 +12,16 @@ pub fn shell_word(text: &str) -> Option<String> {
         match ch {
             '\'' if !double => single = !single,
             '"' if !single => double = !double,
-            '\\' if !single => match chars.next() {
-                Some('\n') | None => {}
-                Some(next) if double && !matches!(next, '$' | '`' | '"' | '\\') => {
-                    words.current.push('\\');
-                    words.current.push(next);
-                }
-                Some(next) => words.current.push(next),
-            },
+            '\\' if !single => words.escaped(chars.next(), double),
             ';' if !quoted => words.separator(";"),
             '&' if !quoted && chars.peek() == Some(&'&') => {
                 chars.next();
                 words.separator("&&");
             }
             '|' if !quoted && ends_with_redirect(&words.current) => words.current.push(ch),
-            '|' if !quoted => {
-                if chars.peek() == Some(&'|') {
-                    chars.next();
-                    words.separator("||");
-                } else {
-                    words.separator("|");
-                }
-            }
+            '|' if !quoted => words.pipe(&mut chars),
             c if c.is_whitespace() && !quoted => words.split(),
-            '$' if !quoted && chars.peek() == Some(&'\'') => {
-                chars.next();
-                words.current.push_str(&read_ansi_c_quoted(&mut chars));
-            }
-            '$' if !quoted && chars.peek() == Some(&'"') => {}
-            '$' if !quoted => match ifs_marker_len(&chars) {
-                Some(len) => {
-                    words.split();
-                    for _ in 1..len {
-                        chars.next();
-                    }
-                }
-                None => words.current.push(ch),
-            },
+            '$' if !quoted => words.dollar(&mut chars),
             c => words.current.push(c),
         }
         if words.count > 1 {
@@ -80,6 +53,45 @@ impl Words {
     fn separator(&mut self, sep: &str) {
         self.split();
         self.push(sep.to_string());
+    }
+
+    fn escaped(&mut self, next: Option<char>, double: bool) {
+        match next {
+            Some('\n') | None => {}
+            Some(next) if double && !matches!(next, '$' | '`' | '"' | '\\') => {
+                self.current.push('\\');
+                self.current.push(next);
+            }
+            Some(next) => self.current.push(next),
+        }
+    }
+
+    fn pipe(&mut self, chars: &mut Peekable<Chars<'_>>) {
+        if chars.peek() == Some(&'|') {
+            chars.next();
+            self.separator("||");
+        } else {
+            self.separator("|");
+        }
+    }
+
+    fn dollar(&mut self, chars: &mut Peekable<Chars<'_>>) {
+        match chars.peek() {
+            Some('\'') => {
+                chars.next();
+                self.current.push_str(&read_ansi_c_quoted(chars));
+            }
+            Some('"') => {}
+            _ => match ifs_marker_len(chars) {
+                Some(len) => {
+                    self.split();
+                    for _ in 1..len {
+                        chars.next();
+                    }
+                }
+                None => self.current.push('$'),
+            },
+        }
     }
 
     fn push(&mut self, word: String) {

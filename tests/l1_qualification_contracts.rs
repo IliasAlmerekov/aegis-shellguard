@@ -154,10 +154,9 @@ fn locked_version(lockfile: &str, package: &str) -> String {
 }
 
 #[test]
-fn qualified_grammar_metadata_matches_cargo_pins_and_distributed_notices() {
+fn qualified_grammar_metadata_matches_cargo_pins() {
     let cargo_toml = read_repo_file("crates/aegis-language/Cargo.toml");
     let lockfile = read_repo_file("Cargo.lock");
-    let notices = read_repo_file("THIRD_PARTY_NOTICES.md");
 
     assert_eq!(BUILTIN_MANIFEST.len(), QUALIFIED_GRAMMARS.len());
     for &(language, crate_name, version) in QUALIFIED_GRAMMARS {
@@ -183,6 +182,12 @@ fn qualified_grammar_metadata_matches_cargo_pins_and_distributed_notices() {
         )),
         "Cargo must pin the Tree-sitter runtime exactly at the locked {runtime_version}"
     );
+}
+
+#[test]
+fn third_party_notices_attribute_locked_crates_and_vendored_icu() {
+    let lockfile = read_repo_file("Cargo.lock");
+    let notices = read_repo_file("THIRD_PARTY_NOTICES.md");
 
     for &(crate_name, upstream, spdx, copyright) in NOTICE_COMPONENTS {
         let version = locked_version(&lockfile, crate_name);
@@ -219,6 +224,11 @@ fn qualified_grammar_metadata_matches_cargo_pins_and_distributed_notices() {
         notices.contains("552b01f61127d30d6589aa4bf99468224979b661"),
         "third-party notices must pin the vendored ICU commit"
     );
+}
+
+#[test]
+fn lockfile_has_no_untriaged_tree_sitter_crates() {
+    let lockfile = read_repo_file("Cargo.lock");
 
     let mut untriaged: Vec<&str> = lockfile
         .lines()
@@ -260,7 +270,11 @@ fn config_defaults_and_public_budget_constants_agree_with_adr022() {
         assert_eq!(queue.max_targets, 16);
         assert_eq!(queue.max_aggregate_bytes, 1024 * 1024);
     }
+}
 
+#[test]
+fn effective_default_budget_matches_the_public_budget_constants() {
+    let orchestration = OrchestrationBudget::L1_DEFAULT;
     let effective = RuntimeConfig::from(&AegisConfig::default()).language_analysis_budget;
     assert_eq!(
         effective.inline_source_limit_bytes,

@@ -1,4 +1,6 @@
 use super::DATA_CONSUMER_PROGRAMS;
+use std::iter::Peekable;
+use std::str::CharIndices;
 
 const INERT_PREFIX_PROGRAMS: &[&str] = &[
     "cd", "echo", "false", "gh", "git", "ls", "mkdir", "pwd", "true",
@@ -29,11 +31,7 @@ pub(super) fn every_command_is_inert(text: &str) -> bool {
 
     while let Some((idx, ch)) = chars.next() {
         match ch {
-            _ if single_quote => {
-                if ch == '\'' {
-                    single_quote = false;
-                }
-            }
+            _ if single_quote => single_quote = ch != '\'',
             '\\' => {
                 begin_word(&mut word, idx);
                 chars.next();
@@ -47,63 +45,41 @@ pub(super) fn every_command_is_inert(text: &str) -> bool {
                 double_quote = !double_quote;
             }
             '`' if matches!(nests.last(), Some((Nest::Backtick, _))) => {
-                if !finish_command(text, &mut word, idx) {
+                let quotes = (single_quote, double_quote);
+                let Some(saved) = close_backtick(text, &mut word, idx, &mut nests, quotes) else {
                     return false;
-                }
-                if let Some((_, saved)) = nests.pop() {
-                    (single_quote, double_quote) = saved;
-                }
-                word = CommandWord::Checked;
+                };
+                (single_quote, double_quote) = saved;
             }
             '`' | '$' if ch == '`' || chars.peek().map(|&(_, c)| c) == Some('(') => {
-                if !matches!(word, CommandWord::Checked) {
+                let quotes = (single_quote, double_quote);
+                if !open_nest(ch, &mut chars, &mut word, &mut nests, quotes) {
                     return false;
                 }
-                let kind = if ch == '`' {
-                    Nest::Backtick
-                } else {
-                    chars.next();
-                    Nest::Command
-                };
-                nests.push((kind, (single_quote, double_quote)));
                 single_quote = false;
                 double_quote = false;
-                word = CommandWord::Pending;
             }
             _ if double_quote => {}
             '(' => {
-                if !finish_command(text, &mut word, idx) {
+                if !restart_command(text, &mut word, idx) {
                     return false;
                 }
                 nests.push((Nest::Paren, (false, false)));
-                word = CommandWord::Pending;
             }
             ')' => {
-                if !finish_command(text, &mut word, idx) {
+                let Some(saved) = close_paren(text, &mut word, idx, &mut nests) else {
                     return false;
-                }
-                match nests.pop() {
-                    Some((Nest::Command | Nest::Paren, saved)) => {
-                        (single_quote, double_quote) = saved;
-                    }
-                    _ => return false,
-                }
-                word = CommandWord::Checked;
+                };
+                (single_quote, double_quote) = saved;
             }
             '#' if matches!(word, CommandWord::Pending) => return false,
             '&' | '|' if matches!(prev, Some('>' | '<')) => {}
             ';' | '\n' | '&' | '|' => {
-                if !finish_command(text, &mut word, idx) {
+                if !restart_command(text, &mut word, idx) {
                     return false;
                 }
-                word = CommandWord::Pending;
             }
-            '{' | '}'
-                if matches!(word, CommandWord::Pending | CommandWord::Checked)
-                    && chars
-                        .peek()
-                        .is_none_or(|&(_, c)| matches!(c, ' ' | '\t' | '\n' | ';' | ')')) =>
-            {
+            '{' | '}' if is_group_brace(&word, chars.peek().map(|&(_, c)| c)) => {
                 word = CommandWord::Pending;
             }
             ' ' | '\t' => {
@@ -117,6 +93,72 @@ pub(super) fn every_command_is_inert(text: &str) -> bool {
     }
 
     finish_command(text, &mut word, text.len())
+}
+
+fn close_backtick(
+    text: &str,
+    word: &mut CommandWord,
+    idx: usize,
+    nests: &mut Vec<(Nest, (bool, bool))>,
+    quotes: (bool, bool),
+) -> Option<(bool, bool)> {
+    if !finish_command(text, word, idx) {
+        return None;
+    }
+    let saved = nests.pop().map_or(quotes, |(_, saved)| saved);
+    *word = CommandWord::Checked;
+    Some(saved)
+}
+
+fn close_paren(
+    text: &str,
+    word: &mut CommandWord,
+    idx: usize,
+    nests: &mut Vec<(Nest, (bool, bool))>,
+) -> Option<(bool, bool)> {
+    if !finish_command(text, word, idx) {
+        return None;
+    }
+    let saved = match nests.pop() {
+        Some((Nest::Command | Nest::Paren, saved)) => saved,
+        _ => return None,
+    };
+    *word = CommandWord::Checked;
+    Some(saved)
+}
+
+fn open_nest(
+    ch: char,
+    chars: &mut Peekable<CharIndices<'_>>,
+    word: &mut CommandWord,
+    nests: &mut Vec<(Nest, (bool, bool))>,
+    quotes: (bool, bool),
+) -> bool {
+    if !matches!(word, CommandWord::Checked) {
+        return false;
+    }
+    let kind = if ch == '`' {
+        Nest::Backtick
+    } else {
+        chars.next();
+        Nest::Command
+    };
+    nests.push((kind, quotes));
+    *word = CommandWord::Pending;
+    true
+}
+
+fn restart_command(text: &str, word: &mut CommandWord, idx: usize) -> bool {
+    let finished = finish_command(text, word, idx);
+    if finished {
+        *word = CommandWord::Pending;
+    }
+    finished
+}
+
+fn is_group_brace(word: &CommandWord, next: Option<char>) -> bool {
+    matches!(word, CommandWord::Pending | CommandWord::Checked)
+        && next.is_none_or(|c| matches!(c, ' ' | '\t' | '\n' | ';' | ')'))
 }
 
 fn begin_word(word: &mut CommandWord, idx: usize) {

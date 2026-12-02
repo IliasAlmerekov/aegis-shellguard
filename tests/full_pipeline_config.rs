@@ -101,8 +101,7 @@ fn config_show_rejects_legacy_string_allowlist() {
     assert!(stderr.contains("cwd or user"));
 }
 
-#[test]
-fn config_init_writes_truthful_mode_comments() {
+fn init_config_contents() -> String {
     let home = TempDir::new().unwrap();
     let workspace = TempDir::new().unwrap();
 
@@ -114,11 +113,21 @@ fn config_init_writes_truthful_mode_comments() {
 
     assert!(output.status.success());
 
-    let contents = fs::read_to_string(workspace.path().join(".aegis.toml")).unwrap();
+    fs::read_to_string(workspace.path().join(".aegis.toml")).unwrap()
+}
+
+#[test]
+fn config_init_writes_truthful_mode_comments() {
+    let contents = init_config_contents();
     assert!(contents.contains("config_version = 1"));
     assert!(contents.contains("Protect prompts on Warn/Danger"));
     assert!(contents.contains("Audit is non-blocking audit-only"));
     assert!(contents.contains("Strict blocks non-safe and indirect execution forms by default"));
+}
+
+#[test]
+fn config_init_writes_truthful_allowlist_comments() {
+    let contents = init_config_contents();
     assert!(contents.contains("allowlist_override_level = \"Warn\""));
     assert!(contents.contains("[[allow]]"));
     assert!(contents.contains("Protect/Strict allowlist ceiling"));

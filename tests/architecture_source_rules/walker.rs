@@ -37,44 +37,10 @@ pub fn strip_test_code(content: &str) -> String {
             }
         }
 
-        let mut look = i;
-        let mut has_brace = false;
-        while look < lines.len() {
-            let l = lines[look];
-            if let (Some(b), Some(s)) = (l.find('{'), l.find(';')) {
-                has_brace = b < s;
-                break;
-            }
-            if l.contains('{') {
-                has_brace = true;
-                break;
-            }
-            if l.contains(';') {
-                break;
-            }
-            look += 1;
-        }
+        let has_brace = item_opens_brace(&lines, i);
 
         if has_brace {
-            let mut depth: i32 = 0;
-            let mut seen_open = false;
-            loop {
-                if i >= lines.len() {
-                    break;
-                }
-                for c in lines[i].chars() {
-                    if c == '{' {
-                        depth += 1;
-                        seen_open = true;
-                    } else if c == '}' {
-                        depth -= 1;
-                    }
-                }
-                i += 1;
-                if seen_open && depth <= 0 {
-                    break;
-                }
-            }
+            i = skip_braced_block(&lines, i);
             continue;
         }
 
@@ -85,6 +51,48 @@ pub fn strip_test_code(content: &str) -> String {
     }
 
     out
+}
+
+fn item_opens_brace(lines: &[&str], start: usize) -> bool {
+    let mut look = start;
+    while look < lines.len() {
+        let l = lines[look];
+        if let (Some(b), Some(s)) = (l.find('{'), l.find(';')) {
+            return b < s;
+        }
+        if l.contains('{') {
+            return true;
+        }
+        if l.contains(';') {
+            return false;
+        }
+        look += 1;
+    }
+    false
+}
+
+fn skip_braced_block(lines: &[&str], start: usize) -> usize {
+    let mut i = start;
+    let mut depth: i32 = 0;
+    let mut seen_open = false;
+    loop {
+        if i >= lines.len() {
+            break;
+        }
+        for c in lines[i].chars() {
+            if c == '{' {
+                depth += 1;
+                seen_open = true;
+            } else if c == '}' {
+                depth -= 1;
+            }
+        }
+        i += 1;
+        if seen_open && depth <= 0 {
+            break;
+        }
+    }
+    i
 }
 
 #[derive(Debug, PartialEq, Eq)]

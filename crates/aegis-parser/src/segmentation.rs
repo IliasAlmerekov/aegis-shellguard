@@ -97,13 +97,13 @@ pub(super) fn split_top_level_segments(cmd: &str) -> Vec<String> {
     let mut command_subst_depth = 0usize;
 
     while let Some(ch) = chars.next() {
+        let at_top_level = !in_single_quote
+            && !in_double_quote
+            && !in_backticks
+            && paren_depth == 0
+            && command_subst_depth == 0;
         match ch {
-            '\\' if !in_single_quote => {
-                current.push(ch);
-                if let Some(next) = chars.next() {
-                    current.push(next);
-                }
-            }
+            '\\' if !in_single_quote => push_with_next(&mut chars, &mut current, ch),
             '\'' if !in_double_quote && !in_backticks => {
                 in_single_quote = !in_single_quote;
                 current.push(ch);
@@ -118,10 +118,7 @@ pub(super) fn split_top_level_segments(cmd: &str) -> Vec<String> {
             }
             '$' if !in_single_quote && !in_backticks && chars.peek() == Some(&'(') => {
                 command_subst_depth += 1;
-                current.push(ch);
-                if let Some(next) = chars.next() {
-                    current.push(next);
-                }
+                push_with_next(&mut chars, &mut current, ch);
             }
             '(' if !in_single_quote
                 && !in_double_quote
@@ -142,36 +139,13 @@ pub(super) fn split_top_level_segments(cmd: &str) -> Vec<String> {
                 }
                 current.push(ch);
             }
-            '\n' if !in_single_quote
-                && !in_double_quote
-                && !in_backticks
-                && paren_depth == 0
-                && command_subst_depth == 0 =>
-            {
+            '\n' | ';' if at_top_level => {
                 finalize_segment(&mut current, &mut segments);
             }
-            ';' if !in_single_quote
-                && !in_double_quote
-                && !in_backticks
-                && paren_depth == 0
-                && command_subst_depth == 0 =>
-            {
-                finalize_segment(&mut current, &mut segments);
-            }
-            '&' if !in_single_quote
-                && !in_double_quote
-                && !in_backticks
-                && paren_depth == 0
-                && command_subst_depth == 0 =>
-            {
+            '&' if at_top_level => {
                 split_at_ampersand(&mut chars, &mut current, &mut segments);
             }
-            '|' if !in_single_quote
-                && !in_double_quote
-                && !in_backticks
-                && paren_depth == 0
-                && command_subst_depth == 0 =>
-            {
+            '|' if at_top_level => {
                 if chars.peek() == Some(&'|') {
                     chars.next();
                 }
@@ -183,6 +157,17 @@ pub(super) fn split_top_level_segments(cmd: &str) -> Vec<String> {
 
     finalize_segment(&mut current, &mut segments);
     segments
+}
+
+fn push_with_next(
+    chars: &mut std::iter::Peekable<std::str::Chars<'_>>,
+    current: &mut String,
+    ch: char,
+) {
+    current.push(ch);
+    if let Some(next) = chars.next() {
+        current.push(next);
+    }
 }
 
 fn split_at_ampersand(

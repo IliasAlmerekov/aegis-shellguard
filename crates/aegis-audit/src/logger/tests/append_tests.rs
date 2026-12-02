@@ -21,26 +21,30 @@ fn append_and_read_back_five_entries_field_by_field() {
     assert_eq!(read_back.len(), 5);
 
     for (expected, actual) in written.iter().zip(read_back.iter()) {
-        let exp = expected.as_base();
-        let act = actual.as_base();
-        assert_eq!(act.timestamp, exp.timestamp);
-        assert_eq!(act.command, exp.command);
-        assert_eq!(act.risk, exp.risk);
-        assert_eq!(act.decision, exp.decision);
-        assert_eq!(act.matched_patterns.len(), exp.matched_patterns.len());
-        assert_eq!(act.snapshots.len(), exp.snapshots.len());
+        assert_entry_round_trips(expected, actual);
+    }
+}
 
-        for (ep, ap) in exp.matched_patterns.iter().zip(act.matched_patterns.iter()) {
-            assert_eq!(ap.id, ep.id);
-            assert_eq!(ap.risk, ep.risk);
-            assert_eq!(ap.description, ep.description);
-            assert_eq!(ap.safe_alt, ep.safe_alt);
-        }
+fn assert_entry_round_trips(expected: &AuditEntry, actual: &AuditEntry) {
+    let exp = expected.as_base();
+    let act = actual.as_base();
+    assert_eq!(act.timestamp, exp.timestamp);
+    assert_eq!(act.command, exp.command);
+    assert_eq!(act.risk, exp.risk);
+    assert_eq!(act.decision, exp.decision);
+    assert_eq!(act.matched_patterns.len(), exp.matched_patterns.len());
+    assert_eq!(act.snapshots.len(), exp.snapshots.len());
 
-        for (es, as_) in exp.snapshots.iter().zip(act.snapshots.iter()) {
-            assert_eq!(as_.plugin, es.plugin);
-            assert_eq!(as_.snapshot_id, es.snapshot_id);
-        }
+    for (ep, ap) in exp.matched_patterns.iter().zip(act.matched_patterns.iter()) {
+        assert_eq!(ap.id, ep.id);
+        assert_eq!(ap.risk, ep.risk);
+        assert_eq!(ap.description, ep.description);
+        assert_eq!(ap.safe_alt, ep.safe_alt);
+    }
+
+    for (es, as_) in exp.snapshots.iter().zip(act.snapshots.iter()) {
+        assert_eq!(as_.plugin, es.plugin);
+        assert_eq!(as_.snapshot_id, es.snapshot_id);
     }
 }
 

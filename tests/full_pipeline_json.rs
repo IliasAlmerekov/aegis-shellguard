@@ -95,10 +95,7 @@ fn visible_inline_execution_keeps_its_danger_assessment() {
     assert_eq!(json["decision"], "prompt");
 }
 
-#[test]
-fn json_output_safe_command_returns_single_evaluation_object_without_exec_or_audit() {
-    let home = TempDir::new().unwrap();
-
+fn safe_command_json(home: &TempDir) -> Value {
     let output = base_command(home.path())
         .args(["-c", "safe-command --flag", "--output", "json"])
         .output()
@@ -110,7 +107,14 @@ fn json_output_safe_command_returns_single_evaluation_object_without_exec_or_aud
         "stderr must stay empty in json mode"
     );
 
-    let json: Value = serde_json::from_slice(&output.stdout).unwrap();
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
+#[test]
+fn json_output_safe_command_returns_single_evaluation_object_without_exec_or_audit() {
+    let home = TempDir::new().unwrap();
+
+    let json = safe_command_json(&home);
     assert_eq!(json["schema_version"], 1);
     assert_eq!(json["command"], "safe-command --flag");
     assert_eq!(json["risk"], "safe");
@@ -119,6 +123,17 @@ fn json_output_safe_command_returns_single_evaluation_object_without_exec_or_aud
     assert_eq!(json["mode"], "protect");
     assert_eq!(json["matched_patterns"], serde_json::json!([]));
     assert_eq!(json["snapshots_created"], serde_json::json!([]));
+    assert!(
+        !home.path().join(".aegis").join("audit.jsonl").exists(),
+        "evaluation-only json mode must not append an audit entry"
+    );
+}
+
+#[test]
+fn json_output_safe_command_reports_allowlist_snapshot_ci_and_execution_state() {
+    let home = TempDir::new().unwrap();
+
+    let json = safe_command_json(&home);
     assert_eq!(json["allowlist_match"]["matched"], false);
     assert_eq!(json["allowlist_match"]["effective"], false);
     assert_eq!(json["snapshot_plan"]["requested"], false);
@@ -130,10 +145,6 @@ fn json_output_safe_command_returns_single_evaluation_object_without_exec_or_aud
     assert_eq!(json["ci_state"]["policy"], "block");
     assert_eq!(json["execution"]["mode"], "evaluation_only");
     assert_eq!(json["execution"]["will_execute"], false);
-    assert!(
-        !home.path().join(".aegis").join("audit.jsonl").exists(),
-        "evaluation-only json mode must not append an audit entry"
-    );
 }
 
 #[test]

@@ -105,38 +105,21 @@ fn canonicalize(cmd: &str, keep_marker: bool) -> Cow<'_, str> {
             }
             '`' if !frame.single => {
                 out.push(ch);
-                if frame.kind == FrameKind::Backtick && !frame.double {
-                    frames.pop();
-                } else {
-                    frames.push(QuoteFrame::new(FrameKind::Backtick));
-                }
+                toggle_backtick(&mut frames);
             }
             '(' if !quoted => {
-                if let FrameKind::Parens(depth) = &mut frame.kind {
-                    *depth += 1;
-                }
+                frame.open_paren();
                 out.push(ch);
             }
             ')' if !quoted => {
-                if let FrameKind::Parens(depth) = &mut frame.kind {
-                    *depth -= 1;
-                    if *depth == 0 {
-                        frames.pop();
-                    }
+                if frame.close_paren() {
+                    frames.pop();
                 }
                 out.push(ch);
             }
             '$' if !quoted && chars.peek() == Some(&'\'') => {
                 chars.next();
-                let piece = read_ansi_c_quoted(&mut chars);
-                if piece.exact {
-                    if keep_marker {
-                        out.push_str("$''");
-                    }
-                    push_single_quoted(&mut out, &piece.text);
-                } else {
-                    out.push_str(&piece.raw);
-                }
+                push_ansi_c_piece(&mut chars, &mut out, keep_marker);
             }
             '$' if !quoted && chars.peek() == Some(&'"') => {}
             _ => out.push(ch),
@@ -144,6 +127,29 @@ fn canonicalize(cmd: &str, keep_marker: bool) -> Cow<'_, str> {
     }
 
     Cow::Owned(out)
+}
+
+fn toggle_backtick(frames: &mut Vec<QuoteFrame>) {
+    if frames
+        .last()
+        .is_some_and(|frame| frame.kind == FrameKind::Backtick && !frame.double)
+    {
+        frames.pop();
+    } else {
+        frames.push(QuoteFrame::new(FrameKind::Backtick));
+    }
+}
+
+fn push_ansi_c_piece(chars: &mut Peekable<Chars<'_>>, out: &mut String, keep_marker: bool) {
+    let piece = read_ansi_c_quoted(chars);
+    if piece.exact {
+        if keep_marker {
+            out.push_str("$''");
+        }
+        push_single_quoted(out, &piece.text);
+    } else {
+        out.push_str(&piece.raw);
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -166,6 +172,20 @@ impl QuoteFrame {
             single: false,
             double: false,
         }
+    }
+
+    fn open_paren(&mut self) {
+        if let FrameKind::Parens(depth) = &mut self.kind {
+            *depth += 1;
+        }
+    }
+
+    fn close_paren(&mut self) -> bool {
+        if let FrameKind::Parens(depth) = &mut self.kind {
+            *depth -= 1;
+            return *depth == 0;
+        }
+        false
     }
 }
 
