@@ -275,26 +275,22 @@ mod failure_tests {
     use aegis_sandbox::SandboxError;
     use aegis_types::SandboxStatus;
 
-    fn classify(error: &SandboxError) -> SandboxFailure {
-        SandboxFailure::from(error)
-    }
-
     #[test]
-    fn ac2_required_maps_to_required_blocked_with_unavailable_status() {
-        let failure = classify(&SandboxError::Required);
+    fn required_maps_to_required_blocked_with_unavailable_status() {
+        let failure = SandboxFailure::from(&SandboxError::Required);
         assert_eq!(failure, SandboxFailure::RequiredBlocked);
         assert_eq!(failure.audit_status(), SandboxStatus::Unavailable);
     }
 
     #[test]
-    fn ac2_nested_maps_to_required_blocked_nested_with_unavailable_status() {
-        let failure = classify(&SandboxError::RequiredNestedUnderOuterSandbox);
+    fn nested_maps_to_required_blocked_nested_with_unavailable_status() {
+        let failure = SandboxFailure::from(&SandboxError::RequiredNestedUnderOuterSandbox);
         assert_eq!(failure, SandboxFailure::RequiredBlockedNested);
         assert_eq!(failure.audit_status(), SandboxStatus::Unavailable);
     }
 
     #[test]
-    fn ac2_every_other_error_maps_to_setup_failed_with_its_text() {
+    fn every_other_error_maps_to_setup_failed_with_its_text() {
         let errors = [
             SandboxError::SetupFailed("bad root".into()),
             SandboxError::Execution("no memfd".into()),
@@ -311,14 +307,14 @@ mod failure_tests {
             "sandbox I/O error: disk",
         ];
         for (error, text) in errors.iter().zip(texts) {
-            let failure = classify(error);
+            let failure = SandboxFailure::from(error);
             assert_eq!(failure, SandboxFailure::SetupFailed(text.to_owned()));
             assert_eq!(failure.audit_status(), SandboxStatus::NotAttempted);
         }
     }
 
     #[test]
-    fn ac3_message_uses_the_given_text_for_required_blocked() {
+    fn message_uses_the_given_text_for_required_blocked() {
         assert_eq!(
             SandboxFailure::RequiredBlocked.message("given text"),
             "given text"
@@ -326,7 +322,7 @@ mod failure_tests {
     }
 
     #[test]
-    fn ac3_message_uses_the_nested_text_for_required_blocked_nested() {
+    fn message_uses_the_nested_text_for_required_blocked_nested() {
         assert_eq!(
             SandboxFailure::RequiredBlockedNested.message("ignored"),
             super::SANDBOX_REQUIRED_NESTED_UNAVAILABLE_MESSAGE
@@ -334,7 +330,7 @@ mod failure_tests {
     }
 
     #[test]
-    fn ac3_message_uses_the_setup_failed_text_for_setup_failed() {
+    fn message_uses_the_setup_failed_text_for_setup_failed() {
         assert_eq!(
             SandboxFailure::SetupFailed("why".into()).message("ignored"),
             setup_failed_message(&"why")

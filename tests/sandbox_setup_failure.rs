@@ -11,17 +11,14 @@ mod support;
 use std::fs;
 use std::path::Path;
 
+use aegis_types::EXIT_INTERNAL;
 use tempfile::TempDir;
 
 use support::{base_command, confinement_available, read_audit_entries, write_global_config};
 
 const SETUP_FAILED_PREFIX: &str = "Sandbox setup failed; command not executed:";
-const EXIT_INTERNAL: i32 = 4;
 
-/// Writes a global config whose `allow_write` list encodes to more than the
-/// 128 KiB the inner wrapper can receive, so sandbox preparation fails before
-/// the command is spawned.
-fn oversized_allow_write_home() -> (TempDir, TempDir) {
+fn home_with_allow_write_over_wrapper_limit() -> (TempDir, TempDir) {
     let home = TempDir::new().unwrap();
     let roots = TempDir::new().unwrap();
     let pad = "a".repeat(200);
@@ -44,14 +41,14 @@ fn assert_one_not_attempted_blocked_entry(home: &Path) {
 }
 
 #[test]
-fn ac4_shell_setup_failure_writes_blocked_entry_and_reports_setup_failed() {
+fn shell_setup_failure_writes_blocked_entry_and_reports_setup_failed() {
     if confinement_available() {
         shell_setup_failure_is_audited_and_reported();
     }
 }
 
 fn shell_setup_failure_is_audited_and_reported() {
-    let (home, _roots) = oversized_allow_write_home();
+    let (home, _roots) = home_with_allow_write_over_wrapper_limit();
     let cwd = TempDir::new().unwrap();
 
     let output = base_command(home.path())
