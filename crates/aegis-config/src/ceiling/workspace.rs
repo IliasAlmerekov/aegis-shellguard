@@ -247,15 +247,14 @@ pub(super) fn passwd_home() -> Option<PathBuf> {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
 fn system_temp_dirs() -> Vec<PathBuf> {
-    vec![PathBuf::from("/tmp")]
-}
-
-#[cfg(target_os = "macos")]
-fn system_temp_dirs() -> Vec<PathBuf> {
-    let mut dirs = vec![PathBuf::from("/tmp")];
+    #[cfg(not(target_os = "macos"))]
     {
+        vec![PathBuf::from("/tmp")]
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let mut dirs = vec![PathBuf::from("/tmp")];
         let mut buf = vec![0u8; libc::PATH_MAX as usize];
         // SAFETY: `buf` is valid for `buf.len()` bytes.
         let n = unsafe {
@@ -269,6 +268,6 @@ fn system_temp_dirs() -> Vec<PathBuf> {
             buf.truncate(n - 1);
             dirs.push(PathBuf::from(std::ffi::OsStr::from_bytes(&buf)));
         }
+        dirs
     }
-    dirs
 }

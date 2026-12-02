@@ -167,3 +167,36 @@ impl AegisConfig {
             })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use time::{Duration, OffsetDateTime};
+
+    use crate::model::{AegisConfig, BlockRule};
+
+    fn block_rule(expires_at: OffsetDateTime) -> BlockRule {
+        BlockRule {
+            pattern: "rm -rf /tmp/demo".to_string(),
+            cwd: None,
+            user: None,
+            expires_at: Some(expires_at),
+            reason: String::new(),
+        }
+    }
+
+    #[test]
+    fn validate_rejects_expired_blocklist_rule_and_accepts_future_rule() {
+        let mut expired = AegisConfig::default();
+        expired
+            .blocklist
+            .push(block_rule(OffsetDateTime::now_utc() - Duration::hours(1)));
+        let err = expired.validate().unwrap_err();
+        assert!(err.to_string().contains("expired"), "{err}");
+
+        let mut future = AegisConfig::default();
+        future
+            .blocklist
+            .push(block_rule(OffsetDateTime::now_utc() + Duration::hours(1)));
+        assert!(future.validate().is_ok());
+    }
+}
