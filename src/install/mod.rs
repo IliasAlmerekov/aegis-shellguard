@@ -97,10 +97,10 @@ pub(crate) fn run_install(args: &super::InstallArgs) -> i32 {
         match codex::run_codex_install() {
             AgentInstallResult::Installed => out!("Codex: hooks installed"),
             AgentInstallResult::AlreadyPresent => {
-                out!("Codex: hooks already present, skipping")
+                out!("Codex: hooks already present, skipping");
             }
             AgentInstallResult::Skipped => {
-                out!("Codex: skipped (agent directory not present)")
+                out!("Codex: skipped (agent directory not present)");
             }
             AgentInstallResult::Error(err) => {
                 err!("error: failed to install Codex hooks: {err}");
@@ -116,10 +116,10 @@ fn report_claude_settings_install(result: AgentInstallResult, exit: i32) -> i32 
     match result {
         AgentInstallResult::Installed => out!("Claude Code: hook installed"),
         AgentInstallResult::AlreadyPresent => {
-            out!("Claude Code: hook already present, skipping")
+            out!("Claude Code: hook already present, skipping");
         }
         AgentInstallResult::Skipped => {
-            out!("Claude Code: skipped (agent directory not present)")
+            out!("Claude Code: skipped (agent directory not present)");
         }
         AgentInstallResult::Error(err) => {
             err!("error: failed to install Claude Code hook: {err}");

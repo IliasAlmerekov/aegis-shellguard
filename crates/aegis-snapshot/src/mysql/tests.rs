@@ -249,7 +249,7 @@ async fn rollback_errors_on_malformed_dump_path_encoding() {
 
     match err {
         SnapshotError::InvalidSnapshotIdComponent { component, .. } => {
-            assert_eq!(component, "dump path encoding")
+            assert_eq!(component, "dump path encoding");
         }
         other => panic!("expected malformed snapshot error, got {other:?}"),
     }
@@ -267,7 +267,7 @@ async fn rollback_errors_when_dump_file_missing() {
 
     match err {
         SnapshotError::RollbackDumpNotFound { path } => {
-            assert_eq!(path, missing_dump.to_string_lossy())
+            assert_eq!(path, missing_dump.to_string_lossy());
         }
         other => panic!("expected RollbackDumpNotFound, got {other:?}"),
     }
@@ -298,7 +298,7 @@ async fn rollback_errors_on_malformed_database_encoding() {
 
     match err {
         SnapshotError::InvalidSnapshotIdComponent { component, .. } => {
-            assert_eq!(component, "database encoding")
+            assert_eq!(component, "database encoding");
         }
         other => panic!("expected malformed snapshot error, got {other:?}"),
     }
@@ -421,7 +421,7 @@ async fn snapshot_removes_reserved_dump_when_mysqldump_spawn_fails() {
 
     match err {
         SnapshotError::CommandLaunchFailed { context, .. } => {
-            assert_eq!(context, "failed to run mysqldump")
+            assert_eq!(context, "failed to run mysqldump");
         }
         other => panic!("expected snapshot error, got {other:?}"),
     }

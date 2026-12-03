@@ -252,7 +252,7 @@ async fn rollback_errors_when_dump_file_missing() {
 
     match err {
         SnapshotError::RollbackDumpNotFound { path } => {
-            assert_eq!(path, missing_dump.to_string_lossy())
+            assert_eq!(path, missing_dump.to_string_lossy());
         }
         other => panic!("expected RollbackDumpNotFound, got {other:?}"),
     }
@@ -555,7 +555,7 @@ async fn rollback_rejects_malformed_dump_path_encoding() {
 
     match err {
         SnapshotError::InvalidSnapshotIdComponent { component, .. } => {
-            assert_eq!(component, "dump path encoding")
+            assert_eq!(component, "dump path encoding");
         }
         other => panic!("expected malformed snapshot snapshot error, got {other:?}"),
     }
