@@ -31,7 +31,7 @@ pub fn map_operation(op: &LangOp) -> Option<DetectedOperation> {
 #[must_use]
 pub fn map_adapter_result(
     adapter: &AdapterResult,
-    provenance_context: ProvenanceContext<'_>,
+    provenance_context: &ProvenanceContext<'_>,
     parent_depth: u32,
 ) -> MappingOutcome {
     let language = provenance_context.language;
@@ -59,7 +59,7 @@ pub fn map_adapter_result(
             };
             let provenance = build_provenance(
                 &mapped,
-                &provenance_context,
+                provenance_context,
                 span,
                 status,
                 degradation_reason,
@@ -82,7 +82,7 @@ pub fn map_adapter_result(
         } else {
             let provenance = build_provenance(
                 &mapped,
-                &provenance_context,
+                provenance_context,
                 span,
                 AnalysisStatus::Complete,
                 None,

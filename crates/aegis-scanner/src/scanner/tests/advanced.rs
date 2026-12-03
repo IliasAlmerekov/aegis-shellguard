@@ -15,7 +15,7 @@ fn custom_pattern_changes_assessment_and_marks_custom_source() {
 
     let patterns =
         PatternSet::from_sources(&[custom]).expect("merged builtin+custom set should load");
-    let scanner = Scanner::try_new(patterns).expect("custom pattern compiles");
+    let scanner = Scanner::try_new(&patterns).expect("custom pattern compiles");
 
     let assessment = scanner.assess("echo ok && deploy-prod-now");
     assert_eq!(assessment.risk, RiskLevel::Danger);
@@ -45,7 +45,7 @@ fn custom_pattern_with_invalid_regex_returns_typed_error_not_panic() {
 
     let patterns = PatternSet::from_sources(&[bad])
         .expect("field validation passes; regex is not checked here");
-    let result = Scanner::try_new(patterns);
+    let result = Scanner::try_new(&patterns);
     assert!(
         matches!(
             result,
@@ -398,7 +398,7 @@ fn custom_with_regex(regex: String) -> Pattern {
 
 fn try_new_error(regex: String) -> Option<String> {
     let patterns = PatternSet::from_sources(&[custom_with_regex(regex)]).expect("fields valid");
-    Scanner::try_new(patterns).err().map(|e| e.to_string())
+    Scanner::try_new(&patterns).err().map(|e| e.to_string())
 }
 
 #[test]

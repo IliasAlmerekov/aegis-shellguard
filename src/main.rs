@@ -422,7 +422,7 @@ fn main() -> ExitCode {
                 &command,
                 CommandOutputFormat::Text,
                 OutputVerbosity::Standard,
-                handle,
+                &handle,
                 &launch,
             )
         }

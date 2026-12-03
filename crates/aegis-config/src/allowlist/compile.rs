@@ -20,16 +20,16 @@ pub(crate) fn validate_scope_fields(
     }
 }
 
-pub(crate) fn validate_single_rule(rule: LayeredAllowlistRule) -> Result<()> {
+pub(crate) fn validate_single_rule(rule: &LayeredAllowlistRule) -> Result<()> {
     compile_rule(rule).map(|_| ())
 }
 
-pub(crate) fn validate_single_block_rule(rule: LayeredBlocklistRule) -> Result<()> {
+pub(crate) fn validate_single_block_rule(rule: &LayeredBlocklistRule) -> Result<()> {
     compile_block_rule(rule).map(|_| ())
 }
 
-pub(super) fn compile_rule(rule: LayeredAllowlistRule) -> Result<CompiledRule> {
-    compile_fields(RuleFields {
+pub(super) fn compile_rule(rule: &LayeredAllowlistRule) -> Result<CompiledRule> {
+    compile_fields(&RuleFields {
         rule_type: "allowlist",
         pattern: &rule.rule.pattern,
         reason: &rule.rule.reason,
@@ -40,8 +40,8 @@ pub(super) fn compile_rule(rule: LayeredAllowlistRule) -> Result<CompiledRule> {
     })
 }
 
-pub(super) fn compile_block_rule(rule: LayeredBlocklistRule) -> Result<CompiledRule> {
-    compile_fields(RuleFields {
+pub(super) fn compile_block_rule(rule: &LayeredBlocklistRule) -> Result<CompiledRule> {
+    compile_fields(&RuleFields {
         rule_type: "blocklist",
         pattern: &rule.rule.pattern,
         reason: &rule.rule.reason,
@@ -62,7 +62,7 @@ struct RuleFields<'a> {
     source_layer: ConfigSourceLayer,
 }
 
-fn compile_fields(fields: RuleFields<'_>) -> Result<CompiledRule> {
+fn compile_fields(fields: &RuleFields<'_>) -> Result<CompiledRule> {
     let RuleFields {
         rule_type,
         pattern,
@@ -71,7 +71,7 @@ fn compile_fields(fields: RuleFields<'_>) -> Result<CompiledRule> {
         user,
         expires_at,
         source_layer,
-    } = fields;
+    } = *fields;
     let pattern = required_field(rule_type, "pattern", pattern)?;
     let reason = required_field(rule_type, "reason", reason)?;
     let cwd = optional_scope_field(rule_type, "cwd", cwd)?;

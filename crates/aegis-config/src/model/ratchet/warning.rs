@@ -154,7 +154,7 @@ impl RatchetSink {
         (merged, layers)
     }
 
-    pub(crate) fn scalar_source<T: PartialEq>(
+    pub(crate) fn scalar_source<T: PartialEq + Copy>(
         &self,
         base: Option<ConfigSourceLayer>,
         requested: Option<T>,

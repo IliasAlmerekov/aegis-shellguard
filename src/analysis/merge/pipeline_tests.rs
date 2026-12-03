@@ -10,7 +10,7 @@ use crate::analysis::mapping::{ProvenanceContext, map_adapter_result};
 fn merge_lifts_baseline_safe_to_danger_and_carries_status() {
     let outcome = map_adapter_result(
         &analyze("subprocess.run(cmd)"),
-        ProvenanceContext {
+        &ProvenanceContext {
             language: SourceLanguage::Python,
             source_origin: SourceOrigin::Inline,
             file_path: None,

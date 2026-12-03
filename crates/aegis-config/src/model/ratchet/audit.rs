@@ -6,8 +6,8 @@ use super::warning::RatchetSink;
 impl RatchetSink {
     pub(crate) fn merge_audit(
         &mut self,
-        base: AuditConfig,
-        overlay: PartialAuditConfig,
+        base: &AuditConfig,
+        overlay: &PartialAuditConfig,
     ) -> AuditConfig {
         let AuditConfig {
             rotation_enabled: base_rotation_enabled,
@@ -15,14 +15,14 @@ impl RatchetSink {
             retention_files: base_retention_files,
             compress_rotated: base_compress_rotated,
             integrity_mode: base_integrity_mode,
-        } = base;
+        } = *base;
         let PartialAuditConfig {
             rotation_enabled: req_rotation_enabled,
             max_file_size_bytes: req_max_file_size_bytes,
             retention_files: req_retention_files,
             compress_rotated: req_compress_rotated,
             integrity_mode: req_integrity_mode,
-        } = overlay;
+        } = *overlay;
 
         AuditConfig {
             rotation_enabled: self.tighten(

@@ -117,11 +117,11 @@ pub fn analyze(command: &str) -> Outcome {
         return Outcome::NotStarted;
     }
     Outcome::Parsed {
-        targets: count_parseable(targets),
+        targets: count_parseable(&targets),
     }
 }
 
-fn count_parseable(targets: Vec<SourceTarget>) -> usize {
+fn count_parseable(targets: &[SourceTarget]) -> usize {
     targets
         .iter()
         .filter(|t| parses(t.language, &t.source))

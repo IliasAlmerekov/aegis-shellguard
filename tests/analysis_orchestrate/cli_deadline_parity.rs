@@ -35,7 +35,7 @@ fn has_match(assessment: &Assessment, id: &str) -> bool {
 }
 
 fn builtin_scanner() -> Scanner {
-    Scanner::try_new(PatternSet::load().expect("built-in patterns load"))
+    Scanner::try_new(&PatternSet::load().expect("built-in patterns load"))
         .expect("built-in scanner compiles")
 }
 

@@ -462,7 +462,7 @@ fn custom_regex_patterns_remain_case_sensitive() {
         source: PatternSource::Custom,
     };
     let patterns = PatternSet::from_sources(&[custom]).expect("custom pattern set should load");
-    let scanner = Scanner::try_new(patterns).expect("custom pattern should compile");
+    let scanner = Scanner::try_new(&patterns).expect("custom pattern should compile");
 
     let uppercase = scanner.assess("DANGEROUSCUSTOMTOKEN");
     assert_eq!(uppercase.risk, RiskLevel::Safe);

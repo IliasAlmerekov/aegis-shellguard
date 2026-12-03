@@ -8,20 +8,20 @@ pub(super) fn provider_enabled(policy: SnapshotPolicy, auto_snapshot_flag: bool)
     policy != SnapshotPolicy::None && (policy == SnapshotPolicy::Full || auto_snapshot_flag)
 }
 
-fn ratchet_provider_target<T: Clone>(
+fn ratchet_provider_target<T: ToOwned + ?Sized>(
     base: &T,
     overlay: Option<&T>,
     layer: ConfigSourceLayer,
     provider_enabled_in_base: bool,
     base_target_enabled: bool,
-) -> T {
+) -> T::Owned {
     match layer {
-        ConfigSourceLayer::Global => overlay.cloned().unwrap_or_else(|| base.clone()),
+        ConfigSourceLayer::Global => overlay.map_or_else(|| base.to_owned(), T::to_owned),
         ConfigSourceLayer::Project => {
             if !provider_enabled_in_base || !base_target_enabled {
-                overlay.cloned().unwrap_or_else(|| base.clone())
+                overlay.map_or_else(|| base.to_owned(), T::to_owned)
             } else {
-                base.clone()
+                base.to_owned()
             }
         }
     }
@@ -30,7 +30,7 @@ fn ratchet_provider_target<T: Clone>(
 impl RatchetSink {
     pub(crate) fn custom_sqlite_snapshot(
         &mut self,
-        base: String,
+        base: &str,
         overlay: Option<String>,
         base_snapshot_policy: SnapshotPolicy,
         base_auto_snapshot: bool,
@@ -39,8 +39,8 @@ impl RatchetSink {
         self.touch("sqlite_snapshot_path");
         let base_target_enabled = !base.is_empty();
         let kept = ratchet_provider_target(
-            &base,
-            overlay.as_ref(),
+            base,
+            overlay.as_deref(),
             self.layer(),
             provider_enabled_in_base,
             base_target_enabled,
@@ -53,7 +53,7 @@ impl RatchetSink {
 
     pub(crate) fn custom_postgres_snapshot(
         &mut self,
-        base: PostgresSnapshotConfig,
+        base: &PostgresSnapshotConfig,
         overlay: Option<PostgresSnapshotConfig>,
         base_snapshot_policy: SnapshotPolicy,
         base_auto_snapshot: bool,
@@ -62,7 +62,7 @@ impl RatchetSink {
         self.touch("postgres_snapshot");
         let base_target_enabled = !base.database.is_empty();
         let kept = ratchet_provider_target(
-            &base,
+            base,
             overlay.as_ref(),
             self.layer(),
             provider_enabled_in_base,
@@ -94,7 +94,7 @@ impl RatchetSink {
 
     pub(crate) fn custom_mysql_snapshot(
         &mut self,
-        base: MysqlSnapshotConfig,
+        base: &MysqlSnapshotConfig,
         overlay: Option<MysqlSnapshotConfig>,
         base_snapshot_policy: SnapshotPolicy,
         base_auto_snapshot: bool,
@@ -103,7 +103,7 @@ impl RatchetSink {
         self.touch("mysql_snapshot");
         let base_target_enabled = !base.database.is_empty();
         let kept = ratchet_provider_target(
-            &base,
+            base,
             overlay.as_ref(),
             self.layer(),
             provider_enabled_in_base,

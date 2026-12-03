@@ -18,7 +18,7 @@ fn query_filters_by_risk() {
     }
 
     let entries = logger
-        .query(AuditQuery {
+        .query(&AuditQuery {
             risk: Some(RiskLevel::Warn),
             ..AuditQuery::default()
         })
@@ -41,7 +41,7 @@ fn query_returns_last_n_entries() {
     }
 
     let entries = logger
-        .query(AuditQuery {
+        .query(&AuditQuery {
             last: Some(2),
             ..AuditQuery::default()
         })
@@ -71,7 +71,7 @@ fn query_returns_last_n_entries_for_matching_risk_only() {
     }
 
     let entries = logger
-        .query(AuditQuery {
+        .query(&AuditQuery {
             last: Some(2),
             risk: Some(RiskLevel::Warn),
             ..AuditQuery::default()
@@ -92,7 +92,7 @@ fn query_filters_by_decision() {
     }
 
     let entries = logger
-        .query(AuditQuery {
+        .query(&AuditQuery {
             decision: Some(Decision::Blocked),
             ..AuditQuery::default()
         })
@@ -122,7 +122,7 @@ fn query_filters_by_command_substring_case_sensitively() {
         .unwrap();
 
     let entries = logger
-        .query(AuditQuery {
+        .query(&AuditQuery {
             command_contains: Some("stash".to_string()),
             ..AuditQuery::default()
         })
@@ -131,7 +131,7 @@ fn query_filters_by_command_substring_case_sensitively() {
     assert_eq!(entries[0].as_base().command, "git stash clear");
 
     let no_match = logger
-        .query(AuditQuery {
+        .query(&AuditQuery {
             command_contains: Some("Stash".to_string()),
             ..AuditQuery::default()
         })
@@ -152,7 +152,7 @@ fn query_filters_by_inclusive_time_range() {
     }
 
     let entries = logger
-        .query(AuditQuery {
+        .query(&AuditQuery {
             since: Some(AuditTimestamp::from_unix_seconds(1_700_000_001).unwrap()),
             until: Some(AuditTimestamp::from_unix_seconds(1_700_000_002).unwrap()),
             ..AuditQuery::default()
@@ -178,7 +178,7 @@ fn query_applies_last_after_other_filters() {
     }
 
     let entries = logger
-        .query(AuditQuery {
+        .query(&AuditQuery {
             decision: Some(Decision::Denied),
             last: Some(1),
             ..AuditQuery::default()
@@ -208,7 +208,7 @@ fn query_last_handles_missing_trailing_newline() {
     fs::write(logger.path(), lines).unwrap();
 
     let entries = logger
-        .query(AuditQuery {
+        .query(&AuditQuery {
             last: Some(2),
             ..AuditQuery::default()
         })

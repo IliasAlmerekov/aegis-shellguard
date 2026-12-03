@@ -181,7 +181,7 @@ pub(super) fn append_watch_execution_audit(
     execution.plan.append_audit(
         execution.context,
         decision,
-        AuditWriteOptions {
+        &AuditWriteOptions {
             snapshots: execution.snapshots,
             snapshot_attempts: execution.attempts,
             recovery_degradation: execution.recovery_degradation,

@@ -100,7 +100,7 @@ fn both_audit_writers_record_the_same_attempts_slice() {
             &assessment,
             Decision::Approved,
             &explanation,
-            AuditWriteOptions {
+            &AuditWriteOptions {
                 snapshots: &coverage.records,
                 allowlist_match: None,
                 allowlist_effective: false,
@@ -117,7 +117,7 @@ fn both_audit_writers_record_the_same_attempts_slice() {
             &assessment,
             Decision::Approved,
             &explanation,
-            AuditWriteOptions {
+            &AuditWriteOptions {
                 snapshots: &coverage.records,
                 allowlist_match: None,
                 allowlist_effective: false,
@@ -172,7 +172,7 @@ fn an_entry_written_without_a_snapshot_pass_has_no_snapshot_attempts() {
             &assessment,
             Decision::Denied,
             &explanation(&context, &assessment),
-            AuditWriteOptions {
+            &AuditWriteOptions {
                 snapshots: &[],
                 allowlist_match: None,
                 allowlist_effective: false,

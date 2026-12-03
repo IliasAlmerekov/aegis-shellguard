@@ -56,6 +56,9 @@ exclude_re = [
     # uninstall's existence check and the removal; the error arm stays in scope.
     "replace match guard .* with false in remove_if_present",
     "replace == with != in remove_if_present",
+    # Fails only when the patterns.toml compiled into the binary is broken, which
+    # a test cannot arrange; the scanner's own tests load the same pattern set.
+    "replace validate_builtin_scanner -> Result<\\(\\)> with Ok\\(\\(\\)\\)",
 ]
 
 # Compiled out on the Linux runner, so every mutant there is a false MISSED.

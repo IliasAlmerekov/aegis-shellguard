@@ -227,7 +227,7 @@ mod tests {
             source: PatternSource::Custom,
         };
         let custom_scanner =
-            Scanner::try_new(crate::PatternSet::from_sources(&[custom_git]).unwrap()).unwrap();
+            Scanner::try_new(&crate::PatternSet::from_sources(&[custom_git]).unwrap()).unwrap();
         let custom_res = custom_scanner.assess("rm -rf /tmp/x && git -C /tmp/repo nuke-history");
         let custom_ids: Vec<&str> = custom_res
             .matched

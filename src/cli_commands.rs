@@ -11,7 +11,7 @@ use crate::{
     SnapshotArgs, SnapshotCommand, VerifyArgs, rollback, rollback_last,
 };
 
-pub(crate) fn handle_audit_command(args: AuditArgs) -> i32 {
+pub(crate) fn handle_audit_command(args: &AuditArgs) -> i32 {
     if args.summary && matches!(args.format, AuditOutputFormat::Ndjson) {
         err!("error: --summary cannot be used with --format ndjson");
         EXIT_DENIED
@@ -64,7 +64,7 @@ pub(crate) fn handle_audit_command(args: AuditArgs) -> i32 {
             until: args.until,
             command_contains: args.command_contains.clone(),
         };
-        match logger.query(query) {
+        match logger.query(&query) {
             Ok(entries) => match if args.summary {
                 format_audit_summary(&entries, args.format)
             } else {
@@ -118,7 +118,7 @@ pub(crate) fn handle_config_command(args: ConfigArgs) -> i32 {
             },
             Err(err) => report_config_load_error(&AegisError::from(err)),
         },
-        ConfigCommand::Validate(args) => handle_config_validate_command(args),
+        ConfigCommand::Validate(args) => handle_config_validate_command(&args),
     }
 }
 
@@ -236,14 +236,14 @@ fn claude_hook_registration_label() -> String {
 
 pub(crate) fn handle_update_command(args: crate::UpdateArgs) -> i32 {
     match args.command {
-        crate::UpdateCommand::Enable(enable_args) => handle_update_enable_command(enable_args),
+        crate::UpdateCommand::Enable(enable_args) => handle_update_enable_command(&enable_args),
         crate::UpdateCommand::Disable => handle_update_disable_command(),
         crate::UpdateCommand::Status => handle_update_status_command(),
         crate::UpdateCommand::Check => handle_update_check_command(),
     }
 }
 
-fn handle_update_enable_command(args: crate::UpdateEnableArgs) -> i32 {
+fn handle_update_enable_command(args: &crate::UpdateEnableArgs) -> i32 {
     match aegis::update::enable(args.channel.into()) {
         Ok(state) => {
             out!(
@@ -490,7 +490,7 @@ fn handle_snapshot_list_command() -> i32 {
     }
 }
 
-pub(crate) fn handle_config_validate_command(args: ConfigValidateArgs) -> i32 {
+pub(crate) fn handle_config_validate_command(args: &ConfigValidateArgs) -> i32 {
     let current_dir = match env::current_dir() {
         Ok(path) => path,
         Err(err) => {

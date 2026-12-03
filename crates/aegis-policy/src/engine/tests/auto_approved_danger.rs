@@ -5,7 +5,7 @@ fn allowlisted_danger(
     snapshot_policy: SnapshotPolicy,
     applicable_snapshot_plugins: &[&'static str],
 ) -> PolicyDecision {
-    evaluate(EvalInput {
+    evaluate(&EvalInput {
         risk: RiskLevel::Danger,
         mode,
         ci_detected: false,

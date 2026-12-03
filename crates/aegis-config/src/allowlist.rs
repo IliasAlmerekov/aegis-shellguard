@@ -100,7 +100,7 @@ impl Allowlist {
         let mut global_entries = Vec::new();
 
         for rule in rules.iter().cloned().map(Into::into) {
-            let compiled = compile_rule(rule)?;
+            let compiled = compile_rule(&rule)?;
             match compiled.source_layer {
                 ConfigSourceLayer::Project => project_entries.push(compiled),
                 ConfigSourceLayer::Global => global_entries.push(compiled),
@@ -191,7 +191,7 @@ impl Blocklist {
         let mut global_entries = Vec::new();
 
         for rule in rules.iter().cloned().map(Into::into) {
-            let compiled = compile_block_rule(rule)?;
+            let compiled = compile_block_rule(&rule)?;
             match compiled.source_layer {
                 ConfigSourceLayer::Project => project_entries.push(compiled),
                 ConfigSourceLayer::Global => global_entries.push(compiled),

@@ -467,7 +467,7 @@ fn first_invalid_allowlist_issue(
     }
 
     for (index, rule) in layered_rules.iter().enumerate() {
-        if let Err(err) = validate_single_rule(rule.clone()) {
+        if let Err(err) = validate_single_rule(rule) {
             return Some(ValidationIssue {
                 code: "invalid_allowlist_rule",
                 message: err.to_string(),
@@ -488,7 +488,7 @@ fn first_invalid_blocklist_issue(
         .into_iter()
         .enumerate()
         .find_map(|(index, rule)| {
-            validate_single_block_rule(rule)
+            validate_single_block_rule(&rule)
                 .err()
                 .map(|err| ValidationIssue {
                     code: "invalid_allowlist_rule",

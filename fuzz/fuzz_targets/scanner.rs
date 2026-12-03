@@ -7,7 +7,7 @@ use libfuzzer_sys::fuzz_target;
 
 static SCANNER: LazyLock<Scanner> = LazyLock::new(|| {
     PatternSet::load()
-        .and_then(Scanner::try_new)
+        .and_then(|patterns| Scanner::try_new(&patterns))
         .expect("patterns.toml must load in scanner fuzzing target")
 });
 

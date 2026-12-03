@@ -49,7 +49,7 @@ pub enum WorkerError {
 }
 
 impl WorkerError {
-    fn from_io(error: std::io::Error) -> Self {
+    fn from_io(error: &std::io::Error) -> Self {
         WorkerError::Io {
             kind: error.kind(),
             message: error.to_string(),
@@ -84,7 +84,7 @@ where
     let mut results: Vec<Option<TargetResult>> = vec![None; n];
 
     if let Err(fail) = send_requests(writer, &requests).await {
-        return all_failed(n, fail);
+        return all_failed(n, &fail);
     }
 
     let outcome = timeout(deadline, read_responses(reader, &sent_ids, &mut results)).await;
@@ -131,12 +131,18 @@ where
     if out.is_empty() {
         return Ok(());
     }
-    writer.write_all(&out).await.map_err(WorkerError::from_io)?;
-    writer.flush().await.map_err(WorkerError::from_io)?;
+    writer
+        .write_all(&out)
+        .await
+        .map_err(|error| WorkerError::from_io(&error))?;
+    writer
+        .flush()
+        .await
+        .map_err(|error| WorkerError::from_io(&error))?;
     Ok(())
 }
 
-fn all_failed(n: usize, fail: WorkerError) -> Vec<TargetResult> {
+fn all_failed(n: usize, fail: &WorkerError) -> Vec<TargetResult> {
     (0..n).map(|_| TargetResult::Failed(fail.clone())).collect()
 }
 
@@ -163,7 +169,7 @@ where
                 Ok(None) => match reader.read(&mut chunk).await {
                     Ok(0) => return Err(WorkerError::Closed),
                     Ok(k) => buf.extend_from_slice(&chunk[..k]),
-                    Err(e) => return Err(WorkerError::from_io(e)),
+                    Err(e) => return Err(WorkerError::from_io(&e)),
                 },
                 Err(e) => return Err(WorkerError::ProtocolNoise(e)),
             }
@@ -275,7 +281,7 @@ impl Worker {
                 self.reap_kill().await;
             }
             if all_responses_received || matches!(fail, WorkerError::NonZeroExit { .. }) {
-                return all_failed(n, fail);
+                return all_failed(n, &fail);
             }
             for slot in &mut results {
                 if slot.is_none() {

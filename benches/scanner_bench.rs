@@ -6,7 +6,7 @@ use std::time::Duration;
 
 fn make_scanner() -> Scanner {
     let patterns = PatternSet::load().expect("patterns.toml must load");
-    Scanner::try_new(patterns).expect("built-in patterns compile")
+    Scanner::try_new(&patterns).expect("built-in patterns compile")
 }
 
 const SAFE_COMMAND: &str = "ls -la /home/user";

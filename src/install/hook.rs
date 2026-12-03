@@ -28,7 +28,7 @@ pub(crate) fn run_hook() -> i32 {
 
     let outcome = match outcome {
         Ok(outcome) => outcome,
-        Err(_) => HookOutcome::Deny(hook_deny_output(CONTAINED_PANIC_REASON.to_string())),
+        Err(_) => HookOutcome::Deny(hook_deny_output(CONTAINED_PANIC_REASON)),
     };
 
     match outcome {
@@ -96,7 +96,7 @@ pub(crate) enum HookOutcome {
 fn hook_response_from_stdin() -> HookOutcome {
     let mut input = String::new();
     if let Err(err) = std::io::stdin().read_to_string(&mut input) {
-        return HookOutcome::Deny(hook_deny_output(format!(
+        return HookOutcome::Deny(hook_deny_output(&format!(
             "aegis could not read hook input: {err}"
         )));
     }
@@ -108,25 +108,23 @@ fn hook_response_value(input: &str) -> HookOutcome {
     let input: Value = match serde_json::from_str(input) {
         Ok(value) => value,
         Err(err) => {
-            return HookOutcome::Deny(hook_deny_output(format!("invalid hook input: {err}")));
+            return HookOutcome::Deny(hook_deny_output(&format!("invalid hook input: {err}")));
         }
     };
 
     let Some(root) = input.as_object() else {
         return HookOutcome::Deny(hook_deny_output(
-            "invalid hook input: expected a JSON object".to_string(),
+            "invalid hook input: expected a JSON object",
         ));
     };
 
     let Some(tool_input) = root.get("tool_input") else {
-        return HookOutcome::Deny(hook_deny_output(
-            "invalid hook input: missing tool_input".to_string(),
-        ));
+        return HookOutcome::Deny(hook_deny_output("invalid hook input: missing tool_input"));
     };
 
     let Some(tool_input) = tool_input.as_object() else {
         return HookOutcome::Deny(hook_deny_output(
-            "invalid hook input: tool_input must be a JSON object".to_string(),
+            "invalid hook input: tool_input must be a JSON object",
         ));
     };
 
@@ -136,7 +134,7 @@ fn hook_response_value(input: &str) -> HookOutcome {
 
     let Some(command) = command_value.as_str() else {
         return HookOutcome::Deny(hook_deny_output(
-            "invalid hook input: tool_input.command must be a string".to_string(),
+            "invalid hook input: tool_input.command must be a string",
         ));
     };
 
@@ -153,7 +151,7 @@ fn hook_response_value(input: &str) -> HookOutcome {
              each other or piped into head, tail, grep, wc, jq, or cut, and may redirect \
              output only to /dev/null or another descriptor"
         };
-        return HookOutcome::Deny(hook_deny_output(reason.to_string()));
+        return HookOutcome::Deny(hook_deny_output(reason));
     }
 
     let mut updated_input = tool_input.clone();
@@ -172,9 +170,9 @@ fn hook_response_value(input: &str) -> HookOutcome {
     }))
 }
 
-fn hook_deny_output(reason: String) -> Value {
+fn hook_deny_output(reason: &str) -> Value {
     serde_json::json!({
-        "reason": reason.clone(),
+        "reason": reason,
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",
@@ -530,7 +528,7 @@ mod tests {
             CONTAINED_PANIC_REASON,
             "aegis hook failed internally; refusing to run command unscanned"
         );
-        let output = hook_deny_output(CONTAINED_PANIC_REASON.to_string());
+        let output = hook_deny_output(CONTAINED_PANIC_REASON);
         assert_eq!(output["reason"], CONTAINED_PANIC_REASON);
         assert_eq!(
             output["hookSpecificOutput"]["permissionDecisionReason"],
@@ -540,7 +538,7 @@ mod tests {
 
     #[test]
     fn deny_output_includes_top_level_reason_for_claude() {
-        let output = hook_deny_output("nope".to_string());
+        let output = hook_deny_output("nope");
 
         assert_eq!(
             output["reason"], "nope",

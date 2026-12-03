@@ -21,7 +21,7 @@ pub use untrusted::{
 
 static BUILTIN_SCANNER: LazyLock<Result<Arc<Scanner>, String>> = LazyLock::new(|| {
     PatternSet::load()
-        .and_then(Scanner::try_new)
+        .and_then(|patterns| Scanner::try_new(&patterns))
         .map(Arc::new)
         .map_err(|e| e.to_string())
 });
@@ -35,7 +35,7 @@ pub fn scanner_for(custom_patterns: &[Pattern]) -> Result<Arc<Scanner>, ScannerE
         return builtin_scanner();
     }
     PatternSet::from_sources(custom_patterns)
-        .and_then(Scanner::try_new)
+        .and_then(|patterns| Scanner::try_new(&patterns))
         .map(Arc::new)
 }
 

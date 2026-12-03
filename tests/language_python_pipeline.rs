@@ -25,7 +25,7 @@ fn map_python(source: &str) -> aegis::analysis::mapping::MappingOutcome {
     let adapter = analyze(source);
     map_adapter_result(
         &adapter,
-        ProvenanceContext {
+        &ProvenanceContext {
             language: SourceLanguage::Python,
             source_origin: SourceOrigin::Inline,
             file_path: None,
@@ -214,7 +214,7 @@ fn parse_errors_record_incomplete_syntax_degradation() {
     };
     let outcome = map_adapter_result(
         &adapter,
-        ProvenanceContext {
+        &ProvenanceContext {
             language: SourceLanguage::Python,
             source_origin: SourceOrigin::Inline,
             file_path: None,
@@ -250,7 +250,7 @@ fn adapter_unsupported_encoding_records_unsupported_encoding_degradation() {
     };
     let outcome = map_adapter_result(
         &adapter,
-        ProvenanceContext {
+        &ProvenanceContext {
             language: SourceLanguage::Bash,
             source_origin: SourceOrigin::Inline,
             file_path: None,
@@ -270,7 +270,7 @@ fn adapter_unsupported_encoding_records_unsupported_encoding_degradation() {
 fn empty_adapter_result_is_not_applicable() {
     let outcome = map_adapter_result(
         &AdapterResult::default(),
-        ProvenanceContext {
+        &ProvenanceContext {
             language: SourceLanguage::Python,
             source_origin: SourceOrigin::Inline,
             file_path: None,

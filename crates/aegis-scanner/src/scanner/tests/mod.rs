@@ -11,7 +11,7 @@ pub use aegis_types::{
 #[cfg(test)]
 fn scanner() -> Scanner {
     let patterns = PatternSet::load().expect("patterns.toml must load");
-    Scanner::try_new(patterns).expect("built-in patterns compile")
+    Scanner::try_new(&patterns).expect("built-in patterns compile")
 }
 
 fn test_match_result(matched_text: &str, start: usize, end: usize) -> MatchResult {
