@@ -149,7 +149,7 @@ impl Scanner {
         matched: &mut Vec<MatchResult>,
     ) {
         let tokens = aegis_parser::split_tokens(target);
-        let token_refs: Vec<&str> = tokens.iter().map(|s| s.as_str()).collect();
+        let token_refs: Vec<&str> = tokens.iter().map(String::as_str).collect();
 
         let prog = aegis_parser::effective_program(&token_refs).map(str::to_ascii_lowercase);
         let mut regex_matched_for_target = [false; REGEX_SUPERSEDED_PREFIXES.len()];

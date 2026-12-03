@@ -268,10 +268,7 @@ fn dynamic_output_redirect_target(stage_raw: &str) -> bool {
                 if bytes.get(target_start) == Some(&b'&') {
                     target_start += 1;
                 }
-                while bytes
-                    .get(target_start)
-                    .is_some_and(|byte| byte.is_ascii_whitespace())
-                {
+                while bytes.get(target_start).is_some_and(u8::is_ascii_whitespace) {
                     target_start += 1;
                 }
                 if target_start >= bytes.len() {

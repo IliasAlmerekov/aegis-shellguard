@@ -32,7 +32,7 @@ fn expanded_leading_keys(s: &str) -> Vec<String> {
         let after_bracket = &rest[bracket_end + 1..];
         if after_bracket.starts_with('?') && !class_content.contains('-') {
             let mut keys = vec![base.clone()];
-            for c in class_content.chars().filter(|c| c.is_ascii_alphanumeric()) {
+            for c in class_content.chars().filter(char::is_ascii_alphanumeric) {
                 keys.push(format!("{base}{c}"));
             }
             return keys;

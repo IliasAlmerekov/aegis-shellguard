@@ -54,7 +54,7 @@ fn segments_empty_input() {
 fn segments_no_empty_trailing() {
     let segs = logical_segments("echo foo;");
     assert!(
-        !segs.iter().any(|s| s.is_empty()),
+        !segs.iter().any(String::is_empty),
         "no empty segments: {segs:?}"
     );
 }
