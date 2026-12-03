@@ -47,7 +47,7 @@ fn assess_flag_inside_quoted_argument_behind_launcher_stays_safe() {
 }
 
 #[test]
-fn assess_quoted_or_end_of_options_forms_that_still_warn() {
+fn assess_quoted_or_end_of_options_forms_that_still_warn_or_danger() {
     for (cmd, risk, id) in [
         ("git push origin '--force'", RiskLevel::Warn, "GIT-003"),
         ("git -C 'my dir' push --force", RiskLevel::Warn, "GIT-003"),
@@ -56,7 +56,7 @@ fn assess_quoted_or_end_of_options_forms_that_still_warn() {
             RiskLevel::Warn,
             "GIT-003",
         ),
-        ("git clean -fd -- src", RiskLevel::Warn, "GIT-002"),
+        ("git clean -fd -- src", RiskLevel::Danger, "GIT-002"),
         ("rm -rf -- /", RiskLevel::Block, "PS-006"),
     ] {
         assert_assessment_matches_pattern(cmd, risk, id);
@@ -64,22 +64,47 @@ fn assess_quoted_or_end_of_options_forms_that_still_warn() {
 }
 
 #[test]
-fn assess_real_flag_after_a_quoted_double_dash_operand_still_warns() {
-    for (cmd, id) in [
-        ("true; git push origin 'a --' --force", "GIT-003"),
-        ("echo hi | git push origin 'a --' -f", "GIT-003"),
-        ("echo hi && git push origin \"a --\" --force", "GIT-003"),
+fn assess_real_flag_after_a_quoted_double_dash_operand_still_warns_or_is_danger() {
+    for (cmd, expected_risk, id) in [
         (
-            "cd /repo && git push origin 'refs/heads/x --' --force",
+            "true; git push origin 'a --' --force",
+            RiskLevel::Warn,
             "GIT-003",
         ),
-        ("true; git push origin a\\ -- --force", "GIT-003"),
-        ("true; git clean 'a --' -fdx", "GIT-002"),
-        ("true; rsync -a 'a --' --delete src/ dst/", "FS-015"),
-        ("true; FOO=1 git push origin 'a --' --force", "GIT-003"),
+        (
+            "echo hi | git push origin 'a --' -f",
+            RiskLevel::Warn,
+            "GIT-003",
+        ),
+        (
+            "echo hi && git push origin \"a --\" --force",
+            RiskLevel::Warn,
+            "GIT-003",
+        ),
+        (
+            "cd /repo && git push origin 'refs/heads/x --' --force",
+            RiskLevel::Warn,
+            "GIT-003",
+        ),
+        (
+            "true; git push origin a\\ -- --force",
+            RiskLevel::Warn,
+            "GIT-003",
+        ),
+        ("true; git clean 'a --' -fdx", RiskLevel::Danger, "GIT-002"),
+        (
+            "true; rsync -a 'a --' --delete src/ dst/",
+            RiskLevel::Warn,
+            "FS-015",
+        ),
+        (
+            "true; FOO=1 git push origin 'a --' --force",
+            RiskLevel::Warn,
+            "GIT-003",
+        ),
     ] {
         let assessment = scanner().assess(cmd);
-        assert_eq!(assessment.risk, RiskLevel::Warn, "command {cmd:?}");
+        assert_eq!(assessment.risk, expected_risk, "command {cmd:?}");
         assert!(
             assessment
                 .matched

@@ -206,7 +206,7 @@ pub(super) fn git_a() -> Vec<PrefixRule> {
             id: Cow::Borrowed("GIT-001"),
             category: Category::Git,
             pattern: vec![s("git"), s("reset"), s("--hard")],
-            risk: RiskLevel::Warn,
+            risk: RiskLevel::Danger,
             description: Cow::Borrowed(
                 "git reset --hard — discards all uncommitted changes in the working tree and index",
             ),
@@ -230,7 +230,7 @@ pub(super) fn git_a() -> Vec<PrefixRule> {
                 any_star(),
                 a(&["-f", "-fd", "-fdx", "-fx", "-fX", "--force"]),
             ],
-            risk: RiskLevel::Warn,
+            risk: RiskLevel::Danger,
             description: Cow::Borrowed(
                 "git clean -f — permanently removes untracked files from the working tree",
             ),
@@ -381,7 +381,7 @@ pub(super) fn git_c() -> Vec<PrefixRule> {
             id: Cow::Borrowed("GIT-007"),
             category: Category::Git,
             pattern: vec![s("git"), s("checkout"), s("--"), s(".")],
-            risk: RiskLevel::Warn,
+            risk: RiskLevel::Danger,
             description: Cow::Borrowed(
                 "git checkout -- . — discards all unstaged changes in the working directory",
             ),

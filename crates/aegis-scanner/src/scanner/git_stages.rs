@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 
+use crate::nested::RecursiveScanReport;
 use aegis_parser::{EffectiveTokenSlice, EndOfOptions, GitTargetArgs, GitTargetReadings};
 use aegis_types::{Assessment, MatchResult, RiskLevel};
 
@@ -129,19 +130,14 @@ impl Scanner {
                 if stage_report.limit_hit.is_some() {
                     return limit_hit_report(true);
                 }
-                self.collect_stage_evidence(&mut evidence, stage, &stage_report.targets, dir);
+                self.collect_stage_evidence(&mut evidence, stage, &stage_report, dir);
             }
             for (pipeline, dir) in walk.pipelines {
                 self.collect_pipeline_evidence(&mut evidence, &pipeline, &dir);
             }
             evidence.attribute_unmatched(assessment, &walk.stages);
         } else {
-            self.collect_stage_evidence(
-                &mut evidence,
-                cmd,
-                &target_report.targets,
-                &StageDir::Process,
-            );
+            self.collect_stage_evidence(&mut evidence, cmd, &target_report, &StageDir::Process);
         }
 
         let StageEvidence {
@@ -205,19 +201,20 @@ impl Scanner {
         &self,
         evidence: &mut StageEvidence,
         cmd: &str,
-        targets: &[String],
+        target_report: &RecursiveScanReport,
         dir: &StageDir,
     ) {
-        for target in targets {
+        for target in &target_report.targets {
             if target == cmd && aegis_parser::has_multiple_top_level_segments(cmd) {
                 continue;
             }
             let tokens = aegis_parser::split_tokens(target);
             let token_refs: Vec<&str> = tokens.iter().map(String::as_str).collect();
+            let quoted = target_report.quoted_tokens(target);
 
             for slice in aegis_parser::effective_token_slices(&token_refs) {
                 if !slice.program.eq_ignore_ascii_case("git") {
-                    let ids = self.danger_ids(&slice);
+                    let ids = self.danger_ids(&slice, quoted);
                     if *dir == StageDir::Process {
                         evidence.plain_ids.extend(ids);
                     } else if !ids.is_empty() {
@@ -233,7 +230,7 @@ impl Scanner {
                     continue;
                 }
                 let stage_target = stage_target(&token_refs, &slice, evidence.ambient_git_env);
-                let ids = self.danger_ids(&slice);
+                let ids = self.danger_ids(&slice, quoted);
                 if ids.is_empty() {
                     continue;
                 }
@@ -252,7 +249,11 @@ impl Scanner {
         }
     }
 
-    fn danger_ids(&self, slice: &EffectiveTokenSlice<'_>) -> Vec<String> {
+    fn danger_ids(
+        &self,
+        slice: &EffectiveTokenSlice<'_>,
+        quoted: Option<&[String]>,
+    ) -> Vec<String> {
         let mut matched: Vec<MatchResult> =
             self.prefix_scan_effective_slices(std::slice::from_ref(slice), EndOfOptions::Ignore);
         matched.extend(self.full_scan(&slice.tokens.join(" "), Some(slice.program)));
@@ -263,6 +264,9 @@ impl Scanner {
             &mut seen,
             EndOfOptions::Ignore,
         );
+        if let Some(quoted) = quoted {
+            self.drop_quote_split_matches(&mut matched, 0, quoted);
+        }
         matched
             .into_iter()
             .filter(|m| m.pattern.risk == RiskLevel::Danger)
