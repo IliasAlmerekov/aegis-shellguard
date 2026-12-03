@@ -98,7 +98,7 @@ fn try_build_bwrap() -> Result<(), String> {
         cmd.arg(format!("-L{}", link_path.display()));
     }
     for lib in &libcap.libs {
-        cmd.arg(format!("-l{}", lib));
+        cmd.arg(format!("-l{lib}"));
     }
     if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("musl") {
         cmd.arg("-static");

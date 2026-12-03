@@ -12,7 +12,7 @@ pub(super) fn semantic_pipeline_matches(pipelines: &[PipelineChain]) -> Vec<Matc
         for window in chain.segments.windows(2) {
             let left = &window[0].normalized;
             let right = &window[1].normalized;
-            let evidence_text = format!("{} | {}", left, right);
+            let evidence_text = format!("{left} | {right}");
 
             if is_shell_sink(right) {
                 push_semantic_match(

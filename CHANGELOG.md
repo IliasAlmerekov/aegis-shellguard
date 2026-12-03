@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ---
 
 ## [Unreleased]
+- Changed: `clippy::uninlined_format_args` is denied; format strings now name plain identifiers inline instead of passing them as arguments. Command behaviour is unchanged (#757).
 - Changed: `clippy::needless_pass_by_value` is denied; functions that only read an argument now take it by reference, and `AuditLogger::query`, `Scanner::try_new` and `RuntimeContext::append_audit_entry` take `&AuditQuery`, `&PatternSet` and `&AuditWriteOptions`. Command behaviour is unchanged (#757).
 - Changed: `clippy::semicolon_if_nothing_returned` is denied; unit-returning expressions at the end of a block now end with a semicolon. Command behaviour is unchanged (#757).
 - Changed: `clippy::match_wildcard_for_single_variants` is denied; wildcard match arms that stood for a single variant now name it. Command behaviour is unchanged (#757).

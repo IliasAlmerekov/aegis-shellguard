@@ -370,8 +370,7 @@ fn v2_audit_entry_serializes_no_source_body_snippet_ast_or_value_keys() {
     for key in &keys {
         assert!(
             !forbidden.contains(&key.as_str()),
-            "audit JSON must not persist a forbidden source-content key {:?}: {serialized}",
-            key,
+            "audit JSON must not persist a forbidden source-content key {key:?}: {serialized}",
         );
     }
 }

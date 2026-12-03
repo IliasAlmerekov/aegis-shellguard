@@ -21,7 +21,7 @@ impl fmt::Display for ParsedCommand {
             Some(prog) if !self.argv.is_empty() => {
                 write!(f, "{} {}", prog, self.argv.join(" "))
             }
-            Some(prog) => write!(f, "{}", prog),
+            Some(prog) => write!(f, "{prog}"),
             None => write!(f, "{}", self.raw),
         }
     }
