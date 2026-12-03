@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ---
 
 ## [Unreleased]
+- Changed: `clippy::map_unwrap_or` is denied; `.map(f).unwrap_or(d)` and `.map(f).unwrap_or_else(g)` chains now use `map_or`, `map_or_else`, `is_some_and` or `is_none_or`. Command behaviour is unchanged (#757).
 - Changed: `clippy::format_push_string` is denied; text built up in a `String` now uses `write!` and `writeln!` instead of `push_str(&format!(..))`. Command behaviour is unchanged (#757).
 - Changed: `clippy::redundant_closure_for_method_calls` is denied; closures that only call a method now name the method path instead. Command behaviour is unchanged (#757).
 - Changed: `clippy::uninlined_format_args` is denied; format strings now name plain identifiers inline instead of passing them as arguments. Command behaviour is unchanged (#757).

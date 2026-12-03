@@ -356,8 +356,7 @@ mod tests {
                 let name = path
                     .file_name()
                     .and_then(|n| n.to_str())
-                    .map(ToOwned::to_owned)
-                    .unwrap_or_else(|| format!("{}", path.display()));
+                    .map_or_else(|| format!("{}", path.display()), ToOwned::to_owned);
                 offenders.push((name, line_count));
             }
         }

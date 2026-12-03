@@ -29,8 +29,7 @@ impl AuditLogger {
         let mut file_name = self
             .path
             .file_name()
-            .map(std::ffi::OsStr::to_os_string)
-            .unwrap_or_else(|| "audit.jsonl".into());
+            .map_or_else(|| "audit.jsonl".into(), std::ffi::OsStr::to_os_string);
         file_name.push(".lock");
 
         match self.path.parent() {

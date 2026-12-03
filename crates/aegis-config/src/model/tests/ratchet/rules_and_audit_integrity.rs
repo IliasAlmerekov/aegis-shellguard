@@ -199,8 +199,7 @@ fn project_rules_prompt_with_when_then_allow_dropped_and_warned() {
         config.rules.iter().all(|r| {
             r.when
                 .as_ref()
-                .map(|w| w.then != PolicyRuleDecision::Allow)
-                .unwrap_or(true)
+                .is_none_or(|w| w.then != PolicyRuleDecision::Allow)
         }),
         "project-layer [[rules]] with when.then = \"allow\" must be dropped at merge; \
          got rules = {:?}",
@@ -244,8 +243,7 @@ fn project_rules_block_with_when_then_allow_dropped_and_warned() {
         config.rules.iter().all(|r| {
             r.when
                 .as_ref()
-                .map(|w| w.then != PolicyRuleDecision::Allow)
-                .unwrap_or(true)
+                .is_none_or(|w| w.then != PolicyRuleDecision::Allow)
         }),
         "project-layer [[rules]] block with when.then = \"allow\" must be dropped at merge; \
          got rules = {:?}",

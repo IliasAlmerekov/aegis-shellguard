@@ -284,8 +284,7 @@ fn handle_update_status_command() -> i32 {
                 "channel: {}",
                 state
                     .channel
-                    .map(|c| c.to_string())
-                    .unwrap_or_else(|| "none".to_string())
+                    .map_or_else(|| "none".to_string(), |c| c.to_string())
             );
             out!(
                 "latest known version: {}",

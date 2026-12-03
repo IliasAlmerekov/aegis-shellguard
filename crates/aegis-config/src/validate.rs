@@ -575,12 +575,10 @@ fn layer_location(
     global_path: Option<&Path>,
 ) -> String {
     match layer {
-        ConfigSourceLayer::Global => global_path
-            .map(path_string)
-            .unwrap_or_else(|| "global".to_string()),
-        ConfigSourceLayer::Project => project_path
-            .map(path_string)
-            .unwrap_or_else(|| "project".to_string()),
+        ConfigSourceLayer::Global => global_path.map_or_else(|| "global".to_string(), path_string),
+        ConfigSourceLayer::Project => {
+            project_path.map_or_else(|| "project".to_string(), path_string)
+        }
     }
 }
 

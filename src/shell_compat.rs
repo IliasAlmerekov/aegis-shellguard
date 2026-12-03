@@ -254,6 +254,5 @@ pub(crate) fn shell_supports_login_flag(shell: &Path) -> bool {
     shell
         .file_name()
         .and_then(|name| name.to_str())
-        .map(|name| !matches!(name, "sh" | "dash"))
-        .unwrap_or(true)
+        .is_none_or(|name| !matches!(name, "sh" | "dash"))
 }

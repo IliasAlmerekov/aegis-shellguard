@@ -30,8 +30,7 @@ pub(super) fn merge_analysis(
         .map(|m| m.pattern.risk)
         .chain(language.matches.iter().map(|m| m.pattern.risk))
         .max()
-        .map(|mx| mx.max(baseline.risk))
-        .unwrap_or(baseline.risk);
+        .map_or(baseline.risk, |mx| mx.max(baseline.risk));
 
     Assessment {
         risk,

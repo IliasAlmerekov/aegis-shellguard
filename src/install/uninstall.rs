@@ -375,16 +375,13 @@ fn detect_channel(binary: &Path, home: &Path) -> Option<RemovalChannel> {
         return Some(RemovalChannel::Cargo);
     }
     let bindir = std::env::var_os("AEGIS_BINDIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("/usr/local/bin"));
+        .map_or_else(|| PathBuf::from("/usr/local/bin"), PathBuf::from);
     crate::shell_compat::same_file(binary, Some(&bindir.join("aegis")))
         .then_some(RemovalChannel::Curl)
 }
 
 fn cargo_root(home: &Path) -> PathBuf {
-    explicit_cargo_root()
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home.join(".cargo"))
+    explicit_cargo_root().map_or_else(|| home.join(".cargo"), PathBuf::from)
 }
 
 fn explicit_cargo_root() -> Option<std::ffi::OsString> {

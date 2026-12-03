@@ -6,7 +6,7 @@ use aegis_types::PolicyRuleDecision;
 pub fn evaluate_policy_rules(rules: &[PolicyRule], cmd: &str) -> PolicyRulesResult {
     let cmd = canonical_ansi_c_quoting(cmd);
     let segments = logical_segments(&cmd);
-    let first_segment: &str = segments.first().map(String::as_str).unwrap_or(&cmd);
+    let first_segment: &str = segments.first().map_or(&cmd, String::as_str);
     let is_compound = segments.len() > 1;
 
     let token_strings: Vec<String> = split_tokens(first_segment);
