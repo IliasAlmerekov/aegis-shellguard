@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::fmt::Write as _;
 
 use aegis_types::{Decision, RecordedSnapshot, RiskLevel};
 
@@ -144,12 +145,12 @@ impl SnapshotLedger {
                 .format(&time::format_description::well_known::Rfc3339)
                 .unwrap_or_else(|_| "unknown".to_string());
             out.push('\n');
-            out.push_str(&format!("  provider: {}\n", record.plugin));
-            out.push_str(&format!("  recorded: {recorded}\n"));
-            out.push_str(&format!("  id:       {}\n", record.snapshot_id));
+            let _ = writeln!(out, "  provider: {}", record.plugin);
+            let _ = writeln!(out, "  recorded: {recorded}");
+            let _ = writeln!(out, "  id:       {}", record.snapshot_id);
         }
         if pruned != 0 {
-            out.push_str(&format!("\n  ({pruned} pruned snapshot(s) hidden.)\n"));
+            let _ = write!(out, "\n  ({pruned} pruned snapshot(s) hidden.)\n");
         }
         out
     }

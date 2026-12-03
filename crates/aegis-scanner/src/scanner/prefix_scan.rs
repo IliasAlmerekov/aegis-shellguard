@@ -164,6 +164,8 @@ pub(super) fn uncertain_match(
 
 #[cfg(test)]
 mod tests {
+    use std::fmt::Write as _;
+
     use super::*;
 
     #[test]
@@ -191,7 +193,7 @@ mod tests {
 
         let mut many_opts = String::from("rm -rf /tmp/x && git");
         for i in 0..=aegis_parser::MAX_GIT_OPTION_CANDIDATES {
-            many_opts.push_str(&format!(" --opt{i} v{i}"));
+            let _ = write!(many_opts, " --opt{i} v{i}");
         }
         many_opts.push_str(" status");
         let git_cap = scanner.assess(&many_opts);

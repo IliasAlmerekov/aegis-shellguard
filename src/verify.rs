@@ -1,3 +1,5 @@
+use std::fmt::Write as _;
+
 use aegis::error::AegisError;
 use aegis_audit::{AuditLogger, SnapshotLedger};
 use aegis_config::AegisConfig;
@@ -104,14 +106,15 @@ pub(crate) fn render_text(rows: &[VerifyRow]) -> String {
     }
     let mut out = String::new();
     for row in rows {
-        out.push_str(&format!(
+        let _ = write!(
+            out,
             "{}\t{}\t{}",
             row.plugin,
             row.snapshot_id,
             row.outcome.as_str()
-        ));
+        );
         if let Some(reason) = &row.reason {
-            out.push_str(&format!("\t{reason}"));
+            let _ = write!(out, "\t{reason}");
         }
         out.push('\n');
     }

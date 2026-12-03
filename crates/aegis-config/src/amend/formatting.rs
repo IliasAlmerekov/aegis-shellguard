@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
@@ -40,7 +41,7 @@ pub(super) fn append_config_table_entry(
 
     let mut fragment = format!("\n{header}\n");
     for (key, value) in fields {
-        fragment.push_str(&format!("{key} = {}\n", toml_escape(value)));
+        let _ = writeln!(fragment, "{key} = {}", toml_escape(value));
     }
     content.push_str(&fragment);
 
