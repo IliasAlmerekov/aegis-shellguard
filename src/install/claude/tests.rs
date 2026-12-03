@@ -387,19 +387,16 @@ fn any_hook_command(entries: &Value, command: &str) -> bool {
 }
 
 fn aegis_entry_count(entries: &Value, command: &str) -> usize {
-    entries
-        .as_array()
-        .map(|arr| {
-            arr.iter()
-                .filter(|entry| {
-                    entry["matcher"] == "Bash"
-                        && entry["hooks"].as_array().is_some_and(|hooks| {
-                            hooks.iter().any(|hook| hook["command"] == command)
-                        })
-                })
-                .count()
-        })
-        .unwrap_or(0)
+    entries.as_array().map_or(0, |arr| {
+        arr.iter()
+            .filter(|entry| {
+                entry["matcher"] == "Bash"
+                    && entry["hooks"]
+                        .as_array()
+                        .is_some_and(|hooks| hooks.iter().any(|hook| hook["command"] == command))
+            })
+            .count()
+    })
 }
 
 #[test]

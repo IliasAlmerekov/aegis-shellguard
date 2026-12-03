@@ -36,6 +36,5 @@ pub fn is_ci_environment() -> bool {
 
     env::var("JENKINS_URL")
         .ok()
-        .map(|value| !value.is_empty())
-        .unwrap_or(false)
+        .is_some_and(|value| !value.is_empty())
 }

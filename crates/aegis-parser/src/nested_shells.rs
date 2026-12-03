@@ -22,8 +22,7 @@ fn try_unwrap_shell_tokens(tokens: &[String]) -> Option<Vec<String>> {
 
     if !tokens
         .get(idx)
-        .map(|s| matches!(s.as_str(), "bash" | "sh" | "dash" | "zsh" | "ksh" | "fish"))
-        .unwrap_or(false)
+        .is_some_and(|s| matches!(s.as_str(), "bash" | "sh" | "dash" | "zsh" | "ksh" | "fish"))
     {
         return None;
     }

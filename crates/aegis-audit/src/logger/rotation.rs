@@ -243,20 +243,22 @@ impl AuditLogger {
             .path
             .file_name()
             .and_then(|name| name.to_str())
-            .map(|name| {
-                if compressed {
-                    format!("{name}.{index}.gz")
-                } else {
-                    format!("{name}.{index}")
-                }
-            })
-            .unwrap_or_else(|| {
-                if compressed {
-                    format!("audit.jsonl.{index}.gz")
-                } else {
-                    format!("audit.jsonl.{index}")
-                }
-            });
+            .map_or_else(
+                || {
+                    if compressed {
+                        format!("audit.jsonl.{index}.gz")
+                    } else {
+                        format!("audit.jsonl.{index}")
+                    }
+                },
+                |name| {
+                    if compressed {
+                        format!("{name}.{index}.gz")
+                    } else {
+                        format!("{name}.{index}")
+                    }
+                },
+            );
 
         self.path
             .parent()

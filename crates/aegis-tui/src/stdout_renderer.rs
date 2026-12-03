@@ -23,9 +23,7 @@ pub fn show_confirmation(
     snapshots: &[SnapshotRecord],
 ) -> bool {
     use std::io::IsTerminal;
-    let forced = std::env::var_os("AEGIS_FORCE_INTERACTIVE")
-        .map(|v| v == "1")
-        .unwrap_or(false);
+    let forced = std::env::var_os("AEGIS_FORCE_INTERACTIVE").is_some_and(|v| v == "1");
     let is_interactive = forced || io::stdin().is_terminal();
     show_confirmation_with_input(
         ConfirmationRequest {
@@ -45,9 +43,7 @@ pub fn show_confirmation_decision(
     snapshots: &[SnapshotRecord],
 ) -> PromptDecision {
     use std::io::IsTerminal;
-    let forced = std::env::var_os("AEGIS_FORCE_INTERACTIVE")
-        .map(|v| v == "1")
-        .unwrap_or(false);
+    let forced = std::env::var_os("AEGIS_FORCE_INTERACTIVE").is_some_and(|v| v == "1");
     let is_interactive = forced || io::stdin().is_terminal();
     show_confirmation_with_decision(
         ConfirmationRequest {

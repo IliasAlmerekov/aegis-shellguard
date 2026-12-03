@@ -61,8 +61,10 @@ fn matrix_entry(targets: &str, target: &str) -> String {
     let entry = targets
         .split_once(marker.as_str())
         .and_then(|(_, rest)| rest.split_once('}'))
-        .map(|(entry, _)| entry.to_owned())
-        .unwrap_or_else(|| panic!("release workflow matrix should define target {target}"));
+        .map_or_else(
+            || panic!("release workflow matrix should define target {target}"),
+            |(entry, _)| entry.to_owned(),
+        );
 
     format!("{marker}{entry}")
 }
