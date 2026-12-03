@@ -33,9 +33,8 @@ pub(crate) fn run_with_limit<R: Read, W: Write>(
             Ok(Some(frame)) => {
                 buf.drain(..frame.consumed);
                 let response = handle_request(&frame.message);
-                let encoded = match protocol::encode_response(frame.request_id, &response) {
-                    Ok(bytes) => bytes,
-                    Err(_) => return RunOutcome::WriteFailed,
+                let Ok(encoded) = protocol::encode_response(frame.request_id, &response) else {
+                    return RunOutcome::WriteFailed;
                 };
                 if writer.write_all(&encoded).is_err() || writer.flush().is_err() {
                     return RunOutcome::WriteFailed;
@@ -68,9 +67,8 @@ fn handle_request(request: &Request) -> Response {
             return analyze_source(language, source);
         }
     };
-    let source_str = match std::str::from_utf8(source) {
-        Ok(s) => s,
-        Err(_) => return Response::ParseFailed,
+    let Ok(source_str) = std::str::from_utf8(source) else {
+        return Response::ParseFailed;
     };
     match language::parse(language, source_str) {
         Ok(tree) => Response::Parsed {
@@ -87,17 +85,14 @@ fn analyze_source(language: &SourceLanguage, source: &[u8]) -> Response {
         SourceLanguage::TypeScript => crate::languages::typescript::analyze,
         SourceLanguage::Bash => crate::languages::bash::analyze,
     };
-    let source_str = match std::str::from_utf8(source) {
-        Ok(s) => s,
-        Err(_) => {
-            return Response::Analyzed {
-                result: crate::operation::AdapterResult {
-                    operations: Vec::new(),
-                    parse_errors: 1,
-                    degradation: None,
-                },
-            };
-        }
+    let Ok(source_str) = std::str::from_utf8(source) else {
+        return Response::Analyzed {
+            result: crate::operation::AdapterResult {
+                operations: Vec::new(),
+                parse_errors: 1,
+                degradation: None,
+            },
+        };
     };
     Response::Analyzed {
         result: adapter(source_str),

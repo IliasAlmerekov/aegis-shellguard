@@ -41,17 +41,11 @@ pub fn show_confirmation_via_tty_with_decision(
         return tty_unavailable_prompt_decision(assessment, explanation);
     }
 
-    let tty = match OpenOptions::new().read(true).write(true).open("/dev/tty") {
-        Ok(f) => f,
-        Err(_) => {
-            return tty_unavailable_prompt_decision(assessment, explanation);
-        }
+    let Ok(tty) = OpenOptions::new().read(true).write(true).open("/dev/tty") else {
+        return tty_unavailable_prompt_decision(assessment, explanation);
     };
-    let tty_write = match tty.try_clone() {
-        Ok(f) => f,
-        Err(_) => {
-            return tty_unavailable_prompt_decision(assessment, explanation);
-        }
+    let Ok(tty_write) = tty.try_clone() else {
+        return tty_unavailable_prompt_decision(assessment, explanation);
     };
 
     show_confirmation_with_decision(

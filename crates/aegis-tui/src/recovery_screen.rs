@@ -79,13 +79,11 @@ pub fn show_recovery_override_via_tty(degradation: RecoveryDegradation) -> Recov
         return RecoveryPromptDecision::Deny;
     }
 
-    let tty = match OpenOptions::new().read(true).write(true).open("/dev/tty") {
-        Ok(file) => file,
-        Err(_) => return RecoveryPromptDecision::Deny,
+    let Ok(tty) = OpenOptions::new().read(true).write(true).open("/dev/tty") else {
+        return RecoveryPromptDecision::Deny;
     };
-    let mut output = match tty.try_clone() {
-        Ok(file) => file,
-        Err(_) => return RecoveryPromptDecision::Deny,
+    let Ok(mut output) = tty.try_clone() else {
+        return RecoveryPromptDecision::Deny;
     };
 
     show_recovery_override_with_input(degradation, true, &mut io::BufReader::new(tty), &mut output)

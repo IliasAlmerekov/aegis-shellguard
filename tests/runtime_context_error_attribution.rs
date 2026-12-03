@@ -45,9 +45,8 @@ description = "project entry"
         .unwrap();
     let handle = rt.handle().clone();
 
-    let err = match aegis::runtime::RuntimeContext::new(config, handle) {
-        Ok(_) => panic!("a duplicate pattern id across layers must abort construction"),
-        Err(err) => err,
+    let Err(err) = aegis::runtime::RuntimeContext::new(config, handle) else {
+        panic!("a duplicate pattern id across layers must abort construction");
     };
 
     let message = err.to_string();

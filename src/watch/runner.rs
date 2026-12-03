@@ -159,9 +159,8 @@ async fn process_disabled_frame(line: String) {
         return;
     }
 
-    let cwd = match resolve_frame_cwd(&frame, &id) {
-        Ok(path) => path,
-        Err(()) => return,
+    let Ok(cwd) = resolve_frame_cwd(&frame, &id) else {
+        return;
     };
 
     execute_and_emit(&frame.cmd, &cwd, id).await;

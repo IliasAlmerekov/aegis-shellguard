@@ -94,9 +94,8 @@ pub fn encode_request(request_id: u32, request: &Request) -> Result<Vec<u8>, Enc
 }
 
 pub fn decode_request(buf: &[u8]) -> Result<Option<DecodedFrame<Request>>, DecodeError> {
-    let (request_id, kind, payload, consumed) = match decode_header(buf)? {
-        Some(h) => h,
-        None => return Ok(None),
+    let Some((request_id, kind, payload, consumed)) = decode_header(buf)? else {
+        return Ok(None);
     };
 
     let message = match kind {
@@ -131,9 +130,8 @@ pub fn encode_response(request_id: u32, response: &Response) -> Result<Vec<u8>, 
 }
 
 pub fn decode_response(buf: &[u8]) -> Result<Option<DecodedFrame<Response>>, DecodeError> {
-    let (request_id, kind, payload, consumed) = match decode_header(buf)? {
-        Some(h) => h,
-        None => return Ok(None),
+    let Some((request_id, kind, payload, consumed)) = decode_header(buf)? else {
+        return Ok(None);
     };
 
     let message = match kind {
