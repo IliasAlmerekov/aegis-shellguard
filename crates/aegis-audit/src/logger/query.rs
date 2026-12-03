@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 
@@ -45,10 +46,11 @@ impl AuditLogger {
 
         for entry in entries {
             let base = entry.as_base();
-            out.push_str(&format!(
-                "{:<25} {:<14} {:<7} {}\n",
+            let _ = writeln!(
+                out,
+                "{:<25} {:<14} {:<7} {}",
                 base.timestamp, base.decision, base.risk, base.command
-            ));
+            );
 
             if base.matched_patterns.is_empty() {
                 out.push_str("  matched: none\n");
@@ -68,7 +70,7 @@ impl AuditLogger {
                     })
                     .collect::<Vec<_>>()
                     .join(", ");
-                out.push_str(&format!("  matched: {matched}\n"));
+                let _ = writeln!(out, "  matched: {matched}");
             }
 
             if base.snapshots.is_empty() {
@@ -80,16 +82,16 @@ impl AuditLogger {
                     .map(|snapshot| format!("{}={}", snapshot.plugin, snapshot.snapshot_id))
                     .collect::<Vec<_>>()
                     .join(", ");
-                out.push_str(&format!("  snapshots: {snapshots}\n"));
+                let _ = writeln!(out, "  snapshots: {snapshots}");
             }
 
             if let Some(pattern) = &base.allowlist_pattern {
                 match &base.allowlist_reason {
                     Some(reason) => {
-                        out.push_str(&format!("  allowlisted by: {pattern} ({reason})\n"));
+                        let _ = writeln!(out, "  allowlisted by: {pattern} ({reason})");
                     }
                     None => {
-                        out.push_str(&format!("  allowlisted by: {pattern}\n"));
+                        let _ = writeln!(out, "  allowlisted by: {pattern}");
                     }
                 }
             }
@@ -152,31 +154,33 @@ impl AuditLogger {
 
         let mut out = String::new();
         out.push_str("Audit summary\n");
-        out.push_str(&format!("  total entries: {}\n", summary.total_entries));
+        let _ = writeln!(out, "  total entries: {}", summary.total_entries);
         out.push_str("  decisions:\n");
-        out.push_str(&format!(
-            "    approved={} denied={} auto-approved={} blocked={} pruned={}\n",
+        let _ = writeln!(
+            out,
+            "    approved={} denied={} auto-approved={} blocked={} pruned={}",
             summary.decision_counts.approved,
             summary.decision_counts.denied,
             summary.decision_counts.auto_approved,
             summary.decision_counts.blocked,
             summary.decision_counts.pruned
-        ));
+        );
         out.push_str("  risks:\n");
-        out.push_str(&format!(
-            "    safe={} warn={} danger={} block={}\n",
+        let _ = writeln!(
+            out,
+            "    safe={} warn={} danger={} block={}",
             summary.risk_counts.safe,
             summary.risk_counts.warn,
             summary.risk_counts.danger,
             summary.risk_counts.block
-        ));
+        );
         out.push_str("  Top matched patterns:\n");
 
         if summary.top_patterns.is_empty() {
             out.push_str("    none\n");
         } else {
             for pattern in &summary.top_patterns {
-                out.push_str(&format!("    {} ({})\n", pattern.id, pattern.count));
+                let _ = writeln!(out, "    {} ({})", pattern.id, pattern.count);
             }
         }
 

@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ---
 
 ## [Unreleased]
+- Changed: `clippy::format_push_string` is denied; text built up in a `String` now uses `write!` and `writeln!` instead of `push_str(&format!(..))`. Command behaviour is unchanged (#757).
 - Changed: `clippy::redundant_closure_for_method_calls` is denied; closures that only call a method now name the method path instead. Command behaviour is unchanged (#757).
 - Changed: `clippy::uninlined_format_args` is denied; format strings now name plain identifiers inline instead of passing them as arguments. Command behaviour is unchanged (#757).
 - Changed: `clippy::needless_pass_by_value` is denied; functions that only read an argument now take it by reference, and `AuditLogger::query`, `Scanner::try_new` and `RuntimeContext::append_audit_entry` take `&AuditQuery`, `&PatternSet` and `&AuditWriteOptions`. Command behaviour is unchanged (#757).

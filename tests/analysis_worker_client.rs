@@ -1,6 +1,7 @@
 #![cfg(feature = "language-analysis")]
 #![expect(clippy::expect_used, reason = "test helpers fail loudly")]
 
+use std::fmt::Write as _;
 use std::io;
 use std::pin::Pin;
 use std::process::Stdio;
@@ -98,7 +99,7 @@ async fn worker_analyze_reaps_the_child_so_exit_code_is_available_immediately() 
 fn printf_octal(bytes: &[u8]) -> String {
     let mut s = String::with_capacity(bytes.len() * 4);
     for b in bytes {
-        s.push_str(&format!("\\{b:03o}"));
+        let _ = write!(s, "\\{b:03o}");
     }
     s
 }

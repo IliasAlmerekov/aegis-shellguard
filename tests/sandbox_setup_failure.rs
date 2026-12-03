@@ -8,6 +8,7 @@
 
 mod support;
 
+use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
@@ -26,7 +27,7 @@ fn home_with_allow_write_over_wrapper_limit() -> (TempDir, TempDir) {
     for idx in 0..700 {
         let dir = roots.path().join(format!("{idx:04}_{pad}"));
         fs::create_dir(&dir).unwrap();
-        config.push_str(&format!("  \"{}\",\n", dir.display()));
+        let _ = writeln!(config, "  \"{}\",", dir.display());
     }
     config.push_str("]\n");
     write_global_config(home.path(), &config);

@@ -8,6 +8,7 @@
 
 mod support;
 
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -520,7 +521,7 @@ async fn run_launcher_operand_directories_beyond_max_script_files_do_not_prompt(
     for n in 1..=9 {
         let dir = workspace.path().join(format!("d{n}"));
         std::fs::create_dir(&dir).unwrap();
-        command.push_str(&format!(" {}", dir.display()));
+        let _ = write!(command, " {}", dir.display());
     }
     let baseline = safe_baseline();
 
@@ -561,7 +562,7 @@ async fn run_launcher_operand_candidates_beyond_the_pre_resolution_cap_fail_clos
     for n in 1..=6 {
         let dir = workspace.path().join(format!("d{n}"));
         std::fs::create_dir(&dir).unwrap();
-        command.push_str(&format!(" {}", dir.display()));
+        let _ = write!(command, " {}", dir.display());
     }
     let baseline = safe_baseline();
 
@@ -615,7 +616,7 @@ async fn run_launcher_operand_real_script_files_beyond_max_script_files_still_li
             "#!/usr/bin/env python3\nimport os\nos.remove('victim')\n",
         )
         .unwrap();
-        command.push_str(&format!(" {}", path.display()));
+        let _ = write!(command, " {}", path.display());
     }
     let baseline = safe_baseline();
 
@@ -667,12 +668,12 @@ async fn run_launcher_operand_mix_of_scripts_and_directories_only_budgets_real_s
             format!("#!/usr/bin/env python3\nimport os\nos.remove('victim{n}')\n"),
         )
         .unwrap();
-        command.push_str(&format!(" {}", path.display()));
+        let _ = write!(command, " {}", path.display());
     }
     for n in 1..=8 {
         let dir = workspace.path().join(format!("d{n}"));
         std::fs::create_dir(&dir).unwrap();
-        command.push_str(&format!(" {}", dir.display()));
+        let _ = write!(command, " {}", dir.display());
     }
     let baseline = safe_baseline();
 

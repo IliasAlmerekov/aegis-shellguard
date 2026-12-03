@@ -1,4 +1,5 @@
 use std::env;
+use std::fmt::Write as _;
 
 use aegis::error::AegisError;
 use aegis::toggle;
@@ -545,10 +546,11 @@ pub(crate) fn format_validation_report_text(report: &ValidationReport) -> String
     if !report.errors.is_empty() {
         out.push_str("errors:\n");
         for issue in &report.errors {
-            out.push_str(&format!(
-                "- [{}] {}: {}\n",
+            let _ = writeln!(
+                out,
+                "- [{}] {}: {}",
                 issue.code, issue.location, issue.message
-            ));
+            );
         }
     }
 
@@ -558,10 +560,11 @@ pub(crate) fn format_validation_report_text(report: &ValidationReport) -> String
         }
         out.push_str("warnings:\n");
         for issue in &report.warnings {
-            out.push_str(&format!(
-                "- [{}] {}: {}\n",
+            let _ = writeln!(
+                out,
+                "- [{}] {}: {}",
                 issue.code, issue.location, issue.message
-            ));
+            );
         }
     }
 

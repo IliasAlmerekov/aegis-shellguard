@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::io::{BufRead, IsTerminal};
 use std::path::{Path, PathBuf};
 
@@ -104,15 +105,16 @@ fn summary(candidate: &BoundCommand<'_>, location: &Location) -> String {
     );
     text.push_str("Restores:\n");
     for snapshot in &candidate.bound {
-        text.push_str(&format!("  {} {}\n", snapshot.plugin, snapshot.snapshot_id));
+        let _ = writeln!(text, "  {} {}", snapshot.plugin, snapshot.snapshot_id);
     }
     if !candidate.unbound.is_empty() {
         text.push_str("Skips (not bound to this location):\n");
         for snapshot in &candidate.unbound {
-            text.push_str(&format!(
-                "  {} {}  (aegis rollback {})\n",
+            let _ = writeln!(
+                text,
+                "  {} {}  (aegis rollback {})",
                 snapshot.plugin, snapshot.snapshot_id, snapshot.snapshot_id
-            ));
+            );
         }
     }
     let restored = candidate
@@ -121,7 +123,7 @@ fn summary(candidate: &BoundCommand<'_>, location: &Location) -> String {
         .filter_map(|snapshot| snapshot.restored_at)
         .max();
     if let Some(at) = restored {
-        text.push_str(&format!("Already restored at {at}.\n"));
+        let _ = writeln!(text, "Already restored at {at}.");
     }
     text
 }
@@ -129,7 +131,7 @@ fn summary(candidate: &BoundCommand<'_>, location: &Location) -> String {
 fn listing(candidates: &[BoundCommand<'_>]) -> String {
     let mut text = String::from("Recent commands with Snapshots for this location:\n");
     for (index, candidate) in candidates.iter().take(LIST_LIMIT).enumerate() {
-        text.push_str(&format!("  {}. {}\n", index + 1, describe(candidate)));
+        let _ = writeln!(text, "  {}. {}", index + 1, describe(candidate));
     }
     text
 }
