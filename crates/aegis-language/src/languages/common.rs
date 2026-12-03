@@ -5,8 +5,8 @@ use crate::operation::ByteSpan;
 pub(crate) fn span_for(node: Node) -> ByteSpan {
     let start = node.start_position();
     ByteSpan {
-        line: start.row as u32 + 1,
-        column: start.column as u32 + 1,
+        line: u32::try_from(start.row + 1).unwrap_or(u32::MAX),
+        column: u32::try_from(start.column + 1).unwrap_or(u32::MAX),
         byte_start: node.start_byte(),
         byte_end: node.end_byte(),
     }

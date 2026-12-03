@@ -204,7 +204,7 @@ impl AuditLogger {
 
         loop {
             let read_start = pos.saturating_sub(8192);
-            let read_len = (pos - read_start) as usize;
+            let read_len = usize::try_from(pos - read_start).map_err(std::io::Error::other)?;
             let mut chunk = vec![0; read_len];
             file.seek(SeekFrom::Start(read_start))?;
             file.read_exact(&mut chunk)?;

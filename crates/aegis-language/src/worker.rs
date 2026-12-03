@@ -328,10 +328,9 @@ mod dispatch_tests {
             (SourceLanguage::TypeScript, b"let x: number = 1;"),
             (SourceLanguage::Bash, b"echo hi"),
         ];
-        let requests: Vec<(u32, Request)> = snippets
-            .iter()
-            .enumerate()
-            .map(|(i, (lang, src))| (i as u32, parse_request(*lang, src)))
+        let requests: Vec<(u32, Request)> = (0u32..)
+            .zip(snippets.iter())
+            .map(|(i, (lang, src))| (i, parse_request(*lang, src)))
             .collect();
         let encoded = encode_requests(&requests);
         let reader = std::io::Cursor::new(encoded);

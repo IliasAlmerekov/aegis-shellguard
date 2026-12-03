@@ -179,9 +179,12 @@ fn builtin_manifest_abi_matches_the_live_tree_sitter_runtime() {
         });
         let runtime_abi = lang.tree_sitter_language().abi_version();
         assert_eq!(
-            entry.abi, runtime_abi as u32,
+            entry.abi,
+            u32::try_from(runtime_abi).unwrap(),
             "manifest ABI for `{}` ({}) must match the live grammar ABI ({})",
-            entry.language, entry.abi, runtime_abi,
+            entry.language,
+            entry.abi,
+            runtime_abi,
         );
     }
 }

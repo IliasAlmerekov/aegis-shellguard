@@ -1,14 +1,13 @@
 pub const RELEASE_GRAMMARS: &[&str] = &["python", "javascript", "typescript", "bash"];
 
-#[cfg(feature = "grammars")]
-pub const SUPPORTED_LANGUAGE_ABI: u32 = tree_sitter::LANGUAGE_VERSION as u32;
-#[cfg(not(feature = "grammars"))]
 pub const SUPPORTED_LANGUAGE_ABI: u32 = 15;
+pub const MIN_SUPPORTED_LANGUAGE_ABI: u32 = 13;
 
 #[cfg(feature = "grammars")]
-pub const MIN_SUPPORTED_LANGUAGE_ABI: u32 = tree_sitter::MIN_COMPATIBLE_LANGUAGE_VERSION as u32;
-#[cfg(not(feature = "grammars"))]
-pub const MIN_SUPPORTED_LANGUAGE_ABI: u32 = 13;
+const _: () = assert!(
+    SUPPORTED_LANGUAGE_ABI as usize == tree_sitter::LANGUAGE_VERSION
+        && MIN_SUPPORTED_LANGUAGE_ABI as usize == tree_sitter::MIN_COMPATIBLE_LANGUAGE_VERSION
+);
 
 pub const RELEASE_TARGETS: &[&str] = &[
     "x86_64-unknown-linux-musl",

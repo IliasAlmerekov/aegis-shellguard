@@ -236,6 +236,29 @@ fn read_last_entry_skips_truncated_final_line() {
     assert_eq!(last.as_base().command, "command-1");
 }
 
+#[test]
+fn read_last_entry_reads_a_file_longer_than_one_chunk() {
+    let dir = TempDir::new().unwrap();
+    let logger = AuditLogger::new(dir.path().join("audit.jsonl"));
+    let mut contents = String::new();
+    let mut index = 0;
+    while contents.len() <= 2 * 8192 {
+        contents.push_str(&serde_json::to_string(&entry(index, RiskLevel::Warn)).unwrap());
+        contents.push('\n');
+        index += 1;
+    }
+    contents.push_str(&"x".repeat(9000));
+
+    fs::write(logger.path(), contents).unwrap();
+
+    let last = logger
+        .read_last_entry_from_plain_file(logger.path())
+        .unwrap()
+        .expect("last valid entry before the unparsable tail should be returned");
+
+    assert_eq!(last.as_base().command, format!("command-{}", index - 1));
+}
+
 #[cfg(unix)]
 #[test]
 fn query_rejects_a_symlinked_archive_instead_of_returning_a_partial_view() {

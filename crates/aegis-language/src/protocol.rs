@@ -180,7 +180,9 @@ fn encode_frame(request_id: u32, kind: u8, payload: &[u8]) -> Result<Vec<u8>, En
             max: MAX_FRAME_PAYLOAD,
         });
     }
-    let payload_len = payload.len() as u32;
+    let payload_len = u32::try_from(payload.len()).map_err(|_| EncodeError::FieldOverflow {
+        field: "payload_len",
+    })?;
     let mut out = Vec::with_capacity(HEADER_LEN + payload.len());
     out.extend_from_slice(&MAGIC);
     out.extend_from_slice(&PROTOCOL_VERSION.to_le_bytes());
@@ -212,7 +214,7 @@ fn decode_header(buf: &[u8]) -> Result<Option<DecodedHeader<'_>>, DecodeError> {
     if payload_len as usize > MAX_FRAME_PAYLOAD {
         return Err(DecodeError::Oversized {
             declared: payload_len,
-            max: MAX_FRAME_PAYLOAD as u32,
+            max: u32::try_from(MAX_FRAME_PAYLOAD).unwrap_or(u32::MAX),
         });
     }
     let total = HEADER_LEN + payload_len as usize;

@@ -56,7 +56,7 @@ mod syscalls {
                 CREATE_RULESET_VERSION,
             )
         };
-        if ret < 0 { 0 } else { ret as u32 }
+        u32::try_from(ret).unwrap_or(0)
     }
 
     pub fn create_ruleset(
@@ -77,8 +77,9 @@ mod syscalls {
         if fd < 0 {
             Err(std::io::Error::last_os_error())
         } else {
+            let fd = std::os::unix::io::RawFd::try_from(fd).map_err(std::io::Error::other)?;
             // SAFETY: `create_ruleset` returned a non-negative fd newly owned by this process.
-            Ok(unsafe { std::os::unix::io::OwnedFd::from_raw_fd(fd as std::os::unix::io::RawFd) })
+            Ok(unsafe { std::os::unix::io::OwnedFd::from_raw_fd(fd) })
         }
     }
 

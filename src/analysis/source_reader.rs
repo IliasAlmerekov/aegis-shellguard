@@ -50,7 +50,7 @@ pub async fn read_script_file(
         });
     }
 
-    let mut bytes = Vec::with_capacity(size.min(limit_bytes) as usize + 1);
+    let mut bytes = Vec::with_capacity(usize::try_from(size.saturating_add(1)).unwrap_or(0));
     file.take(limit_bytes + 1)
         .read_to_end(&mut bytes)
         .await
