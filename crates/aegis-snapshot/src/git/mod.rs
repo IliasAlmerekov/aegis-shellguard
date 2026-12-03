@@ -81,7 +81,7 @@ async fn working_tree_is_dirty(cwd: impl AsRef<Path>) -> Result<bool> {
         });
     }
 
-    Ok(!status_out.stdout.iter().all(|b| b.is_ascii_whitespace()))
+    Ok(!status_out.stdout.iter().all(u8::is_ascii_whitespace))
 }
 
 fn build_snapshot_id(cwd: &Path, hash: &str) -> String {

@@ -424,8 +424,8 @@ impl Parser {
             .take_while(|t| !matches!(t.as_str(), ";" | "&&" | "||" | "|"))
             .collect();
 
-        let program = first_cmd.first().map(|s| s.to_string());
-        let argv: Vec<String> = first_cmd.iter().skip(1).map(|s| s.to_string()).collect();
+        let program = first_cmd.first().map(ToString::to_string);
+        let argv: Vec<String> = first_cmd.iter().skip(1).map(ToString::to_string).collect();
 
         let normalized = tokens.join(" ");
 

@@ -17,7 +17,7 @@ impl ProcessStateGuard {
         Self {
             _lock: PROCESS_STATE
                 .lock()
-                .unwrap_or_else(|error| error.into_inner()),
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
             env: Vec::new(),
             cwd: None,
         }

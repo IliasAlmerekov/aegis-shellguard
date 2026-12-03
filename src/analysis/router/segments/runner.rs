@@ -32,9 +32,9 @@ pub(super) fn package_executable_uncertain(prefix: &[&str]) -> bool {
 
 pub(super) fn bare_python_script_route(prefix: &[&str], program: &str) -> Option<RoutedTarget> {
     let runs_python_script =
-        any_runner_prefix(prefix, |runner, rest| runner.runs_bare_python_script(rest));
+        any_runner_prefix(prefix, aegis_parser::Runner::runs_bare_python_script);
     let forces_python_script =
-        any_runner_prefix(prefix, |runner, rest| runner.forces_python_script(rest));
+        any_runner_prefix(prefix, aegis_parser::Runner::forces_python_script);
     (runs_python_script && (program.ends_with(".py") || forces_python_script)).then(|| {
         RoutedTarget::ScriptFile {
             language: SourceLanguage::Python,

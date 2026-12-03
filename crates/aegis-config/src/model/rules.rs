@@ -531,7 +531,7 @@ decision = "block"
     }
 
     fn alts(v: &[&str]) -> PolicyPatternToken {
-        PolicyPatternToken::Alts(v.iter().map(|s| s.to_string()).collect())
+        PolicyPatternToken::Alts(v.iter().map(ToString::to_string).collect())
     }
 
     #[test]

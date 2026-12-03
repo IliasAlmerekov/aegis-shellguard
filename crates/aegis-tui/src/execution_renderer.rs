@@ -107,13 +107,13 @@ impl TestRenderer {
         *self
             .confirmation
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = decision;
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = decision;
     }
 
     pub fn calls(&self) -> Vec<ExecutionRendererCall> {
         self.calls
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
     }
 }
@@ -133,29 +133,29 @@ impl ExecutionRenderer for TestRenderer {
     ) -> PromptDecision {
         self.calls
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .push(ExecutionRendererCall::Confirmation);
         *self
             .confirmation
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     fn show_recovery_override(&self, degradation: RecoveryDegradation) -> RecoveryPromptDecision {
         self.calls
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .push(ExecutionRendererCall::RecoveryOverride(degradation));
         *self
             .recovery
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     fn show_policy_block(&self, _assessment: &Assessment, _explanation: &CommandExplanation) {
         self.calls
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .push(ExecutionRendererCall::PolicyBlock);
     }
 
@@ -167,21 +167,21 @@ impl ExecutionRenderer for TestRenderer {
     ) {
         self.calls
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .push(ExecutionRendererCall::IntrinsicBlock);
     }
 
     fn warn(&self, message: &str) {
         self.calls
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .push(ExecutionRendererCall::Warning(message.to_owned()));
     }
 
     fn report_error(&self, message: &str) {
         self.calls
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .push(ExecutionRendererCall::Error(message.to_owned()));
     }
 }

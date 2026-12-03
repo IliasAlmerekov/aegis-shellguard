@@ -17,7 +17,7 @@ pub(crate) fn set_force_sandbox_unavailable(val: bool) {
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub(crate) fn is_forced_sandbox_unavailable() -> bool {
     #[cfg(test)]
-    return FORCE_SANDBOX_UNAVAILABLE.with(|c| c.get());
+    return FORCE_SANDBOX_UNAVAILABLE.with(std::cell::Cell::get);
     #[cfg(not(test))]
     return false;
 }

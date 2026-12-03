@@ -76,7 +76,7 @@ impl PrefixRule {
     pub(crate) fn validate_examples(&self) -> Result<(), String> {
         for example in self.match_examples {
             let tokens = aegis_parser::split_tokens(example);
-            let token_refs: Vec<&str> = tokens.iter().map(|s| s.as_str()).collect();
+            let token_refs: Vec<&str> = tokens.iter().map(String::as_str).collect();
             if !self.matches_tokens_with(&token_refs, EndOfOptions::Honor) {
                 return Err(format!(
                     "match_example {:?} does not match pattern {:?}",
@@ -86,7 +86,7 @@ impl PrefixRule {
         }
         for example in self.not_match_examples {
             let tokens = aegis_parser::split_tokens(example);
-            let token_refs: Vec<&str> = tokens.iter().map(|s| s.as_str()).collect();
+            let token_refs: Vec<&str> = tokens.iter().map(String::as_str).collect();
             if self.matches_tokens_with(&token_refs, EndOfOptions::Honor) {
                 return Err(format!(
                     "not_match_example {:?} unexpectedly matches pattern {:?}",
