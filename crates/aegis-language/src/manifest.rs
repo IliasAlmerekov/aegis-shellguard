@@ -3,7 +3,6 @@ pub const RELEASE_GRAMMARS: &[&str] = &["python", "javascript", "typescript", "b
 pub const SUPPORTED_LANGUAGE_ABI: u32 = 15;
 pub const MIN_SUPPORTED_LANGUAGE_ABI: u32 = 13;
 
-// Keeps the constants pinned to the tree-sitter runtime.
 #[cfg(feature = "grammars")]
 const _: () = assert!(
     SUPPORTED_LANGUAGE_ABI as usize == tree_sitter::LANGUAGE_VERSION

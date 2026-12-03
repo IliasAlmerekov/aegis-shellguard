@@ -515,6 +515,40 @@ async fn script_resolution_is_inside_total_deadline_and_preserves_original_byte_
 }
 
 #[tokio::test]
+async fn bom_script_match_on_the_first_line_maps_column_back_to_original_bytes() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("bom.py");
+    std::fs::write(&path, b"\xEF\xBB\xBFimport os; os.remove('victim')\n").unwrap();
+    let command = format!("python3 {}", path.display());
+
+    let analyzed = run_with_budget(
+        &command,
+        &safe_baseline(),
+        Some(env!("CARGO_BIN_EXE_aegis")),
+        &[],
+        budget_with_timeout(Duration::from_secs(2)),
+    )
+    .await;
+    let analyzed = match analyzed {
+        Outcome::Analyzed { assessment, .. } => assessment,
+        other @ Outcome::NotStarted { .. } => panic!("BOM script must be analyzed: {other:?}"),
+    };
+    let span = analyzed
+        .matched
+        .iter()
+        .find_map(|matched| match &matched.evidence {
+            MatchEvidence::LanguageRule { provenance, .. } => provenance.span,
+            _ => None,
+        })
+        .expect("language match span");
+    assert_eq!(
+        (span.line, span.column, span.byte_start),
+        (1, 15, 14),
+        "a first-line span must shift its column by the BOM length"
+    );
+}
+
+#[tokio::test]
 async fn run_launcher_operand_directories_beyond_max_script_files_do_not_prompt() {
     let workspace = tempfile::tempdir().unwrap();
     let mut command = String::from("du -sh");
