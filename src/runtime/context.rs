@@ -48,13 +48,18 @@ impl From<&AegisConfig> for RuntimeConfig {
             sandbox,
             language_analysis_aliases: config.language_analysis.trusted_aliases.clone(),
             language_analysis_budget: crate::analysis::OrchestrationBudget {
-                inline_source_limit_bytes: config.language_analysis.inline_source_limit_bytes
-                    as usize,
+                inline_source_limit_bytes: usize::try_from(
+                    config.language_analysis.inline_source_limit_bytes,
+                )
+                .unwrap_or(usize::MAX),
                 script_file_limit_bytes: config.language_analysis.script_file_limit_bytes,
-                max_script_files: config.language_analysis.max_script_files as usize,
-                max_depth: config.language_analysis.max_depth as u32,
-                max_targets: config.language_analysis.max_targets as usize,
-                max_aggregate_bytes: config.language_analysis.max_aggregate_bytes as usize,
+                max_script_files: usize::try_from(config.language_analysis.max_script_files)
+                    .unwrap_or(usize::MAX),
+                max_depth: u32::try_from(config.language_analysis.max_depth).unwrap_or(u32::MAX),
+                max_targets: usize::try_from(config.language_analysis.max_targets)
+                    .unwrap_or(usize::MAX),
+                max_aggregate_bytes: usize::try_from(config.language_analysis.max_aggregate_bytes)
+                    .unwrap_or(usize::MAX),
                 total_timeout: Duration::from_millis(config.language_analysis.timeout_ms),
             },
         }

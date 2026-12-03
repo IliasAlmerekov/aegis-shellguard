@@ -413,7 +413,8 @@ fn map_target_result(
                         span.byte_start += target.source_byte_offset;
                         span.byte_end += target.source_byte_offset;
                         if span.line == 1 {
-                            span.column += target.source_byte_offset as u32;
+                            span.column +=
+                                u32::try_from(target.source_byte_offset).unwrap_or(u32::MAX);
                         }
                     }
                 }

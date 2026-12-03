@@ -46,7 +46,9 @@ fn decode_bytes(encoded: &str, label: &str) -> Result<Vec<u8>> {
             let high = (pair[0] as char).to_digit(16);
             let low = (pair[1] as char).to_digit(16);
             match (high, low) {
-                (Some(high), Some(low)) => Ok((high * 16 + low) as u8),
+                (Some(high), Some(low)) => {
+                    u8::try_from(high * 16 + low).map_err(|_| malformed_encoding(label, encoded))
+                }
                 _ => Err(malformed_encoding(label, encoded)),
             }
         })
