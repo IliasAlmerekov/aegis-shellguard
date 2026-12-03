@@ -167,9 +167,8 @@ async fn watch_mode_safe_command_emits_result_frame() {
     let result = read_bounded_line(&mut reader, MAX_FRAME_BYTES)
         .await
         .unwrap();
-    let line = match result {
-        ReadLineResult::Line(l) => l,
-        _ => panic!("expected Line"),
+    let ReadLineResult::Line(line) = result else {
+        panic!("expected Line");
     };
 
     let frame: InputFrame = serde_json::from_str(&line).unwrap();

@@ -119,9 +119,8 @@ fn close_paren(
     if !finish_command(text, word, idx) {
         return None;
     }
-    let saved = match nests.pop() {
-        Some((Nest::Command | Nest::Paren, saved)) => saved,
-        _ => return None,
+    let Some((Nest::Command | Nest::Paren, saved)) = nests.pop() else {
+        return None;
     };
     *word = CommandWord::Checked;
     Some(saved)

@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ---
 
 ## [Unreleased]
+- Changed: `clippy::manual_let_else` is denied; `match`/`if let` blocks that only bind a value or return early now use `let ... else`. Command behaviour is unchanged (#757).
 - Fixed: `git reset --hard` (`GIT-001`), `git clean -f` (`GIT-002`) and `git checkout -- .` (`GIT-007`) are now classified as `Danger` instead of `Warn`, so Aegis requests a pre-execution git Snapshot and `aegis rollback --last` restores discarded work (#751).
 - Changed: `clippy::cast_possible_truncation` is denied; narrowing `as` casts now use `try_from` with a fallback that no real input reaches, and the language ABI constants are pinned to the tree-sitter runtime by a compile-time check. Command behaviour is unchanged (#757).
 - Changed: `clippy::map_unwrap_or` is denied; `.map(f).unwrap_or(d)` and `.map(f).unwrap_or_else(g)` chains now use `map_or`, `map_or_else`, `is_some_and` or `is_none_or`. Command behaviour is unchanged (#757).

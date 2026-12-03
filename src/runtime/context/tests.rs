@@ -78,9 +78,8 @@ fn invalid_custom_scanner_aborts_runtime_context_construction() {
         justification: None,
     }];
 
-    let err = match RuntimeContext::new(config, test_handle()) {
-        Ok(_) => panic!("invalid custom patterns must abort runtime context construction"),
-        Err(err) => err,
+    let Err(err) = RuntimeContext::new(config, test_handle()) else {
+        panic!("invalid custom patterns must abort runtime context construction");
     };
     assert!(err.to_string().contains("duplicate pattern id"));
     assert!(
@@ -210,9 +209,8 @@ fn runtime_context_rejects_expired_allowlist_rules() {
         reason: "expired teardown".to_string(),
     }];
 
-    let err = match RuntimeContext::new(config, test_handle()) {
-        Ok(_) => panic!("expired allowlist rules must be rejected before runtime setup"),
-        Err(err) => err,
+    let Err(err) = RuntimeContext::new(config, test_handle()) else {
+        panic!("expired allowlist rules must be rejected before runtime setup");
     };
 
     assert!(err.to_string().contains("expired"));
@@ -231,9 +229,8 @@ fn runtime_context_rejects_unscoped_allowlist_rules() {
         reason: "too broad".to_string(),
     }];
 
-    let err = match RuntimeContext::new(config, test_handle()) {
-        Ok(_) => panic!("runtime context must reject unscoped allowlist rules"),
-        Err(err) => err,
+    let Err(err) = RuntimeContext::new(config, test_handle()) else {
+        panic!("runtime context must reject unscoped allowlist rules");
     };
     assert!(err.to_string().contains("must declare cwd or user scope"));
 }

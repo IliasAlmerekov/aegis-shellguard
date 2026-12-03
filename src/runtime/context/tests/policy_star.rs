@@ -8,13 +8,12 @@ fn policy_star_is_a_config_error_pointing_at_rules() {
     let policy_path = aegis_dir.join("policy.star");
     fs::write(&policy_path, "").unwrap();
 
-    let err = match RuntimeContext::new_with_policy_path(
+    let Err(err) = RuntimeContext::new_with_policy_path(
         AegisConfig::default(),
         test_handle(),
         Some(&policy_path),
-    ) {
-        Ok(_) => panic!("an existing policy.star must fail closed"),
-        Err(err) => err,
+    ) else {
+        panic!("an existing policy.star must fail closed");
     };
 
     assert_eq!(
@@ -33,13 +32,12 @@ fn policy_star_outside_a_dot_aegis_dir_is_still_a_config_error() {
     let policy_path = dir.path().join("policy.star");
     fs::write(&policy_path, "").unwrap();
 
-    let err = match RuntimeContext::new_with_policy_path(
+    let Err(err) = RuntimeContext::new_with_policy_path(
         AegisConfig::default(),
         test_handle(),
         Some(&policy_path),
-    ) {
-        Ok(_) => panic!("an existing policy.star must fail closed"),
-        Err(err) => err,
+    ) else {
+        panic!("an existing policy.star must fail closed");
     };
 
     assert!(matches!(err, AegisError::Config(_)));
