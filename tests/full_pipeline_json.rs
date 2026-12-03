@@ -646,7 +646,7 @@ fn tilde_launcher_operand_with_interpreter_shebang_prompts_but_missing_or_plain_
 }
 
 #[test]
-fn json_output_git_dash_capital_c_reset_hard_warns() {
+fn json_output_git_dash_capital_c_reset_hard_is_danger() {
     let home = TempDir::new().unwrap();
 
     let output = base_command(home.path())
@@ -658,7 +658,7 @@ fn json_output_git_dash_capital_c_reset_hard_warns() {
     assert!(output.stderr.is_empty());
 
     let json: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(json["risk"], "warn");
+    assert_eq!(json["risk"], "danger");
     assert_eq!(json["decision"], "prompt");
     assert!(
         json["matched_patterns"]

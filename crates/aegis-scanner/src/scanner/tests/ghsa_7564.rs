@@ -9,13 +9,13 @@ fn ids(assessment: &Assessment) -> Vec<&str> {
 }
 
 #[test]
-fn assess_dash_capital_c_reset_hard_warns_via_git001() {
-    assert_assessment_matches_pattern("git -C . reset --hard HEAD~1", RiskLevel::Warn, "GIT-001");
+fn assess_dash_capital_c_reset_hard_is_danger_via_git001() {
+    assert_assessment_matches_pattern("git -C . reset --hard HEAD~1", RiskLevel::Danger, "GIT-001");
 }
 
 #[test]
-fn assess_dash_capital_c_clean_force_warns_via_git002() {
-    assert_assessment_matches_pattern("git -C . clean -fd .", RiskLevel::Warn, "GIT-002");
+fn assess_dash_capital_c_clean_force_is_danger_via_git002() {
+    assert_assessment_matches_pattern("git -C . clean -fd .", RiskLevel::Danger, "GIT-002");
 }
 
 #[test]
@@ -47,8 +47,8 @@ fn assess_dash_capital_c_branch_dash_capital_d_warns_via_git006() {
 }
 
 #[test]
-fn assess_dash_capital_c_checkout_dashdash_dot_warns_via_git007() {
-    assert_assessment_matches_pattern("git -C . checkout -- .", RiskLevel::Warn, "GIT-007");
+fn assess_dash_capital_c_checkout_dashdash_dot_is_danger_via_git007() {
+    assert_assessment_matches_pattern("git -C . checkout -- .", RiskLevel::Danger, "GIT-007");
 }
 
 #[test]
@@ -66,55 +66,59 @@ fn assess_dash_capital_c_push_delete_warns_via_git009() {
 }
 
 #[test]
-fn assess_dash_c_config_value_reset_hard_warns_via_git001() {
-    assert_assessment_matches_pattern("git -c k=v reset --hard", RiskLevel::Warn, "GIT-001");
+fn assess_dash_c_config_value_reset_hard_is_danger_via_git001() {
+    assert_assessment_matches_pattern("git -c k=v reset --hard", RiskLevel::Danger, "GIT-001");
 }
 
 #[test]
-fn assess_git_dir_glued_value_reset_hard_warns_via_git001() {
+fn assess_git_dir_glued_value_reset_hard_is_danger_via_git001() {
     assert_assessment_matches_pattern(
         "git --git-dir=.git reset --hard",
-        RiskLevel::Warn,
+        RiskLevel::Danger,
         "GIT-001",
     );
 }
 
 #[test]
-fn assess_git_dir_separate_value_reset_hard_warns_via_git001() {
+fn assess_git_dir_separate_value_reset_hard_is_danger_via_git001() {
     assert_assessment_matches_pattern(
         "git --git-dir .git reset --hard",
-        RiskLevel::Warn,
+        RiskLevel::Danger,
         "GIT-001",
     );
 }
 
 #[test]
-fn assess_work_tree_reset_hard_warns_via_git001() {
-    assert_assessment_matches_pattern("git --work-tree x reset --hard", RiskLevel::Warn, "GIT-001");
+fn assess_work_tree_reset_hard_is_danger_via_git001() {
+    assert_assessment_matches_pattern(
+        "git --work-tree x reset --hard",
+        RiskLevel::Danger,
+        "GIT-001",
+    );
 }
 
 #[test]
-fn assess_no_pager_reset_hard_warns_via_git001() {
-    assert_assessment_matches_pattern("git --no-pager reset --hard", RiskLevel::Warn, "GIT-001");
+fn assess_no_pager_reset_hard_is_danger_via_git001() {
+    assert_assessment_matches_pattern("git --no-pager reset --hard", RiskLevel::Danger, "GIT-001");
 }
 
 #[test]
-fn assess_dash_capital_p_reset_hard_warns_via_git001() {
-    assert_assessment_matches_pattern("git -P reset --hard", RiskLevel::Warn, "GIT-001");
+fn assess_dash_capital_p_reset_hard_is_danger_via_git001() {
+    assert_assessment_matches_pattern("git -P reset --hard", RiskLevel::Danger, "GIT-001");
 }
 
 #[test]
-fn assess_chain_of_several_options_reset_hard_warns_via_git001() {
+fn assess_chain_of_several_options_reset_hard_is_danger_via_git001() {
     assert_assessment_matches_pattern(
         "git -C . -c x=y --no-pager reset --hard",
-        RiskLevel::Warn,
+        RiskLevel::Danger,
         "GIT-001",
     );
 }
 
 #[test]
-fn assess_sudo_dash_capital_c_reset_hard_warns_via_git001() {
-    assert_assessment_matches_pattern("sudo git -C . reset --hard", RiskLevel::Warn, "GIT-001");
+fn assess_sudo_dash_capital_c_reset_hard_is_danger_via_git001() {
+    assert_assessment_matches_pattern("sudo git -C . reset --hard", RiskLevel::Danger, "GIT-001");
 }
 
 #[test]
@@ -127,13 +131,13 @@ fn assess_dash_capital_c_repo_push_delete_warns_via_git009() {
 }
 
 #[test]
-fn assess_unlisted_option_immediately_before_subcommand_warns_via_git001() {
-    assert_assessment_matches_pattern("git --newopt reset --hard", RiskLevel::Warn, "GIT-001");
+fn assess_unlisted_option_immediately_before_subcommand_is_danger_via_git001() {
+    assert_assessment_matches_pattern("git --newopt reset --hard", RiskLevel::Danger, "GIT-001");
 }
 
 #[test]
-fn assess_unlisted_option_with_one_operand_before_subcommand_warns_via_git001() {
-    assert_assessment_matches_pattern("git --newopt x reset --hard", RiskLevel::Warn, "GIT-001");
+fn assess_unlisted_option_with_one_operand_before_subcommand_is_danger_via_git001() {
+    assert_assessment_matches_pattern("git --newopt x reset --hard", RiskLevel::Danger, "GIT-001");
 }
 
 #[test]
@@ -217,8 +221,8 @@ fn assess_dash_capital_c_push_dry_run_delete_stays_safe() {
 }
 
 #[test]
-fn assess_help_reset_hard_warns_via_git001() {
-    assert_assessment_matches_pattern("git --help reset --hard", RiskLevel::Warn, "GIT-001");
+fn assess_help_reset_hard_is_danger_via_git001() {
+    assert_assessment_matches_pattern("git --help reset --hard", RiskLevel::Danger, "GIT-001");
 }
 
 fn alternating_unlisted_option_command(pairs: usize) -> String {
@@ -233,13 +237,13 @@ fn alternating_unlisted_option_command(pairs: usize) -> String {
 }
 
 #[test]
-fn assess_at_the_candidate_cap_still_scans_and_warns_via_git001() {
+fn assess_at_the_candidate_cap_still_scans_and_is_danger_via_git001() {
     let cmd = alternating_unlisted_option_command(15);
     let assessment = scanner().assess(&cmd);
 
     assert_eq!(
         assessment.risk,
-        RiskLevel::Warn,
+        RiskLevel::Danger,
         "{cmd}: got {:?}",
         ids(&assessment)
     );

@@ -278,11 +278,11 @@ fn assess_token_prefix_rules_through_absolute_paths_and_launchers() {
     let cases = [
         (
             "/usr/bin/git reset --hard HEAD~1",
-            RiskLevel::Warn,
+            RiskLevel::Danger,
             "GIT-001",
         ),
-        ("rtk git clean -fd src/", RiskLevel::Warn, "GIT-002"),
-        ("rtk proxy git clean -fd src/", RiskLevel::Warn, "GIT-002"),
+        ("rtk git clean -fd src/", RiskLevel::Danger, "GIT-002"),
+        ("rtk proxy git clean -fd src/", RiskLevel::Danger, "GIT-002"),
         ("sudo git stash clear", RiskLevel::Warn, "GIT-008"),
         (
             "env FOO=bar git branch -D stale",
@@ -291,7 +291,7 @@ fn assess_token_prefix_rules_through_absolute_paths_and_launchers() {
         ),
         (
             "CARGO_TARGET_DIR=/tmp/aegis git reset --hard HEAD~1",
-            RiskLevel::Warn,
+            RiskLevel::Danger,
             "GIT-001",
         ),
         ("sudo /bin/kill -9 1", RiskLevel::Block, "PS-001"),
@@ -314,7 +314,7 @@ fn assess_token_prefix_rules_through_absolute_paths_and_launchers() {
         ),
         (
             "timeout -s KILL 5s git reset --hard HEAD~1",
-            RiskLevel::Warn,
+            RiskLevel::Danger,
             "GIT-001",
         ),
         (
@@ -324,18 +324,22 @@ fn assess_token_prefix_rules_through_absolute_paths_and_launchers() {
         ),
         (
             "sudo FOO=bar git reset --hard HEAD~1",
-            RiskLevel::Warn,
+            RiskLevel::Danger,
             "GIT-001",
         ),
         (
             "sudo --new-opt val git reset --hard HEAD~1",
-            RiskLevel::Warn,
+            RiskLevel::Danger,
             "GIT-001",
         ),
-        ("env -X git reset --hard HEAD~1", RiskLevel::Warn, "GIT-001"),
+        (
+            "env -X git reset --hard HEAD~1",
+            RiskLevel::Danger,
+            "GIT-001",
+        ),
         (
             "sudo -n -u postgres git reset --hard HEAD~1",
-            RiskLevel::Warn,
+            RiskLevel::Danger,
             "GIT-001",
         ),
     ];

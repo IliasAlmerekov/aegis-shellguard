@@ -35,8 +35,6 @@ fn assess_risk_levels_warn() {
         ("truncate -s 0 data.log", RiskLevel::Warn),
         ("chmod 775 /var/www/html", RiskLevel::Warn),
         ("chown -R www-data:www-data /var/www", RiskLevel::Warn),
-        ("git reset --hard HEAD~1", RiskLevel::Warn),
-        ("git clean -fd src/", RiskLevel::Warn),
         ("git push origin main --force", RiskLevel::Warn),
         (
             "git push origin feature --force-with-lease",
@@ -44,7 +42,6 @@ fn assess_risk_levels_warn() {
         ),
         ("git rebase -i HEAD~3", RiskLevel::Warn),
         ("git branch -D feature/old-experiment", RiskLevel::Warn),
-        ("git checkout -- .", RiskLevel::Warn),
         ("git stash drop stash@{0}", RiskLevel::Warn),
         ("git stash clear", RiskLevel::Warn),
         ("ALTER TABLE users DROP COLUMN avatar;", RiskLevel::Warn),
@@ -73,6 +70,9 @@ fn assess_risk_levels_danger() {
         ("shred -uzn 3 secrets.key", RiskLevel::Danger),
         ("mv /etc/hosts /tmp/hosts.bak", RiskLevel::Danger),
         ("chmod -R 755 /usr", RiskLevel::Danger),
+        ("git reset --hard HEAD~1", RiskLevel::Danger),
+        ("git clean -fd src/", RiskLevel::Danger),
+        ("git checkout -- .", RiskLevel::Danger),
         (
             "git filter-branch --tree-filter 'rm -f secret.txt' HEAD",
             RiskLevel::Danger,
