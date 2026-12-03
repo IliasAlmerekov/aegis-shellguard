@@ -11,3 +11,22 @@ fn git_commands_that_discard_uncommitted_work_are_danger() {
         assert_assessment_matches_pattern(cmd, RiskLevel::Danger, id);
     }
 }
+
+#[test]
+fn git_non_discard_and_out_of_scope_commands_keep_lower_risk() {
+    let s = scanner();
+    for cmd in [
+        "git reset --soft HEAD~1",
+        "git clean -n",
+        "git checkout -- file.rs",
+    ] {
+        let assessment = s.assess(cmd);
+        assert_eq!(
+            assessment.risk,
+            RiskLevel::Safe,
+            "command {cmd:?}: got {:?}, expected Safe",
+            assessment.risk
+        );
+    }
+    assert_assessment_matches_pattern("git push --force", RiskLevel::Warn, "GIT-003");
+}
