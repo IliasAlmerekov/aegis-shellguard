@@ -44,11 +44,10 @@ fn append_raw_pruned_entry(home: &Path, snapshot_id: &str) {
 
     let log = home.join(".aegis").join("audit.jsonl");
     fs::create_dir_all(log.parent().unwrap()).unwrap();
-    let command = format!("aegis prune {}", snapshot_id);
+    let command = format!("aegis prune {snapshot_id}");
     let escaped_command = serde_json::to_string(&command).unwrap();
     let line = format!(
-        "{{\"timestamp\":\"2026-01-02T00:00:00Z\",\"sequence\":2,\"command\":{},\"risk\":\"Safe\",\"matched_patterns\":[],\"pattern_ids\":[],\"decision\":\"Pruned\",\"snapshots\":[],\"sandbox_status\":\"not_configured\"}}\n",
-        escaped_command
+        "{{\"timestamp\":\"2026-01-02T00:00:00Z\",\"sequence\":2,\"command\":{escaped_command},\"risk\":\"Safe\",\"matched_patterns\":[],\"pattern_ids\":[],\"decision\":\"Pruned\",\"snapshots\":[],\"sandbox_status\":\"not_configured\"}}\n"
     );
     let mut file = OpenOptions::new()
         .create(true)

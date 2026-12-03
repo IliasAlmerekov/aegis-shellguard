@@ -335,8 +335,7 @@ fn project_audit_integrity_mode_chainsha256_tightens_from_off_honored_no_warning
         !warnings
             .iter()
             .any(|w| w.field == "audit.integrity_mode"),
-        "tightening must NOT warn; got warnings = {:?}",
-        warnings
+        "tightening must NOT warn; got warnings = {warnings:?}"
     );
 }
 
@@ -368,8 +367,7 @@ fn project_audit_integrity_mode_chainsha256_equal_no_warning() {
         !warnings
             .iter()
             .any(|w| w.field == "audit.integrity_mode"),
-        "equal value must NOT warn; got warnings = {:?}",
-        warnings
+        "equal value must NOT warn; got warnings = {warnings:?}"
     );
 }
 
@@ -401,8 +399,7 @@ fn global_audit_integrity_mode_off_last_wins_no_warning() {
         !warnings
             .iter()
             .any(|w| w.field == "audit.integrity_mode"),
-        "global layer must NOT trigger a project ratchet warning; got warnings = {:?}",
-        warnings
+        "global layer must NOT trigger a project ratchet warning; got warnings = {warnings:?}"
     );
 }
 
@@ -438,8 +435,7 @@ fn project_audit_integrity_mode_off_equal_to_off_base_no_warning() {
         !warnings
             .iter()
             .any(|w| w.field == "audit.integrity_mode"),
-        "equal Off must NOT warn; got warnings = {:?}",
-        warnings
+        "equal Off must NOT warn; got warnings = {warnings:?}"
     );
 }
 

@@ -86,8 +86,7 @@ fn compile_fields(fields: &RuleFields<'_>) -> Result<CompiledRule> {
     let regex =
         aegis_scanner::compile_untrusted_regex(&glob_to_regex(pattern)).map_err(|error| {
             ConfigError::Config(format!(
-                "invalid {rule_type} rule pattern {:?}: {error}",
-                pattern
+                "invalid {rule_type} rule pattern {pattern:?}: {error}"
             ))
         })?;
 

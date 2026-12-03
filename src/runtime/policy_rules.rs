@@ -234,14 +234,12 @@ mod tests {
             decision.decision,
             PolicyAction::Prompt,
             "a dropped project Allow must leave a Danger command prompting under Protect; \
-             got decision = {:?}",
-            decision,
+             got decision = {decision:?}",
         );
         assert_ne!(
             decision.decision,
             PolicyAction::AutoApprove,
-            "project [[rules]] Allow must NOT auto-approve a Danger command; got decision = {:?}",
-            decision,
+            "project [[rules]] Allow must NOT auto-approve a Danger command; got decision = {decision:?}",
         );
         assert_eq!(decision.rationale, PolicyRationale::RequiresConfirmation);
     }
@@ -274,8 +272,7 @@ mod tests {
             evaluate_policy_rules(&config.rules, "terraform destroy -target=module.prod.api");
         assert!(
             rules_result.matched,
-            "global [[rules]] Allow must still match; got {:?}",
-            rules_result,
+            "global [[rules]] Allow must still match; got {rules_result:?}",
         );
         assert_eq!(rules_result.decision, Some(PolicyRuleDecision::Allow));
 
@@ -301,8 +298,7 @@ mod tests {
         assert_eq!(
             decision.decision,
             PolicyAction::AutoApprove,
-            "global [[rules]] Allow must still auto-approve; got decision = {:?}",
-            decision,
+            "global [[rules]] Allow must still auto-approve; got decision = {decision:?}",
         );
         assert_eq!(decision.rationale, PolicyRationale::PolicyRulesOverride);
     }

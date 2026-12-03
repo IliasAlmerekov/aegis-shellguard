@@ -231,10 +231,7 @@ pub(super) fn verify_integrity_entries(entries: &[AuditEntry]) -> AuditIntegrity
             status: AuditIntegrityStatus::Verified,
             checked_entries: entries.len(),
             chained_entries,
-            message: format!(
-                "audit integrity verified: {} chained entries checked",
-                chained_entries
-            ),
+            message: format!("audit integrity verified: {chained_entries} chained entries checked"),
         }
     }
 }

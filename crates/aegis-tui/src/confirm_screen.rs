@@ -115,7 +115,7 @@ fn print_matched_rule<W: Write>(
         let _ = queue!(
             out,
             SetForegroundColor(Color::DarkGrey),
-            Print(format!("\n         {}", justification)),
+            Print(format!("\n         {justification}")),
             ResetColor,
         );
     }

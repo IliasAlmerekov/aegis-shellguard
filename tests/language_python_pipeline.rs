@@ -83,25 +83,21 @@ fn every_operation_kind_maps_one_for_one() {
         let mapped = map_operation(&lang_op).expect("every known kind maps to Some");
         assert_eq!(
             mapped.kind, expected,
-            "OperationKind {:?} must map one-for-one",
-            lang_kind,
+            "OperationKind {lang_kind:?} must map one-for-one",
         );
         assert!(
             mapped.modifiers.recursive,
-            "{:?}: recursive preserved",
-            lang_kind
+            "{lang_kind:?}: recursive preserved"
         );
-        assert!(mapped.modifiers.forced, "{:?}: forced preserved", lang_kind);
+        assert!(mapped.modifiers.forced, "{lang_kind:?}: forced preserved");
         assert!(
             mapped.modifiers.destructive_mode,
-            "{:?}: destructive_mode preserved",
-            lang_kind,
+            "{lang_kind:?}: destructive_mode preserved",
         );
         assert_eq!(
             mapped.certainty,
             TypesCert::Known,
-            "{:?}: certainty preserved",
-            lang_kind,
+            "{lang_kind:?}: certainty preserved",
         );
     }
 }

@@ -52,7 +52,7 @@ pub(super) fn render_block<W: Write>(
                 let _ = queue!(
                     out,
                     SetForegroundColor(Color::DarkGrey),
-                    Print(format!("         {}\n", justification)),
+                    Print(format!("         {justification}\n")),
                     ResetColor,
                 );
             }

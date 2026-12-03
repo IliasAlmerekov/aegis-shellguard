@@ -28,18 +28,14 @@ fn seed_snapshot_record(home: &Path, snapshot_id: &str, timestamp: &str) {
     let log = home.join(".aegis").join("audit.jsonl");
     fs::create_dir_all(log.parent().unwrap()).unwrap();
     let line = format!(
-        "{{\"timestamp\":\"{}\",\"sequence\":1,\"command\":\"rm -rf src\",\"risk\":\"Danger\",\"matched_patterns\":[],\"pattern_ids\":[],\"decision\":\"Approved\",\"snapshots\":[]}}\n",
-        timestamp
+        "{{\"timestamp\":\"{timestamp}\",\"sequence\":1,\"command\":\"rm -rf src\",\"risk\":\"Danger\",\"matched_patterns\":[],\"pattern_ids\":[],\"decision\":\"Approved\",\"snapshots\":[]}}\n"
     );
 
     let snapshots = format!(
         "{{\"plugin\":\"git\",\"snapshot_id\":\"{}\"}}",
         snapshot_id.replace('\t', "\\t")
     );
-    let line = line.replace(
-        "\"snapshots\":[]",
-        &format!("\"snapshots\":[{}]", snapshots),
-    );
+    let line = line.replace("\"snapshots\":[]", &format!("\"snapshots\":[{snapshots}]"));
 
     use std::fs::OpenOptions;
     use std::io::Write;
@@ -101,15 +97,13 @@ fn test_git_prune_retention_deletes_outside_window() {
         !remaining
             .iter()
             .any(|ref_name| ref_name.contains("old-file")),
-        "old stash must be pruned: {:?}",
-        remaining
+        "old stash must be pruned: {remaining:?}"
     );
     assert!(
         remaining
             .iter()
             .any(|ref_name| ref_name.contains("new-file")),
-        "new stash must be kept: {:?}",
-        remaining
+        "new stash must be kept: {remaining:?}"
     );
 
     let decision = last_audit_decision(home.path());

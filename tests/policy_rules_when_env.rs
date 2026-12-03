@@ -176,15 +176,13 @@ fn project_rules_prompt_with_when_then_allow_does_not_autoapprove_danger_under_p
             decision.decision,
             PolicyAction::Prompt,
             "a dropped project prompt+when.then=allow must leave a Danger command prompting \
-         under Protect; got decision = {:?}",
-            decision,
+         under Protect; got decision = {decision:?}",
         );
         assert_ne!(
             decision.decision,
             PolicyAction::AutoApprove,
             "project [[rules]] prompt+when.then=allow must NOT auto-approve a Danger command; \
-         got decision = {:?}",
-            decision,
+         got decision = {decision:?}",
         );
     }
 }

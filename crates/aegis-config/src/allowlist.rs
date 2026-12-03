@@ -571,8 +571,7 @@ mod tests {
         assert!(
             err.to_string()
                 .contains("blocklist rule must declare cwd or user scope"),
-            "error must say 'blocklist rule', not 'allowlist rule': {}",
-            err
+            "error must say 'blocklist rule', not 'allowlist rule': {err}"
         );
     }
 
