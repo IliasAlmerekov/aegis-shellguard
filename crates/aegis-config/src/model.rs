@@ -13,14 +13,14 @@ pub(crate) fn validate_custom_patterns(patterns: &[UserPattern]) -> Result<()> {
     }
     let converted: Vec<aegis_types::Pattern> = patterns.iter().cloned().map(Into::into).collect();
     aegis_scanner::PatternSet::from_sources(&converted)
-        .and_then(aegis_scanner::Scanner::try_new)
+        .and_then(|patterns| aegis_scanner::Scanner::try_new(&patterns))
         .map(|_| ())
         .map_err(|err| ConfigError::Config(err.to_string()))
 }
 
 pub(crate) fn validate_builtin_scanner() -> Result<()> {
     aegis_scanner::PatternSet::from_sources(&[])
-        .and_then(aegis_scanner::Scanner::try_new)
+        .and_then(|patterns| aegis_scanner::Scanner::try_new(&patterns))
         .map(|_| ())
         .map_err(|err| ConfigError::Config(err.to_string()))
 }

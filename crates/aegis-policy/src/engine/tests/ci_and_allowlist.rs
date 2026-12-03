@@ -8,7 +8,7 @@ fn ci_policy_block_blocks_non_safe_risks_and_spares_safe_in_ci() {
         (RiskLevel::Block, PolicyAction::Block),
         (RiskLevel::Safe, PolicyAction::AutoApprove),
     ] {
-        let action = evaluate(EvalInput {
+        let action = evaluate(&EvalInput {
             risk,
             mode: Mode::Protect,
             ci_detected: true,
@@ -31,7 +31,7 @@ fn safe_command_autoapproves_regardless_of_ci_state_or_policy() {
         (false, CiPolicy::Allow),
         (false, CiPolicy::Block),
     ] {
-        let action = evaluate(EvalInput {
+        let action = evaluate(&EvalInput {
             risk: RiskLevel::Safe,
             mode: Mode::Protect,
             ci_detected,
@@ -53,7 +53,7 @@ fn strict_allowlisted_warn_follows_override_level() {
         (AllowlistOverrideLevel::Warn, PolicyAction::AutoApprove),
         (AllowlistOverrideLevel::Never, PolicyAction::Block),
     ] {
-        let action = evaluate(EvalInput {
+        let action = evaluate(&EvalInput {
             risk: RiskLevel::Warn,
             mode: Mode::Strict,
             ci_detected: false,

@@ -40,19 +40,19 @@ impl RatchetSink {
 
     pub(crate) fn merge_prune(
         &mut self,
-        base: PruneConfig,
-        overlay: PartialPruneConfig,
+        base: &PruneConfig,
+        overlay: &PartialPruneConfig,
     ) -> PruneConfig {
         let PruneConfig {
             enabled: base_enabled,
             max_count_per_provider: base_max_count_per_provider,
             max_age_days: base_max_age_days,
-        } = base;
+        } = *base;
         let PartialPruneConfig {
             enabled: req_enabled,
             max_count_per_provider: req_max_count_per_provider,
             max_age_days: req_max_age_days,
-        } = overlay;
+        } = *overlay;
 
         PruneConfig {
             enabled: self.tighten(

@@ -147,7 +147,7 @@ async fn analyzed_script_source_is_absent_from_every_public_output_surface() {
     let cwd = TempDir::new().expect("temporary command cwd");
     let command = write_analyzed_script(cwd.path());
 
-    let scanner = Scanner::try_new(PatternSet::load().expect("built-ins load"))
+    let scanner = Scanner::try_new(&PatternSet::load().expect("built-ins load"))
         .expect("built-in scanner compiles");
     assert_assessment_surface(&scanner, cwd.path(), &command).await;
 

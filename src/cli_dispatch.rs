@@ -39,7 +39,7 @@ pub(crate) fn run_cli(cli: Cli, runtime: &tokio::runtime::Runtime, handle: Handl
             let prepared = prepare_planner(verbosity.is_verbose(), handle);
             runtime.block_on(aegis::watch::run(&prepared, in_ci))
         }
-        Some(Commands::Audit(args)) => cli_commands::handle_audit_command(args),
+        Some(Commands::Audit(args)) => cli_commands::handle_audit_command(&args),
         Some(Commands::On) => cli_commands::handle_toggle_on_command(),
         Some(Commands::Off) => cli_commands::handle_toggle_off_command(),
         Some(Commands::Status) => cli_commands::handle_toggle_status_command(),
@@ -57,7 +57,7 @@ pub(crate) fn run_cli(cli: Cli, runtime: &tokio::runtime::Runtime, handle: Handl
                     &cmd,
                     output,
                     verbosity,
-                    handle,
+                    &handle,
                     &ShellLaunchOptions::default(),
                 )
             } else {

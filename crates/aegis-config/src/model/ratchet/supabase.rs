@@ -18,7 +18,7 @@ fn target_protected(
 impl RatchetSink {
     pub(crate) fn custom_supabase_snapshot(
         &mut self,
-        base: SupabaseSnapshotConfig,
+        base: &SupabaseSnapshotConfig,
         overlay: PartialSupabaseSnapshotConfig,
         base_snapshot_policy: SnapshotPolicy,
         base_auto_snapshot: bool,
@@ -26,7 +26,7 @@ impl RatchetSink {
         let provider_enabled_in_base = provider_enabled(base_snapshot_policy, base_auto_snapshot);
         let layer = self.layer();
         self.touch("supabase_snapshot");
-        let protected = target_protected(&base, layer, provider_enabled_in_base);
+        let protected = target_protected(base, layer, provider_enabled_in_base);
         let PartialSupabaseSnapshotConfig {
             project_ref: req_project_ref,
             require_config_target_match_on_rollback: req_match_on_rollback,

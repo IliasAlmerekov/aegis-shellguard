@@ -102,7 +102,7 @@ impl InterceptionPlan {
         &self,
         context: &RuntimeContext,
         decision: Decision,
-        options: AuditWriteOptions<'_>,
+        options: &AuditWriteOptions<'_>,
     ) -> Result<(), AegisError> {
         context.append_audit_entry(&self.assessment, decision, &self.explanation, options)
     }

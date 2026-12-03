@@ -33,11 +33,11 @@ impl PolicyEngine for DefaultPolicyEngine {
             if input.ci_state.detected && input.config_flags.ci_policy == CiPolicy::Block {
                 return block(input, PolicyRationale::ProtectCiPolicy);
             }
-            return analysis_confirmation_required(input);
+            return analysis_confirmation_required(&input);
         }
 
         if input.mode == Mode::Strict && strict_analysis_override_applies(&input) {
-            return analysis_override_required(input);
+            return analysis_override_required(&input);
         }
 
         if !analysis_requires_explicit_approval(&input)
@@ -51,7 +51,7 @@ impl PolicyEngine for DefaultPolicyEngine {
                 }
                 PolicyRuleDecision::Block => block(input, PolicyRationale::PolicyRulesOverride),
                 PolicyRuleDecision::Prompt => {
-                    prompt_with_rationale(input, PolicyRationale::PolicyRulesOverride)
+                    prompt_with_rationale(&input, PolicyRationale::PolicyRulesOverride)
                 }
             };
         }
@@ -81,7 +81,7 @@ fn evaluate_protect(input: PolicyInput<'_>) -> PolicyDecision {
             } else if input.ci_state.detected && input.config_flags.ci_policy == CiPolicy::Block {
                 block(input, PolicyRationale::ProtectCiPolicy)
             } else {
-                prompt(input)
+                prompt(&input)
             }
         }
         RiskLevel::Danger => {
@@ -91,7 +91,7 @@ fn evaluate_protect(input: PolicyInput<'_>) -> PolicyDecision {
             } else if input.ci_state.detected && input.config_flags.ci_policy == CiPolicy::Block {
                 block(input, PolicyRationale::ProtectCiPolicy)
             } else {
-                prompt(input)
+                prompt(&input)
             }
         }
         _ => block(input, PolicyRationale::IntrinsicRiskBlock),
@@ -191,8 +191,8 @@ fn auto_approve(
     }
 }
 
-fn prompt(input: PolicyInput<'_>) -> PolicyDecision {
-    let snaps = snapshots_required(&input, false);
+fn prompt(input: &PolicyInput<'_>) -> PolicyDecision {
+    let snaps = snapshots_required(input, false);
     PolicyDecision {
         decision: PolicyAction::Prompt,
         rationale: PolicyRationale::RequiresConfirmation,
@@ -203,8 +203,8 @@ fn prompt(input: PolicyInput<'_>) -> PolicyDecision {
     }
 }
 
-fn prompt_with_rationale(input: PolicyInput<'_>, rationale: PolicyRationale) -> PolicyDecision {
-    let snaps = snapshots_required(&input, false);
+fn prompt_with_rationale(input: &PolicyInput<'_>, rationale: PolicyRationale) -> PolicyDecision {
+    let snaps = snapshots_required(input, false);
     PolicyDecision {
         decision: PolicyAction::Prompt,
         rationale,
@@ -215,11 +215,11 @@ fn prompt_with_rationale(input: PolicyInput<'_>, rationale: PolicyRationale) -> 
     }
 }
 
-fn analysis_override_required(input: PolicyInput<'_>) -> PolicyDecision {
+fn analysis_override_required(input: &PolicyInput<'_>) -> PolicyDecision {
     prompt_with_rationale(input, PolicyRationale::AnalysisOverrideRequired)
 }
 
-fn analysis_confirmation_required(input: PolicyInput<'_>) -> PolicyDecision {
+fn analysis_confirmation_required(input: &PolicyInput<'_>) -> PolicyDecision {
     prompt_with_rationale(input, PolicyRationale::AnalysisConfirmationRequired)
 }
 

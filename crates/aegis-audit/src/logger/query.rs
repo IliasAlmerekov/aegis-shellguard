@@ -19,9 +19,9 @@ impl AuditLogger {
     }
 
     #[must_use = "audit query result must be used or explicitly discarded"]
-    pub fn query(&self, query: AuditQuery) -> Result<Vec<AuditEntry>> {
+    pub fn query(&self, query: &AuditQuery) -> Result<Vec<AuditEntry>> {
         let mut entries = self.read_all()?;
-        entries.retain(|entry| entry_matches_query(entry, &query));
+        entries.retain(|entry| entry_matches_query(entry, query));
 
         if let Some(last) = query.last {
             if last == 0 {

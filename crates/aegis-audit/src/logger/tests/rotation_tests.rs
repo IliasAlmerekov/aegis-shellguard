@@ -32,7 +32,7 @@ fn rotation_keeps_archives_and_queries_span_them() {
     );
 
     let last = logger
-        .query(AuditQuery {
+        .query(&AuditQuery {
             last: Some(2),
             ..AuditQuery::default()
         })

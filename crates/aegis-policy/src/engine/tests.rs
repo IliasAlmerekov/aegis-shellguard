@@ -121,7 +121,7 @@ struct EvalInput<'a> {
     applicable_snapshot_plugins: &'a [&'static str],
 }
 
-fn evaluate(input: EvalInput<'_>) -> PolicyDecision {
+fn evaluate(input: &EvalInput<'_>) -> PolicyDecision {
     use super::super::types::PolicyRulesResult;
     let assessment = assessment(input.risk);
     evaluate_policy(PolicyInput {
@@ -173,7 +173,7 @@ fn assert_decision_flags(
 
 #[test]
 fn audit_mode_never_requires_confirmation_or_snapshots() {
-    let decision = evaluate(EvalInput {
+    let decision = evaluate(&EvalInput {
         risk: RiskLevel::Danger,
         mode: Mode::Audit,
         ci_detected: true,
@@ -228,7 +228,7 @@ fn audit_mode_opts_out_of_effect_opaque_recovery() {
 
 #[test]
 fn protect_warn_without_override_requires_confirmation() {
-    let decision = evaluate(EvalInput {
+    let decision = evaluate(&EvalInput {
         risk: RiskLevel::Warn,
         mode: Mode::Protect,
         ci_detected: false,
@@ -252,7 +252,7 @@ fn protect_warn_without_override_requires_confirmation() {
 
 #[test]
 fn protect_allowlisted_warn_autoapproves_without_snapshots() {
-    let decision = evaluate(EvalInput {
+    let decision = evaluate(&EvalInput {
         risk: RiskLevel::Warn,
         mode: Mode::Protect,
         ci_detected: false,
@@ -612,7 +612,7 @@ fn protect_language_aware_danger_requires_confirmation_and_snapshots() {
 
 #[test]
 fn protect_danger_prompts_and_requests_snapshots_when_available() {
-    let decision = evaluate(EvalInput {
+    let decision = evaluate(&EvalInput {
         risk: RiskLevel::Danger,
         mode: Mode::Protect,
         ci_detected: false,

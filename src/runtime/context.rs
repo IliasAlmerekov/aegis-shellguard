@@ -148,7 +148,6 @@ impl RuntimeContext {
         let policy_rules = config.rules.clone();
 
         Ok(Self {
-            auto_prune_config: config.clone(),
             allowlist: Allowlist::from_layered_rules(&config.layered_allowlist_rules())?,
             blocklist: Blocklist::from_layered_rules(&config.layered_blocklist_rules())?,
             snapshot_registry_config: SnapshotRegistryConfig::try_new(&config)?,
@@ -157,6 +156,7 @@ impl RuntimeContext {
             audit_logger: AuditLogger::from_config(&config),
             current_user,
             runtime_config: RuntimeConfig::from(&config),
+            auto_prune_config: config,
             policy_rules,
             scanner,
         })
@@ -311,9 +311,9 @@ impl RuntimeContext {
         assessment: &Assessment,
         decision: Decision,
         explanation: &CommandExplanation,
-        options: AuditWriteOptions<'_>,
+        options: &AuditWriteOptions<'_>,
     ) -> Result<(), AegisError> {
-        let entry = self.build_audit_entry(assessment, decision, explanation, &options);
+        let entry = self.build_audit_entry(assessment, decision, explanation, options);
         self.audit_logger.append(entry)?;
         self.complete_automatic_prune(options.snapshots)?;
         Ok(())

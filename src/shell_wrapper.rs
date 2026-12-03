@@ -17,7 +17,7 @@ pub(crate) fn run_shell_wrapper(
     cmd: &str,
     output: CommandOutputFormat,
     verbosity: OutputVerbosity,
-    handle: Handle,
+    handle: &Handle,
     launch: &ShellLaunchOptions,
 ) -> i32 {
     let in_ci = is_ci_environment();
@@ -69,7 +69,7 @@ pub(crate) fn run_shell_wrapper(
         return render_json_outcome(&prepared, &outcome);
     }
 
-    run_shell_text_outcome(&handle, cmd, &prepared, outcome, launch)
+    run_shell_text_outcome(handle, cmd, &prepared, outcome, launch)
 }
 
 fn report_setup_failure(plan: &SetupFailurePlan) -> i32 {

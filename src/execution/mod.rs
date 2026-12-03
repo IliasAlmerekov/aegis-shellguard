@@ -82,7 +82,7 @@ impl<R: ExecutionRenderer> ShellRun<'_, R> {
 
     fn refuse(&self, decision: Decision, exit_code: i32) -> i32 {
         let status = self.context.sandbox_status_before_preparation();
-        match self.audit(decision, self.plan.audit_options(status)) {
+        match self.audit(decision, &self.plan.audit_options(status)) {
             Ok(()) => exit_code,
             Err(err) => {
                 err!("error: failed to write audit log: {err}");
@@ -138,10 +138,10 @@ impl<R: ExecutionRenderer> ShellRun<'_, R> {
             recovery_degradation: degradation,
             ..self.plan.audit_options(status)
         };
-        self.audit(decision, options)
+        self.audit(decision, &options)
     }
 
-    fn audit(&self, decision: Decision, options: AuditWriteOptions<'_>) -> Result<(), AegisError> {
+    fn audit(&self, decision: Decision, options: &AuditWriteOptions<'_>) -> Result<(), AegisError> {
         self.plan.append_audit(self.context, decision, options)
     }
 

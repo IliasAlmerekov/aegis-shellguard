@@ -68,7 +68,7 @@ pub struct MatchSpec {
 }
 
 pub fn make_match_with_justification(
-    spec: MatchSpec,
+    spec: &MatchSpec,
     safe_alt: Option<&'static str>,
     justification: Option<&'static str>,
 ) -> MatchResult {
@@ -77,7 +77,7 @@ pub fn make_match_with_justification(
         risk,
         pattern,
         description,
-    } = spec;
+    } = *spec;
     MatchResult {
         pattern: Arc::new(Pattern {
             id: Cow::Borrowed(id),
@@ -124,7 +124,7 @@ pub fn make_match_with_text(
 }
 
 pub fn make_match_with_text_and_range(
-    spec: MatchSpec,
+    spec: &MatchSpec,
     matched_text: &'static str,
     start: usize,
 ) -> MatchResult {
@@ -133,7 +133,7 @@ pub fn make_match_with_text_and_range(
         risk,
         pattern,
         description,
-    } = spec;
+    } = *spec;
     MatchResult {
         pattern: Arc::new(Pattern {
             id: Cow::Borrowed(id),

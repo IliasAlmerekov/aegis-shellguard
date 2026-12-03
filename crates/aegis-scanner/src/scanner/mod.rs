@@ -62,7 +62,7 @@ impl Scanner {
             .map_err(|e| invalid(format!("invalid regex: {e}")))
     }
 
-    pub fn try_new(patterns: PatternSet) -> Result<Self, ScannerError> {
+    pub fn try_new(patterns: &PatternSet) -> Result<Self, ScannerError> {
         TRY_NEW_CALLS.fetch_add(1, Ordering::Relaxed);
         let effective_patterns = patterns.patterns();
 

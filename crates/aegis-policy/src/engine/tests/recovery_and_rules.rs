@@ -156,7 +156,7 @@ fn protect_warn_allowlist_cannot_waive_effect_opaque_recovery() {
 
 #[test]
 fn policy_decision_carries_confinement_required_axis_defaulting_false() {
-    let decision = evaluate(EvalInput {
+    let decision = evaluate(&EvalInput {
         risk: RiskLevel::Danger,
         mode: Mode::Protect,
         ci_detected: false,
@@ -173,7 +173,7 @@ fn policy_decision_carries_confinement_required_axis_defaulting_false() {
 
 #[test]
 fn protect_danger_does_not_request_snapshots_when_policy_disables_them() {
-    let decision = evaluate(EvalInput {
+    let decision = evaluate(&EvalInput {
         risk: RiskLevel::Danger,
         mode: Mode::Protect,
         ci_detected: false,
@@ -197,7 +197,7 @@ fn protect_danger_does_not_request_snapshots_when_policy_disables_them() {
 
 #[test]
 fn protect_danger_does_not_request_snapshots_without_applicable_plugins() {
-    let decision = evaluate(EvalInput {
+    let decision = evaluate(&EvalInput {
         risk: RiskLevel::Danger,
         mode: Mode::Protect,
         ci_detected: false,
@@ -221,7 +221,7 @@ fn protect_danger_does_not_request_snapshots_without_applicable_plugins() {
 
 #[test]
 fn protect_ci_policy_blocks_without_confirmation() {
-    let decision = evaluate(EvalInput {
+    let decision = evaluate(&EvalInput {
         risk: RiskLevel::Warn,
         mode: Mode::Protect,
         ci_detected: true,
@@ -245,7 +245,7 @@ fn protect_ci_policy_blocks_without_confirmation() {
 
 #[test]
 fn protect_ci_block_still_respects_danger_allowlist_override() {
-    let decision = evaluate(EvalInput {
+    let decision = evaluate(&EvalInput {
         risk: RiskLevel::Danger,
         mode: Mode::Protect,
         ci_detected: true,
@@ -269,7 +269,7 @@ fn protect_ci_block_still_respects_danger_allowlist_override() {
 
 #[test]
 fn strict_mode_blocks_warn_without_override() {
-    let decision = evaluate(EvalInput {
+    let decision = evaluate(&EvalInput {
         risk: RiskLevel::Warn,
         mode: Mode::Strict,
         ci_detected: false,
@@ -456,7 +456,7 @@ fn strict_language_aware_danger_requires_override_and_snapshots() {
 
 #[test]
 fn strict_allowlist_override_danger_autoapproves_and_keeps_snapshot_requirement() {
-    let decision = evaluate(EvalInput {
+    let decision = evaluate(&EvalInput {
         risk: RiskLevel::Danger,
         mode: Mode::Strict,
         ci_detected: false,
@@ -480,7 +480,7 @@ fn strict_allowlist_override_danger_autoapproves_and_keeps_snapshot_requirement(
 
 #[test]
 fn block_risk_is_never_bypassable() {
-    let decision = evaluate(EvalInput {
+    let decision = evaluate(&EvalInput {
         risk: RiskLevel::Block,
         mode: Mode::Strict,
         ci_detected: false,
@@ -504,7 +504,7 @@ fn block_risk_is_never_bypassable() {
 
 #[test]
 fn audit_mode_cannot_bypass_intrinsic_block() {
-    let decision = evaluate(EvalInput {
+    let decision = evaluate(&EvalInput {
         risk: RiskLevel::Block,
         mode: Mode::Audit,
         ci_detected: false,
@@ -563,7 +563,7 @@ fn strict_intrinsic_block_with_language_aware_analysis_remains_terminal() {
 
 #[test]
 fn blocklist_override_blocks_in_protect_mode() {
-    let decision = evaluate(EvalInput {
+    let decision = evaluate(&EvalInput {
         risk: RiskLevel::Warn,
         mode: Mode::Protect,
         ci_detected: false,
@@ -587,7 +587,7 @@ fn blocklist_override_blocks_in_protect_mode() {
 
 #[test]
 fn blocklist_override_blocks_in_strict_mode() {
-    let decision = evaluate(EvalInput {
+    let decision = evaluate(&EvalInput {
         risk: RiskLevel::Danger,
         mode: Mode::Strict,
         ci_detected: false,
@@ -611,7 +611,7 @@ fn blocklist_override_blocks_in_strict_mode() {
 
 #[test]
 fn audit_mode_precedes_blocklist_for_safe_commands() {
-    let decision = evaluate(EvalInput {
+    let decision = evaluate(&EvalInput {
         risk: RiskLevel::Safe,
         mode: Mode::Audit,
         ci_detected: false,

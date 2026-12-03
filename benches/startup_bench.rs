@@ -20,7 +20,7 @@ fn bench_scanner_construction(c: &mut Criterion) {
     c.bench_function("scanner_construction", |b| {
         b.iter(|| {
             let patterns = PatternSet::load().expect("patterns.toml must load");
-            black_box(Scanner::try_new(patterns).expect("built-in patterns compile"))
+            black_box(Scanner::try_new(&patterns).expect("built-in patterns compile"))
         });
     });
 }

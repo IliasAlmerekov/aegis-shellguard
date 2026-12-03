@@ -149,7 +149,7 @@ fn assess_custom_regex_rule_fires_behind_dash_capital_c() {
         source: PatternSource::Custom,
     };
     let patterns = PatternSet::from_sources(&[custom]).expect("field validation passes");
-    let scanner = Scanner::try_new(patterns).expect("valid regex compiles eagerly");
+    let scanner = Scanner::try_new(&patterns).expect("valid regex compiles eagerly");
 
     let assessment = scanner.assess("git -C . reset --hard");
 

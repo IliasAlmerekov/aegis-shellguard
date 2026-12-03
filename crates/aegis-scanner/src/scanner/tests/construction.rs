@@ -15,7 +15,7 @@ fn malformed_builtin_sourced_regex_fails_construction_not_scan() {
 
     let patterns = PatternSet::from_sources(&[bad])
         .expect("field validation passes; regex validity is not checked at this layer");
-    let result = Scanner::try_new(patterns);
+    let result = Scanner::try_new(&patterns);
 
     assert!(
         matches!(
@@ -40,7 +40,7 @@ fn pattern_with_no_extractable_keyword_is_always_a_full_scan_candidate() {
     };
 
     let patterns = PatternSet::from_sources(&[custom]).expect("field validation passes");
-    let scanner = Scanner::try_new(patterns).expect("valid regex compiles eagerly");
+    let scanner = Scanner::try_new(&patterns).expect("valid regex compiles eagerly");
 
     let assessment = scanner.assess("totally unrelated benign text");
     assert!(
@@ -55,7 +55,7 @@ fn pattern_with_no_extractable_keyword_is_always_a_full_scan_candidate() {
 
 #[test]
 fn sh_dash_c_is_flagged_by_exec_006() {
-    let scanner = Scanner::try_new(PatternSet::load().expect("patterns.toml must load"))
+    let scanner = Scanner::try_new(&PatternSet::load().expect("patterns.toml must load"))
         .expect("built-in patterns compile");
 
     let assessment = scanner.assess("sh -c id");

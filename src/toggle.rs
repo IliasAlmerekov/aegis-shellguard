@@ -34,7 +34,7 @@ pub struct ToggleStatusView {
 }
 
 pub fn disabled_flag_path() -> Result<PathBuf> {
-    Ok(resolve_disabled_flag_path(home_dir()?))
+    Ok(resolve_disabled_flag_path(&home_dir()?))
 }
 
 pub fn is_disabled() -> Result<bool> {
@@ -91,7 +91,7 @@ pub fn append_toggle_audit_entry(command: &str) -> Result<()> {
     ))?)
 }
 
-fn resolve_disabled_flag_path(home_dir: PathBuf) -> PathBuf {
+fn resolve_disabled_flag_path(home_dir: &Path) -> PathBuf {
     home_dir.join(AEGIS_DIR_NAME).join(TOGGLE_FILE_NAME)
 }
 
@@ -209,7 +209,7 @@ mod tests {
     fn disabled_flag_path_resolves_under_home() {
         let home = TempDir::new().unwrap();
 
-        let path = resolve_disabled_flag_path(home.path().to_path_buf());
+        let path = resolve_disabled_flag_path(home.path());
 
         assert_eq!(path, home.path().join(".aegis").join("disabled"));
     }
@@ -217,7 +217,7 @@ mod tests {
     #[test]
     fn disable_and_enable_round_trip() {
         let home = TempDir::new().unwrap();
-        let path = resolve_disabled_flag_path(home.path().to_path_buf());
+        let path = resolve_disabled_flag_path(home.path());
 
         assert!(!disable_at(&path).unwrap());
         assert!(is_disabled_at(&path).unwrap());
@@ -229,7 +229,7 @@ mod tests {
     #[test]
     fn disable_writes_timestamp_and_pid() {
         let home = TempDir::new().unwrap();
-        let path = resolve_disabled_flag_path(home.path().to_path_buf());
+        let path = resolve_disabled_flag_path(home.path());
 
         disable_at(&path).unwrap();
         let contents = fs::read_to_string(&path).unwrap();

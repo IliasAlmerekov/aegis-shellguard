@@ -315,8 +315,8 @@ mod tests {
     #[test]
     fn try_new_call_count_for_tests_tracks_scanner_constructions() {
         let before = try_new_call_count_for_tests();
-        let _ = Scanner::try_new(crate::PatternSet::load().unwrap()).unwrap();
-        let _ = Scanner::try_new(crate::PatternSet::load().unwrap()).unwrap();
+        let _ = Scanner::try_new(&crate::PatternSet::load().unwrap()).unwrap();
+        let _ = Scanner::try_new(&crate::PatternSet::load().unwrap()).unwrap();
         assert!(try_new_call_count_for_tests() >= before + 2);
     }
 }

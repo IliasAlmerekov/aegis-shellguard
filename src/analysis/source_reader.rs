@@ -29,13 +29,15 @@ pub async fn read_script_file(
 ) -> Result<ReadSource, SourceReadError> {
     let pre_metadata = tokio::fs::symlink_metadata(path)
         .await
-        .map_err(map_open_error)?;
+        .map_err(|err| map_open_error(&err))?;
     if !pre_metadata.is_file() {
         return Err(SourceReadError::NotRegularFile);
     }
 
-    let file = tokio::fs::File::open(path).await.map_err(map_open_error)?;
-    let post_metadata = file.metadata().await.map_err(map_open_error)?;
+    let file = tokio::fs::File::open(path)
+        .await
+        .map_err(|err| map_open_error(&err))?;
+    let post_metadata = file.metadata().await.map_err(|err| map_open_error(&err))?;
     if !post_metadata.is_file() {
         return Err(SourceReadError::NotRegularFile);
     }
@@ -77,7 +79,7 @@ pub async fn read_script_file(
     })
 }
 
-fn map_open_error(err: std::io::Error) -> SourceReadError {
+fn map_open_error(err: &std::io::Error) -> SourceReadError {
     match err.kind() {
         std::io::ErrorKind::NotFound => SourceReadError::NotFound,
         std::io::ErrorKind::PermissionDenied => SourceReadError::PermissionDenied,

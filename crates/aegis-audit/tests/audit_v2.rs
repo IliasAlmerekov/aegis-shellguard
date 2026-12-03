@@ -181,7 +181,7 @@ fn mixed_v1_v2_log_query_returns_both_entries() {
     let v2_entry: AuditEntry = serde_json::from_str(&v2_line()).unwrap();
     logger.append(v2_entry).unwrap();
 
-    let entries = logger.query(AuditQuery::default()).unwrap();
+    let entries = logger.query(&AuditQuery::default()).unwrap();
     assert_eq!(entries.len(), 2);
     assert_eq!(entries[0].as_base().command, "printf one");
     assert_eq!(
@@ -431,7 +431,7 @@ fn v1_only_log_remains_queryable_through_v2_aware_codebase() {
         ))
         .unwrap();
 
-    let entries = logger.query(AuditQuery::default()).unwrap();
+    let entries = logger.query(&AuditQuery::default()).unwrap();
     assert_eq!(entries.len(), 2);
 
     let git = entries

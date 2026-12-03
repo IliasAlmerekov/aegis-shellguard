@@ -199,25 +199,25 @@ impl AegisConfig {
         overlay: &mut PartialConfig,
     ) {
         self.postgres_snapshot = sink.custom_postgres_snapshot(
-            take(&mut self.postgres_snapshot),
+            &self.postgres_snapshot,
             overlay.postgres_snapshot.take(),
             original.snapshot_policy,
             original.auto_snapshot_postgres,
         );
         self.mysql_snapshot = sink.custom_mysql_snapshot(
-            take(&mut self.mysql_snapshot),
+            &self.mysql_snapshot,
             overlay.mysql_snapshot.take(),
             original.snapshot_policy,
             original.auto_snapshot_mysql,
         );
         self.supabase_snapshot = sink.custom_supabase_snapshot(
-            take(&mut self.supabase_snapshot),
+            &self.supabase_snapshot,
             take(&mut overlay.supabase_snapshot),
             original.snapshot_policy,
             original.auto_snapshot_supabase,
         );
         self.sqlite_snapshot_path = sink.custom_sqlite_snapshot(
-            take(&mut self.sqlite_snapshot_path),
+            &self.sqlite_snapshot_path,
             overlay.sqlite_snapshot_path.take(),
             original.snapshot_policy,
             original.auto_snapshot_sqlite,
@@ -235,7 +235,7 @@ impl AegisConfig {
 
         let req_max_file_size_bytes = overlay.audit.max_file_size_bytes;
         let req_retention_files = overlay.audit.retention_files;
-        self.audit = sink.merge_audit(take(&mut self.audit), take(&mut overlay.audit));
+        self.audit = sink.merge_audit(&self.audit, &overlay.audit);
         self.audit_max_file_size_bytes_source = sink.scalar_source(
             self.audit_max_file_size_bytes_source,
             req_max_file_size_bytes,
@@ -248,7 +248,7 @@ impl AegisConfig {
         );
 
         self.sandbox = sink.merge_sandbox(take(&mut self.sandbox), take(&mut overlay.sandbox));
-        self.prune = sink.merge_prune(take(&mut self.prune), take(&mut overlay.prune));
+        self.prune = sink.merge_prune(&self.prune, &overlay.prune);
         self.language_analysis = sink.merge_language_analysis(
             take(&mut self.language_analysis),
             take(&mut overlay.language_analysis),

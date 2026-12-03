@@ -59,10 +59,10 @@ async fn is_runnable_file_async(path: &Path) -> bool {
         return false;
     };
 
-    metadata_is_runnable_file(metadata)
+    metadata_is_runnable_file(&metadata)
 }
 
-fn metadata_is_runnable_file(metadata: std::fs::Metadata) -> bool {
+fn metadata_is_runnable_file(metadata: &std::fs::Metadata) -> bool {
     if !metadata.is_file() {
         return false;
     }

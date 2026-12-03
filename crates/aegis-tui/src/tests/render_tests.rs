@@ -47,7 +47,7 @@ fn highlighting_does_not_duplicate_single_match_across_repeated_fragments() {
     let cmd = "rm -rf /tmp/one && echo safe && rm -rf /tmp/two";
     let start = cmd.rfind("rm -rf").unwrap();
     let p = make_match_with_text_and_range(
-        MatchSpec {
+        &MatchSpec {
             id: "FS-001",
             risk: RiskLevel::Danger,
             pattern: r"rm\s+-rf",
@@ -79,7 +79,7 @@ fn highlighting_large_heredoc_like_input_marks_single_match_once() {
     cmd.push_str("EOF");
     let start = cmd.rfind("rm -rf /tmp/cache").unwrap();
     let p = make_match_with_text_and_range(
-        MatchSpec {
+        &MatchSpec {
             id: "FS-001",
             risk: RiskLevel::Danger,
             pattern: r"rm\s+-rf",
@@ -189,7 +189,7 @@ fn tty_unavailable_block_is_denied() {
 #[test]
 fn render_dialog_shows_justification_when_present() {
     let p = make_match_with_justification(
-        MatchSpec {
+        &MatchSpec {
             id: "GIT-003",
             risk: RiskLevel::Warn,
             pattern: "git push --force",
@@ -224,7 +224,7 @@ fn render_dialog_shows_justification_when_present() {
 #[test]
 fn render_block_shows_justification_when_present() {
     let p = make_match_with_justification(
-        MatchSpec {
+        &MatchSpec {
             id: "PS-006",
             risk: RiskLevel::Block,
             pattern: "rm -rf /",

@@ -396,7 +396,7 @@ fn map_target_result(
         TargetResult::Responded(Response::Analyzed { result }) => {
             let mut outcome = map_adapter_result(
                 &result,
-                ProvenanceContext {
+                &ProvenanceContext {
                     language: target.language,
                     source_origin: target.source_origin,
                     file_path: target.file_path.as_deref(),

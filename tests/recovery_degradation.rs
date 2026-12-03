@@ -44,7 +44,7 @@ fn interactive_shell_output(home: &Path, cwd: &Path, response: &[u8]) -> Output 
         cwd,
         "zsh ./run.sh",
         &[],
-        Dialogue {
+        &Dialogue {
             prompt: b"to run once without Recovery",
             response,
         },
@@ -56,7 +56,7 @@ fn interactive_shell_command_output(
     cwd: &Path,
     shell_line: &str,
     envs: &[(&str, &str)],
-    dialogue: Dialogue<'_>,
+    dialogue: &Dialogue<'_>,
 ) -> Output {
     let mut command = Command::new("script");
     command
@@ -459,7 +459,7 @@ fn confirmed_danger_without_a_snapshot_provider_runs_without_a_recovery_prompt()
         &cwd,
         TERRAFORM_DESTROY,
         &[("PATH", &path), ("AEGIS_TEST_MARKER", &marker_env)],
-        Dialogue {
+        &Dialogue {
             prompt: b"[yes/N/d]",
             response: b"yes\n",
         },
@@ -493,7 +493,7 @@ fn approve_always_on_danger(
     cwd: &Path,
     marker: &Path,
     path: &str,
-    dialogue: Dialogue<'_>,
+    dialogue: &Dialogue<'_>,
 ) -> Output {
     let marker_env = marker.to_string_lossy().into_owned();
     interactive_shell_command_output(
@@ -519,7 +519,7 @@ fn approve_always_on_danger_with_a_ready_snapshot_writes_the_rule() {
         &cwd,
         &marker,
         &path,
-        Dialogue {
+        &Dialogue {
             prompt: b"[y/N/a/d]",
             response: b"a\n",
         },
@@ -550,7 +550,7 @@ fn approve_always_on_danger_with_a_degraded_snapshot_writes_no_rule_then_shows_t
         &cwd,
         &marker,
         &path,
-        Dialogue {
+        &Dialogue {
             prompt: b"[y/N/a/d]",
             response: b"a\nn\n",
         },
@@ -587,7 +587,7 @@ fn approve_always_on_danger_run_once_without_recovery_executes_but_writes_no_rul
         &cwd,
         &marker,
         &path,
-        Dialogue {
+        &Dialogue {
             prompt: b"[y/N/a/d]",
             response: b"a\nyes\n",
         },
@@ -620,7 +620,7 @@ fn approve_always_on_warn_writes_the_rule_with_no_snapshot() {
         &cwd,
         "git stash clear",
         &[("PATH", &path)],
-        Dialogue {
+        &Dialogue {
             prompt: b"[y/N/a/d]",
             response: b"a\n",
         },
@@ -656,7 +656,7 @@ fn snapshot_policy_none_does_not_offer_always_and_a_one_time_approval_runs_and_i
         &cwd,
         &marker,
         &path,
-        Dialogue {
+        &Dialogue {
             prompt: PERSISTENT_APPROVAL_UNAVAILABLE.as_bytes(),
             response: b"y\n",
         },
@@ -689,7 +689,7 @@ fn snapshot_policy_none_rejects_a_typed_always() {
         &cwd,
         &marker,
         &path,
-        Dialogue {
+        &Dialogue {
             prompt: PERSISTENT_APPROVAL_UNAVAILABLE.as_bytes(),
             response: b"a\n",
         },
@@ -743,7 +743,7 @@ fn no_snapshot_d_persists_block_rule() {
         &cwd,
         &marker,
         &path,
-        Dialogue {
+        &Dialogue {
             prompt: b"[yes/N/d]",
             response: b"d\n",
         },
