@@ -612,7 +612,7 @@ mod tests {
 
         match err {
             SnapshotError::RollbackDumpNotFound { path } => {
-                assert_eq!(path, dump_path.to_string_lossy())
+                assert_eq!(path, dump_path.to_string_lossy());
             }
             other => panic!("expected RollbackDumpNotFound, got {other:?}"),
         }
@@ -715,7 +715,7 @@ mod tests {
 
         match err {
             SnapshotError::InvalidSnapshotIdComponent { component, .. } => {
-                assert_eq!(component, "original path encoding")
+                assert_eq!(component, "original path encoding");
             }
             other => panic!("expected malformed snapshot snapshot error, got {other:?}"),
         }

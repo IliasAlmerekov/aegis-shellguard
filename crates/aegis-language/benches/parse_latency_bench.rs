@@ -65,7 +65,7 @@ fn parse_latency_per_grammar(c: &mut Criterion) {
                     !tree.root_node().has_error(),
                     "snippet for {label} had parse errors"
                 );
-            })
+            });
         });
     }
     group.finish();

@@ -34,7 +34,7 @@ async fn snapshot_rejects_empty_database_in_preflight() {
 
     match err {
         SnapshotError::Required { subject } => {
-            assert_eq!(subject, "supabase_snapshot.db.database")
+            assert_eq!(subject, "supabase_snapshot.db.database");
         }
         other => panic!("expected Required, got {other:?}"),
     }

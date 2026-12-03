@@ -336,7 +336,7 @@ fn uninstall_preflights_malformed_rc_and_symlinked_settings_or_rc() {
         fs::write(&hook, "managed").unwrap();
         match fixture {
             "malformed" => {
-                fs::write(home.path().join(".bashrc"), "# >>> aegis shell setup >>>\n").unwrap()
+                fs::write(home.path().join(".bashrc"), "# >>> aegis shell setup >>>\n").unwrap();
             }
             "settings-link" => {
                 fs::write(outside.path().join("target"), SETTINGS_WITH_AEGIS_HOOK).unwrap();
@@ -344,7 +344,7 @@ fn uninstall_preflights_malformed_rc_and_symlinked_settings_or_rc() {
                     outside.path().join("target"),
                     home.path().join(".claude/settings.json"),
                 )
-                .unwrap()
+                .unwrap();
             }
             _ => {
                 fs::write(outside.path().join("target"), RC_WITH_BLOCK).unwrap();
@@ -352,7 +352,7 @@ fn uninstall_preflights_malformed_rc_and_symlinked_settings_or_rc() {
                     outside.path().join("target"),
                     home.path().join(".zshrc"),
                 )
-                .unwrap()
+                .unwrap();
             }
         }
         let expected = match fixture {

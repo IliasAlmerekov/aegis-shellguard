@@ -15,7 +15,7 @@ fn bench_safe_command_assess(c: &mut Criterion) {
     let scanner = make_scanner();
 
     c.bench_function("safe_command_assess", |b| {
-        b.iter(|| black_box(scanner.assess(black_box(SAFE_COMMAND))))
+        b.iter(|| black_box(scanner.assess(black_box(SAFE_COMMAND))));
     });
 }
 
@@ -25,7 +25,7 @@ fn bench_git_global_option_reset_hard_assess(c: &mut Criterion) {
     let scanner = make_scanner();
 
     c.bench_function("git_global_option_reset_hard_assess", |b| {
-        b.iter(|| black_box(scanner.assess(black_box(GIT_GLOBAL_OPTION_COMMAND))))
+        b.iter(|| black_box(scanner.assess(black_box(GIT_GLOBAL_OPTION_COMMAND))));
     });
 }
 
@@ -86,7 +86,7 @@ fn bench_dangerous_commands(c: &mut Criterion) {
             for cmd in &cmds {
                 black_box(scanner.assess(black_box(cmd)));
             }
-        })
+        });
     });
 }
 
@@ -102,7 +102,7 @@ fn bench_heredoc_worst_case(c: &mut Criterion) {
     c.bench_function("heredoc_worst_case", |b| {
         b.iter(|| {
             black_box(scanner.assess(black_box(cmd.as_str())));
-        })
+        });
     });
 }
 

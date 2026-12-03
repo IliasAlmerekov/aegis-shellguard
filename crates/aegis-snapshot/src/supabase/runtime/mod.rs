@@ -184,7 +184,7 @@ impl SupabasePlugin {
                 Ok(()) => {}
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
                 Err(error) => {
-                    failures.push(format!("failed to remove dump {}: {error}", path.display()))
+                    failures.push(format!("failed to remove dump {}: {error}", path.display()));
                 }
             }
         }

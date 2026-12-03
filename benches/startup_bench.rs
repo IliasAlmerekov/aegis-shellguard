@@ -21,7 +21,7 @@ fn bench_scanner_construction(c: &mut Criterion) {
         b.iter(|| {
             let patterns = PatternSet::load().expect("patterns.toml must load");
             black_box(Scanner::try_new(patterns).expect("built-in patterns compile"))
-        })
+        });
     });
 }
 
@@ -35,7 +35,7 @@ fn bench_runtime_context_construction(c: &mut Criterion) {
                 RuntimeContext::new(AegisConfig::default(), handle.clone())
                     .expect("runtime context must build from a default config"),
             )
-        })
+        });
     });
 }
 
@@ -60,7 +60,7 @@ fn bench_runtime_context_custom_pattern_construction(c: &mut Criterion) {
                 RuntimeContext::new(config.clone(), handle.clone())
                     .expect("runtime context must build from a config with one custom pattern"),
             )
-        })
+        });
     });
 }
 
@@ -72,7 +72,7 @@ fn bench_sandbox_ceiling_nested_worktree(c: &mut Criterion) {
     let config = AegisConfig::default();
 
     c.bench_function("sandbox_ceiling_nested_worktree", |b| {
-        b.iter(|| black_box(aegis::runtime::sandbox_ceiling(&config, black_box(&cwd))))
+        b.iter(|| black_box(aegis::runtime::sandbox_ceiling(&config, black_box(&cwd))));
     });
 }
 
@@ -104,7 +104,7 @@ fn bench_startup_safe_command(c: &mut Criterion) {
             }
 
             black_box(output);
-        })
+        });
     });
 }
 

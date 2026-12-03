@@ -21,7 +21,7 @@ fn no_source_does_not_start_worker(c: &mut Criterion) {
                      a worker or perform filesystem metadata calls"
                 );
             }
-        })
+        });
     });
 }
 

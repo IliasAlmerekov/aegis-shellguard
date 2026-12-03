@@ -91,7 +91,7 @@ const INTERPRETER_SHAPES: &[(&str, &str)] = &[
 fn bench_route_safe_single(c: &mut Criterion) {
     for (name, cmd) in SAFE_SINGLE {
         c.bench_function(&format!("route_safe_single_{name}"), |b| {
-            b.iter(|| black_box(route(black_box(cmd), black_box(&[]))))
+            b.iter(|| black_box(route(black_box(cmd), black_box(&[]))));
         });
     }
 }
@@ -99,7 +99,7 @@ fn bench_route_safe_single(c: &mut Criterion) {
 fn bench_route_safe_compound(c: &mut Criterion) {
     for (name, cmd) in safe_compound_commands() {
         c.bench_function(&format!("route_safe_compound_{name}"), |b| {
-            b.iter(|| black_box(route(black_box(cmd.as_str()), black_box(&[]))))
+            b.iter(|| black_box(route(black_box(cmd.as_str()), black_box(&[]))));
         });
     }
 }
@@ -107,19 +107,19 @@ fn bench_route_safe_compound(c: &mut Criterion) {
 fn bench_route_long_safe(c: &mut Criterion) {
     let chain = long_chain_command();
     c.bench_function("route_long_chain_50_echo", |b| {
-        b.iter(|| black_box(route(black_box(chain.as_str()), black_box(&[]))))
+        b.iter(|| black_box(route(black_box(chain.as_str()), black_box(&[]))));
     });
 
     let single = long_single_command();
     c.bench_function("route_long_single_4kb", |b| {
-        b.iter(|| black_box(route(black_box(single.as_str()), black_box(&[]))))
+        b.iter(|| black_box(route(black_box(single.as_str()), black_box(&[]))));
     });
 }
 
 fn bench_route_interpreter_shapes(c: &mut Criterion) {
     for (name, cmd) in INTERPRETER_SHAPES {
         c.bench_function(&format!("route_interpreter_{name}"), |b| {
-            b.iter(|| black_box(route(black_box(cmd), black_box(&[]))))
+            b.iter(|| black_box(route(black_box(cmd), black_box(&[]))));
         });
     }
 }
@@ -173,7 +173,7 @@ fn bench_evaluate_safe_single(c: &mut Criterion) {
     for (name, cmd) in SAFE_SINGLE {
         assert_worker_free_plan(&runtime, &prepared, &cwd_state, cmd);
         c.bench_function(&format!("evaluate_safe_single_{name}"), |b| {
-            b.iter(|| evaluate(&runtime, &prepared, &cwd_state, cmd))
+            b.iter(|| evaluate(&runtime, &prepared, &cwd_state, cmd));
         });
     }
 }
@@ -185,7 +185,7 @@ fn bench_evaluate_safe_compound(c: &mut Criterion) {
     for (name, cmd) in safe_compound_commands() {
         assert_worker_free_plan(&runtime, &prepared, &cwd_state, cmd.as_str());
         c.bench_function(&format!("evaluate_safe_compound_{name}"), |b| {
-            b.iter(|| evaluate(&runtime, &prepared, &cwd_state, cmd.as_str()))
+            b.iter(|| evaluate(&runtime, &prepared, &cwd_state, cmd.as_str()));
         });
     }
 }
@@ -197,13 +197,13 @@ fn bench_evaluate_long_safe(c: &mut Criterion) {
     let chain = long_chain_command();
     assert_worker_free_plan(&runtime, &prepared, &cwd_state, chain.as_str());
     c.bench_function("evaluate_long_chain_50_echo", |b| {
-        b.iter(|| evaluate(&runtime, &prepared, &cwd_state, chain.as_str()))
+        b.iter(|| evaluate(&runtime, &prepared, &cwd_state, chain.as_str()));
     });
 
     let single = long_single_command();
     assert_worker_free_plan(&runtime, &prepared, &cwd_state, single.as_str());
     c.bench_function("evaluate_long_single_4kb", |b| {
-        b.iter(|| evaluate(&runtime, &prepared, &cwd_state, single.as_str()))
+        b.iter(|| evaluate(&runtime, &prepared, &cwd_state, single.as_str()));
     });
 }
 
