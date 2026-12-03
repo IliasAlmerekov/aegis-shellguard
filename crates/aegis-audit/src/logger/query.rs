@@ -208,9 +208,6 @@ impl AuditLogger {
             tail = chunk;
 
             for line in tail.split(|byte| *byte == b'\n').rev() {
-                if line.is_empty() || line.iter().all(u8::is_ascii_whitespace) {
-                    continue;
-                }
                 match self.parse_entry_line(line, path, None) {
                     Ok(Some(entry)) => return Ok(Some(entry)),
                     Ok(None) | Err(_) => continue,

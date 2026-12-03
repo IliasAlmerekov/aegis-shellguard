@@ -187,3 +187,21 @@ fn block_and_noninteractive_denials_still_deny_when_output_fails() {
     );
     render_policy_block(&block, &policy_exp, &mut FailingWriter);
 }
+
+#[test]
+fn test_renderer_records_policy_and_intrinsic_blocks() {
+    use crate::{ExecutionRenderer, ExecutionRendererCall, TestRenderer};
+
+    let assessment = make_assessment("rm -rf /", RiskLevel::Block, vec![]);
+    let explanation = default_explanation_for_assessment(&assessment);
+    let renderer = TestRenderer::new();
+    renderer.show_policy_block(&assessment, &explanation);
+    renderer.show_intrinsic_block(&assessment, &explanation, &[]);
+    assert_eq!(
+        renderer.calls(),
+        vec![
+            ExecutionRendererCall::PolicyBlock,
+            ExecutionRendererCall::IntrinsicBlock,
+        ]
+    );
+}
