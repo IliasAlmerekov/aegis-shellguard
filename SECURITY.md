@@ -78,7 +78,7 @@ One row per published advisory; a row may name several tests. When an advisory i
 | GHSA-c5pv-6qf7-w4cc | 0.6.9 | source router | `tests/source_router_planner_regression.rs::later_list_segment_script_targets_never_auto_approve_without_snapshot` |
 | GHSA-xj54-q8xw-w92r | 0.6.10 | source router | `tests/source_router_planner_regression.rs::executor_values_and_dynamic_launcher_operands_require_approval` |
 | GHSA-399c-6p33-f6m8 | 0.6.11 | source router | `tests/source_router_planner_regression.rs::command_runner_script_targets_never_auto_approve_without_snapshot` |
-| GHSA-7564-rmfj-ch4p | 0.6.11 | scanner | `crates/aegis-scanner/src/scanner/tests/ghsa_7564.rs::assess_dash_capital_c_reset_hard_warns_via_git001` |
+| GHSA-7564-rmfj-ch4p | 0.6.11 | scanner | `crates/aegis-scanner/src/scanner/tests/ghsa_7564.rs::assess_dash_capital_c_reset_hard_is_danger_via_git001` |
 | GHSA-xprr-pwj3-gq85 | 0.7.1 | parser, source router | `crates/aegis-parser/src/tests/ansi_c_tests.rs::ansi_c_piece_joins_the_surrounding_word`, `crates/aegis-parser/src/tests/tokenizer_tests.rs::line_continuation_joins_the_word_outside_quotes`, `tests/source_router_planner_regression.rs::ansi_c_quoted_unclaimed_stages_require_approval` |
 
 ## Disclosure expectations

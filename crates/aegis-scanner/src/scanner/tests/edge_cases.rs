@@ -444,7 +444,7 @@ fn prefix_rule_git_checkout_file_not_flagged() {
 fn prefix_rule_git_clean_split_flags_matches() {
     let s = scanner();
     let assessment = s.assess("git clean -d -f");
-    assert_eq!(assessment.risk, RiskLevel::Warn);
+    assert_eq!(assessment.risk, RiskLevel::Danger);
     assert!(
         assessment
             .matched
@@ -454,7 +454,7 @@ fn prefix_rule_git_clean_split_flags_matches() {
     );
 
     let assessment = s.assess("git clean -f -d");
-    assert_eq!(assessment.risk, RiskLevel::Warn);
+    assert_eq!(assessment.risk, RiskLevel::Danger);
     assert!(
         assessment
             .matched

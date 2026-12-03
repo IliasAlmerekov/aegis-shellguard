@@ -25,7 +25,7 @@ const CASES: &[Case] = &[
     },
     Case {
         cmd: "git reset --hard HEAD~1",
-        risk: RiskLevel::Warn,
+        risk: RiskLevel::Danger,
         key_id: Some("GIT-001"),
         source: DecisionSource::BuiltinPattern,
         effect_opaque: false,
