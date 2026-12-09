@@ -37,8 +37,10 @@ impl Pattern {
     #[must_use]
     pub fn irreversible_external_effect(&self) -> bool {
         self.risk >= RiskLevel::Warn
-            && (matches!(self.category, Category::Cloud | Category::Database)
-                || matches!(&*self.id, "GIT-003" | "GIT-009"))
+            && (matches!(
+                self.category,
+                Category::Cloud | Category::Database | Category::Aegis
+            ) || matches!(&*self.id, "GIT-003" | "GIT-009" | "PKG-006" | "PKG-007"))
     }
 }
 

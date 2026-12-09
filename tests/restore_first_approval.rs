@@ -4,7 +4,6 @@
     clippy::panic,
     reason = "test helpers fail loudly"
 )]
-//! Restore-first approval end to end: `aegis --command` without a terminal.
 mod support;
 
 use std::fs;
@@ -193,6 +192,37 @@ fn block_and_irreversible_external_effects_are_never_approved() {
             stderr(&output)
         );
         assert_eq!(world.last_entry()["decision"], "Denied", "{command}");
+    }
+}
+
+#[test]
+fn aegis_own_commands_and_registry_publishes_are_denied_in_both_strengths() {
+    for setting in ["strict", "permissive"] {
+        let world = World::new(&format!("restore_first_approval = \"{setting}\"\n"));
+        for command in [
+            "aegis off",
+            "aegis uninstall",
+            "aegis snapshot prune --yes",
+            "npm publish",
+            "npm unpublish pkg",
+        ] {
+            let output = world.command(command);
+            assert_eq!(
+                output.status.code(),
+                Some(EXIT_DENIED),
+                "{setting} {command}: {}",
+                stderr(&output)
+            );
+            assert_eq!(
+                world.last_entry()["decision"],
+                "Denied",
+                "{setting} {command}"
+            );
+        }
+        assert!(
+            !world.home.path().join(".aegis").join("disabled").exists(),
+            "{setting}: `aegis off` must not have run"
+        );
     }
 }
 

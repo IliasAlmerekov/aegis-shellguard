@@ -616,6 +616,14 @@ fn irreversible_external_effect_marks_remote_deletions_and_not_local_ones() {
         "terraform destroy",
         "aws s3 rm s3://bucket --recursive",
         "psql -c 'DROP TABLE users'",
+        "aegis off",
+        "aegis uninstall",
+        "aegis snapshot prune --yes",
+        "aegis config init",
+        "aegis install-hooks --all",
+        "aegis setup-shell",
+        "npm publish",
+        "npm unpublish pkg@1.0.0",
     ] {
         assert!(
             scanner.assess(marked).has_irreversible_external_effect(),
