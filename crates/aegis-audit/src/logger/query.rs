@@ -96,10 +96,12 @@ impl AuditLogger {
                 }
             }
 
-            if base.explanation.as_ref().is_some_and(|explanation| {
-                explanation.policy.rationale
-                    == aegis_explanation::PolicyRationale::RestoreFirstApproval
-            }) {
+            if base.decision == Decision::AutoApproved
+                && base.explanation.as_ref().is_some_and(|explanation| {
+                    explanation.policy.rationale
+                        == aegis_explanation::PolicyRationale::RestoreFirstApproval
+                })
+            {
                 match base.recovery_degradation {
                     Some(degradation) => {
                         let _ = writeln!(
