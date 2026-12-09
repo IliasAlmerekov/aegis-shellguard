@@ -455,25 +455,25 @@ fn homebrew_formula_should_explain_post_install_setup_caveats() {
 }
 
 #[test]
-fn readme_should_document_homebrew_install_without_overclaiming_shell_setup() {
-    let readme = repo_file("docs/install.md");
+fn install_guide_should_document_homebrew_install_without_overclaiming_shell_setup() {
+    let install_guide = repo_file("docs/install.md");
 
     assert!(
-        readme.contains("brew tap IliasAlmerekov/aegis"),
+        install_guide.contains("brew tap IliasAlmerekov/aegis"),
         "install guide must document the tap command"
     );
     assert!(
-        readme.contains("brew install aegis"),
+        install_guide.contains("brew install aegis"),
         "install guide must document brew install"
     );
     assert!(
-        readme.contains(
+        install_guide.contains(
             "brew tap IliasAlmerekov/aegis\nbrew trust IliasAlmerekov/aegis\nbrew install aegis\n"
         ),
         "install guide must trust the tap between brew tap and brew install"
     );
     assert!(
-        readme.contains("Homebrew installs the binary only"),
+        install_guide.contains("Homebrew installs the binary only"),
         "install guide must explain that Homebrew does not run the global shell installer"
     );
 }

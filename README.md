@@ -54,10 +54,13 @@ PowerShell and `cmd.exe` are not supported. Homebrew, Codex, other agents, and u
 ## What Aegis does not do
 
 - It does not save gitignored files such as `.env` or `node_modules`.
-- It recognizes commands by known patterns. It does not read the scripts a
-  command runs, such as `sh ./cleanup.sh`, so it requires a Snapshot before
-  such a script runs.
-- It is not a security boundary against code that already runs as you.
+- It recognizes commands by known patterns. It misses obfuscated or encoded
+  commands and commands built at runtime, such as `eval "$(...)"`.
+- It does not read the scripts a command runs, such as `sh ./cleanup.sh`, so
+  it requires a Snapshot before such a script runs.
+- It is not a confidentiality boundary and not a privilege boundary: it does
+  not hide your files or secrets from a command, and it does not stop code
+  that already runs as you.
 
 The full list of limits is in [how it works](docs/how-it-works.md) and the
 [threat model](docs/threat-model.md).
@@ -76,7 +79,7 @@ published as
 | [Install guide](docs/install.md) | Every install channel, agent hooks, uninstall |
 | [How it works](docs/how-it-works.md) | Risk levels, Snapshots, the Sandbox, limits |
 | [Threat model](docs/threat-model.md) | Security scope and assumptions |
-| [Config schema](docs/config-schema.md) | `aegis.toml` reference |
+| [Config schema](docs/config-schema.md) | `config.toml` and `.aegis.toml` reference |
 | [Platform support](docs/platform-support.md) | Linux, macOS, WSL2 details |
 | [Troubleshooting](docs/troubleshooting.md) | Install, hook, and integrity problems |
 | [Architecture](ARCHITECTURE.md) | Crate map and the fail-closed rule |

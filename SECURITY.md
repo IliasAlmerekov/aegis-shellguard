@@ -58,7 +58,7 @@ The following are currently out of scope because they are documented non-goals o
 - reads of files or secrets from inside a confined command, because the Sandbox is not a confidentiality boundary
 - privilege escalation that needs a flaw outside Aegis, such as a kernel bug, because the Sandbox is not a privilege boundary
 
-The product also has explicit design limitations documented in `README.md`, and `docs/threat-model.md`. Reports based only on these known non-goals are out of scope:
+The product also has explicit design limitations documented in `docs/how-it-works.md` and `docs/threat-model.md`. Reports based only on these known non-goals are out of scope:
 
 - obfuscated shell input that requires full shell evaluation
 - indirect execution where a safe write is followed by a later dangerous invocation
