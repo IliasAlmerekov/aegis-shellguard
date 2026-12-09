@@ -81,6 +81,7 @@ One row per published advisory; a row may name several tests. When an advisory i
 | GHSA-7564-rmfj-ch4p | 0.6.11 | scanner | `crates/aegis-scanner/src/scanner/tests/ghsa_7564.rs::assess_dash_capital_c_reset_hard_is_danger_via_git001` |
 | GHSA-xprr-pwj3-gq85 | 0.7.1 | parser, source router | `crates/aegis-parser/src/tests/ansi_c_tests.rs::ansi_c_piece_joins_the_surrounding_word`, `crates/aegis-parser/src/tests/tokenizer_tests.rs::line_continuation_joins_the_word_outside_quotes`, `tests/source_router_planner_regression.rs::ansi_c_quoted_unclaimed_stages_require_approval` |
 | GHSA-vh2p-rcgv-xmg6 | 0.11.1 | confirmation (aegis-tui) | `tests/human_terminal.rs::ac1_forced_interactive_variable_with_piped_yes_is_denied`, `tests/human_terminal.rs::ac2_terminal_made_inside_an_agent_run_cannot_approve`, `tests/human_terminal.rs::ac3_watch_confirmation_on_an_agent_made_terminal_is_denied` |
+| GHSA-mwrg-x8m9-cvvw | 0.11.2 | scanner | `crates/aegis-scanner/src/scanner/tests/ghsa_mwrg.rs::ac1_dropdb_is_danger_via_db010`, `crates/aegis-scanner/src/scanner/tests/ghsa_mwrg.rs::ac3_mongo_drop_database_is_danger_via_db002`, `tests/full_pipeline_json.rs::json_output_dropdb_is_danger_and_prompts` |
 
 ## Disclosure expectations
 

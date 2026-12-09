@@ -150,10 +150,11 @@ _Avoid_: hard block, force block
 
 **Pattern**:
 A regex-based detection rule (built-in or user-defined) matched against the
-normalized command string; matches **anywhere** in the string. Database rules are
-regex `Pattern`s (match-anywhere), not `Token-prefix rule`s: SQL verbs (`DROP TABLE`)
-arrive embedded in `psql -c` / `mysql -e` / heredoc / stdin, not as a leading program
-token.
+normalized command string; matches **anywhere** in the string. Embedded database
+operations (SQL verbs such as `DROP TABLE`, and `dropDatabase`) are regex `Pattern`s
+(match-anywhere): they arrive inside `psql -c` / `mysql -e` / `mongosh --eval` /
+heredoc / stdin, not as a leading program token. Database client programs
+(`dropdb`, `mysqladmin ... drop`) are `Token-prefix rule`s instead.
 _Avoid_: rule, signature (reserve "rule" for prefix rules)
 
 **Data consumer**:
@@ -182,7 +183,9 @@ _Avoid_: inert heredoc, safe heredoc target
 A detection rule keyed on a command's `Effective program` token (e.g. `git`, `docker`) and
 matched against the token sequence — distinct from a regex `Pattern`. Git, Cloud,
 Docker, some Process, and some Filesystem rules (`wipefs`, `unlink` — where the
-destructive verb *is* the effective program) are token-prefix rules. `rm`'s own
+destructive verb *is* the effective program) are token-prefix rules, and so are the
+Database rules for client programs whose own name or subcommand destroys a database
+(`dropdb`, `mysqladmin drop`, `mariadb-admin drop`). `rm`'s own
 recursive-flag checks (`FS-020`, `PS-008`) are token-prefix rules too, so they
 find `-r`/`-R`/`--recursive` anywhere in the invocation, not only in the
 position right after `rm` that the `FS-001`/`PS-006` regexes are anchored to

@@ -42,6 +42,15 @@ impl PrefixRule {
             return redis_cli_flush_is_command(tokens);
         }
 
+        if self.id.as_ref() == "DB-010"
+            && tokens
+                .first()
+                .is_some_and(|t| t.eq_ignore_ascii_case("dropdb"))
+            && matches!(tokens, [_, "--help" | "-?" | "--version" | "-V"])
+        {
+            return false;
+        }
+
         aegis_parser::matches_prefix_with(&self.pattern, tokens, mode)
     }
 
