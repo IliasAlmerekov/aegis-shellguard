@@ -384,3 +384,24 @@ fn release_readiness_should_track_npm_and_cargo_evidence() {
         "release readiness must document Cargo source-build validation"
     );
 }
+
+#[test]
+fn package_descriptions_lead_with_rollback() {
+    let description = "Roll back what your AI agent broke: Aegis asks you before a destructive shell command and snapshots your project before it runs";
+    for manifest in ["Cargo.toml", "packaging/npm/package.json"] {
+        assert!(
+            repo_file(manifest).contains(description),
+            "{manifest} description must lead with rollback"
+        );
+    }
+    let npm_readme = repo_file("packaging/npm/README.md");
+    for needle in [
+        "aegis rollback --last",
+        "https://github.com/IliasAlmerekov/aegis-shellguard#readme",
+    ] {
+        assert!(
+            npm_readme.contains(needle),
+            "npm README must mention `{needle}`"
+        );
+    }
+}

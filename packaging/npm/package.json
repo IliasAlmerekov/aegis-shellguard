@@ -1,7 +1,7 @@
 {
   "name": "@iliasalmerekov/aegis",
   "version": "0.11.0",
-  "description": "Terminal proxy that intercepts AI agent shell commands and requires human confirmation before destructive operations",
+  "description": "Roll back what your AI agent broke: Aegis asks you before a destructive shell command and snapshots your project before it runs",
   "license": "MIT",
   "homepage": "https://github.com/IliasAlmerekov/aegis-shellguard",
   "repository": {

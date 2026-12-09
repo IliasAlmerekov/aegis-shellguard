@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ---
 
 ## [Unreleased]
+- Changed: the crates.io and npm descriptions and the npm README lead with rollback, and the `docs/how-it-works.md` flow shows the Snapshot before a Danger command and `aegis rollback --last` after it (#786).
 
 ## [0.11.0] (2026-12-09)
 
