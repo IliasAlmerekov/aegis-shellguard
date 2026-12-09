@@ -451,9 +451,11 @@ When it is not `off`, the run has no terminal, CI is not detected and the mode i
 - `Effect-opaque execution` is denied in both strengths: Aegis cannot see what will
   run.
 - A command whose rule marks an irreversible external effect (a force push, a
-  destructive statement on a database, a cloud resource deletion) is denied without a
-  terminal in both strengths. A local Snapshot cannot undo it, so the human runs it
-  in their own terminal.
+  destructive statement on a database, a cloud resource deletion, an npm publish) or
+  changes Aegis' own enforcement state (`aegis off`, `uninstall`, `snapshot prune`,
+  config and hook changes) is denied without a terminal in both strengths. A local
+  Snapshot cannot undo it, and the guard never approves its own removal, so the
+  human runs it in their own terminal.
 - A terminal made inside an agent run is not "no terminal": it keeps denying
   (GHSA-vh2p-rcgv-xmg6). An allowlist entry, a `Policy rule` and a persisted rule resolve
   before the setting, and `Mode::Strict` and `Mode::Audit` are unchanged.

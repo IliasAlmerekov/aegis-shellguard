@@ -7,7 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
-- Changed: a `Warn` or `Danger` command in a run with no terminal outside CI, such as a Claude Code or Codex Bash call, is no longer denied by default. The new global setting `restore_first_approval` defaults to `permissive`: Aegis takes the Snapshot, runs the command in the Sandbox, and `aegis rollback --last` restores it. `Block`, effect-opaque commands, force pushes, remote deletions, database drops and cloud deletions stay denied. Set `restore_first_approval = "off"` in the global config to keep the old denial, or `"strict"` to also deny a `Danger` command whose recovery is not ready (#777).
+- Changed: a `Warn` or `Danger` command in a run with no terminal outside CI, such as a Claude Code or Codex Bash call, is no longer denied by default. The new global setting `restore_first_approval` defaults to `permissive`: Aegis takes the Snapshot, runs the command in the Sandbox, and `aegis rollback --last` restores it. `Block`, effect-opaque commands, force pushes, remote deletions, database drops, cloud deletions, npm publishes and commands that change Aegis itself (`aegis off`, `uninstall`) stay denied. Set `restore_first_approval = "off"` in the global config to keep the old denial, or `"strict"` to also deny a `Danger` command whose recovery is not ready (#777).
 
 ## [0.11.1] (2026-12-09)
 

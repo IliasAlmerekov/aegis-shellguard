@@ -31,7 +31,8 @@ human can answer the "ask first" step. By default (`restore_first_approval =
 "permissive"`) Aegis then approves `Warn` and `Danger` commands itself: a `Danger`
 command gets its Snapshot first, runs in the Sandbox, and `aegis rollback --last`
 restores it. `Block`, effect-opaque commands, force pushes, remote deletions, database
-drops and cloud deletions are still denied. See "Restore-first approval" below.
+drops, cloud deletions, npm publishes and commands that change Aegis itself (`aegis off`,
+`uninstall`) are still denied. See "Restore-first approval" below.
 
 ## Risk levels
 
@@ -73,7 +74,7 @@ restore. The global setting `restore_first_approval` controls what happens when 
 | `off` | Deny, as before. |
 
 It never changes `Block`, an effect-opaque command, a command whose rule marks an
-irreversible external effect, a terminal an agent made, an allowlist or policy-rule
+irreversible external effect or changes Aegis itself, a terminal an agent made, an allowlist or policy-rule
 outcome, `Mode::Strict` or `Mode::Audit`. The audit entry is `AutoApproved` with the
 rationale `RestoreFirstApproval`, shown by `aegis audit` as "approved by: restore-first
 approval". To bring the old behavior back, set `restore_first_approval = "off"` in

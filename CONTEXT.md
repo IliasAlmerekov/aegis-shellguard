@@ -708,7 +708,10 @@ _Avoid_: agent mode, auto mode (`Mode` is a different setting)
 **Irreversible external effect**:
 The mark on a built-in `Warn` or `Danger` rule whose effect lands outside the machine,
 so a local `Snapshot` cannot undo it: the Cloud and Database rules, the git force push
-and the remote branch or tag deletion. A `Restore-first approval` never approves it.
+and the remote branch or tag deletion, and the npm publish and unpublish. The whole
+Aegis category carries it too, though those rules change Aegis' own enforcement state
+rather than something external: the guard never approves its own removal. A
+`Restore-first approval` never approves a marked command.
 _Avoid_: remote effect, destructive rule
 
 **Required recovery**:

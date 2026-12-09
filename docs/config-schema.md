@@ -443,8 +443,10 @@ Current runtime behavior:
 
 - it acts only in `Protect`, and only on a command that would otherwise prompt
 - `Block`, an `Effect-opaque execution`, a command whose rule marks an irreversible
-  external effect (force push, remote deletion, database drop, cloud deletion) and a
-  terminal made inside an agent run keep denying
+  external effect (force push, remote deletion, database drop, cloud deletion, npm
+  publish), a command that changes Aegis' own enforcement state (`aegis off`,
+  `uninstall`, `snapshot prune`, config and hook changes) and a terminal made inside
+  an agent run keep denying
 - an allowlist entry, a `Policy rule` and a persisted rule resolve before the setting
 - with CI detected (`AEGIS_CI` overrides detection either way), the setting has no effect
 - `Strict` and `Audit` modes are unchanged

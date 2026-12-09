@@ -123,8 +123,11 @@ command that the agent platform's own prompt let through runs.
   `Policy rule` outcome, `Mode::Strict` and `Mode::Audit` keep their result
 - `Effect-opaque execution` is denied in both strengths
 - a command whose rule marks an irreversible external effect (force push, remote
-  branch or tag deletion, a database drop, cloud resource deletion) is denied without
-  a terminal in both strengths, because a local Snapshot cannot undo it
+  branch or tag deletion, a database drop, cloud resource deletion, an npm publish) is
+  denied without a terminal in both strengths, because a local Snapshot cannot undo it
+- a command that changes Aegis' own enforcement state (`aegis off`, `uninstall`,
+  `snapshot prune`, `rollback`, config and hook changes) is denied the same way: the
+  guard never approves its own removal, and a rollback cannot undo it
 - a terminal made inside an agent run is not "no terminal"; it keeps denying
 - a `Danger` command gets a Snapshot first. `strict` runs it only when `Required
   recovery` is met. `permissive` (the default) also runs it without recovery, prints a
