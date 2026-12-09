@@ -1,6 +1,12 @@
 # @iliasalmerekov/aegis
 
-NPM distribution wrapper for Aegis.
+Aegis checks every shell command your AI agent runs. Before a destructive
+command, it asks you first and saves a Snapshot of your project, and
+`aegis rollback --last` brings the files back if the command still breaks
+something. See the
+[project README](https://github.com/IliasAlmerekov/aegis-shellguard#readme).
+
+This package is the npm distribution of Aegis.
 
 ```bash
 npm i -g @iliasalmerekov/aegis

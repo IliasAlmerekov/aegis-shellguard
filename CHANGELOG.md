@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ---
 
 ## [Unreleased]
+- Changed: the crates.io and npm descriptions and the npm README lead with rollback, and the `docs/how-it-works.md` flow shows the Snapshot before a Danger command and `aegis rollback --last` after it (#786).
 - Changed: the README is now a short overview with one install path, what Aegis does and does not do, and how to report a bypass. Every install channel, agent hooks, and uninstall move to `docs/install.md`, and the doc-contract tests check the install and limitation text in `docs/install.md` and `docs/how-it-works.md` (#783).
 
 - Changed: database role deletion is now `Warn`: the client program `dropuser` and the SQL statements `DROP ROLE` and `DROP USER`, which were auto-approved before. A role's password and memberships go with it, and on MySQL its grants too. These are database effects Aegis cannot restore, so a run with no terminal denies them instead of approving them by restore-first (#793)
