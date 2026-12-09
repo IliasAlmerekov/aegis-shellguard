@@ -1,5 +1,3 @@
-//! Restore-first approval: planning disposition and recovery gate.
-
 use aegis_config::AegisConfig;
 use aegis_policy::{ExecutionTransport, PolicyRationale};
 use aegis_snapshot::SnapshotCoverage;
