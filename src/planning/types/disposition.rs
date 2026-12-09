@@ -157,13 +157,13 @@ impl InterceptionPlan {
             };
         };
         match restore_first {
-            Some(RestoreFirstApproval::Strict) => {
+            Some(RestoreFirstApproval::Strict | RestoreFirstApproval::Off) => {
                 out.warn(&format!(
                     "denied: recovery is not ready ({degradation:?}) and restore_first_approval = \"strict\""
                 ));
                 return RecoveryGate::Deny(degradation);
             }
-            Some(_) => {
+            Some(RestoreFirstApproval::Permissive) => {
                 out.warn(&format!(
                     "this command cannot be rolled back: recovery is not ready ({degradation:?})"
                 ));
