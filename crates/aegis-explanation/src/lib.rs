@@ -58,6 +58,9 @@ impl PolicyExplanation {
             PolicyRationale::StrictPolicy => "blocked by strict mode",
             PolicyRationale::BlocklistOverride => "blocked by user-defined blocklist rule",
             PolicyRationale::PolicyRulesOverride => "overridden by typed policy rule",
+            PolicyRationale::RestoreFirstApproval => {
+                "restore-first approval: no terminal, recovery taken before the run"
+            }
         }
     }
 }

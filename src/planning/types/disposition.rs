@@ -8,7 +8,7 @@ use aegis_parser::{extract_prefix, split_tokens};
 use aegis_policy::BlockReason;
 use aegis_snapshot::SnapshotCoverage;
 use aegis_tui::{PromptDecision, RecoveryPromptDecision};
-use aegis_types::{Assessment, Decision, RecoveryDegradation};
+use aegis_types::{Assessment, Decision, RecoveryDegradation, RestoreFirstApproval, RiskLevel};
 
 use crate::explanation::CommandExplanation;
 use crate::planning::{ExecutionDisposition, GitTargetPlan, InterceptionPlan, SnapshotPlan};
@@ -135,9 +135,15 @@ impl InterceptionPlan {
         if persistence_block.is_some() {
             out.warn("allow rule not saved: Recovery is not ready for this run");
         }
-        let degradation = self
-            .plan_recovery_degradation(decision == Decision::AutoApproved, coverage)
-            .or(persistence_block);
+        let restore_first = self.decision_context.restore_first();
+        let warn_under_restore_first =
+            restore_first.is_some() && self.assessment.risk == RiskLevel::Warn;
+        let degradation = if warn_under_restore_first {
+            None
+        } else {
+            self.plan_recovery_degradation(decision == Decision::AutoApproved, coverage)
+                .or(persistence_block)
+        };
         if approve_always
             && degradation.is_none()
             && let Some(cwd) = cwd
@@ -150,6 +156,24 @@ impl InterceptionPlan {
                 degradation: None,
             };
         };
+        match restore_first {
+            Some(RestoreFirstApproval::Strict) => {
+                out.warn(&format!(
+                    "denied: recovery is not ready ({degradation:?}) and restore_first_approval = \"strict\""
+                ));
+                return RecoveryGate::Deny(degradation);
+            }
+            Some(_) => {
+                out.warn(&format!(
+                    "this command cannot be rolled back: recovery is not ready ({degradation:?})"
+                ));
+                return RecoveryGate::Run {
+                    decision,
+                    degradation: Some(degradation),
+                };
+            }
+            None => {}
+        }
         match out.recovery_override(degradation) {
             RecoveryPromptDecision::RunOnceWithoutRecovery => RecoveryGate::Run {
                 decision: Decision::Approved,

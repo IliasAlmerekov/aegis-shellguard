@@ -10,6 +10,7 @@ mod tty_renderer;
 pub use execution_renderer::ExecutionRenderer;
 pub use execution_renderer::TerminalRenderer;
 pub use execution_renderer::{ExecutionRendererCall, TestRenderer};
+pub use lineage::run_has_no_terminal;
 
 pub use recovery_screen::{
     RecoveryPromptDecision, show_recovery_override_decision, show_recovery_override_via_tty,

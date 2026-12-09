@@ -85,6 +85,7 @@ pub enum PolicyRationale {
     StrictPolicy,
     BlocklistOverride,
     PolicyRulesOverride,
+    RestoreFirstApproval,
 }
 
 impl PolicyRationale {
@@ -99,6 +100,7 @@ impl PolicyRationale {
             Self::AuditMode
             | Self::SafeCommand
             | Self::AllowlistOverride
+            | Self::RestoreFirstApproval
             | Self::RequiresConfirmation
             | Self::AnalysisConfirmationRequired
             | Self::AnalysisOverrideRequired => None,

@@ -27,6 +27,7 @@ pub struct RuntimeConfig {
     pub ci_policy: aegis_types::CiPolicy,
     pub strict_allowlist_override: AllowlistOverrideLevel,
     pub snapshot_policy: SnapshotPolicy,
+    pub restore_first_approval: aegis_types::RestoreFirstApproval,
     pub sandbox: Option<aegis_sandbox::SandboxConfig>,
     pub language_analysis_aliases: Vec<aegis_config::TrustedAlias>,
     pub language_analysis_budget: crate::analysis::OrchestrationBudget,
@@ -45,6 +46,7 @@ impl From<&AegisConfig> for RuntimeConfig {
             ci_policy: config.ci_policy,
             strict_allowlist_override: config.allowlist_override_level,
             snapshot_policy: config.snapshot_policy,
+            restore_first_approval: config.restore_first_approval,
             sandbox,
             language_analysis_aliases: config.language_analysis.trusted_aliases.clone(),
             language_analysis_budget: crate::analysis::OrchestrationBudget {
@@ -78,6 +80,7 @@ pub struct RuntimeContext {
     async_handle: Handle,
     audit_logger: AuditLogger,
     policy_rules: Vec<aegis_config::PolicyRule>,
+    no_terminal: bool,
 }
 
 pub struct CommandFacts {
@@ -164,7 +167,16 @@ impl RuntimeContext {
             auto_prune_config: config,
             policy_rules,
             scanner,
+            no_terminal: false,
         })
+    }
+
+    pub fn set_no_terminal(&mut self, no_terminal: bool) {
+        self.no_terminal = no_terminal;
+    }
+
+    pub fn no_terminal(&self) -> bool {
+        self.no_terminal
     }
 
     pub fn config(&self) -> &RuntimeConfig {

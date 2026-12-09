@@ -10,7 +10,9 @@ use std::fs;
 use std::process::Stdio;
 
 use serde_json::Value;
-use support::{base_command, init_git_repo, read_audit_entries, write_executable};
+use support::{
+    base_command, init_git_repo, read_audit_entries, write_executable, write_global_config,
+};
 use tempfile::TempDir;
 
 #[test]
@@ -50,6 +52,7 @@ description = "Treat hello echo as suspicious"
 #[test]
 fn mode_config_changes_runtime_outcome_for_same_warn_command() {
     let home = TempDir::new().unwrap();
+    write_global_config(home.path(), "restore_first_approval = \"off\"\n");
     let protect_workspace = TempDir::new().unwrap();
     let strict_workspace = TempDir::new().unwrap();
 

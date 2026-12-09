@@ -33,6 +33,15 @@ pub enum Category {
     Aegis,
 }
 
+impl Pattern {
+    #[must_use]
+    pub fn irreversible_external_effect(&self) -> bool {
+        self.risk >= RiskLevel::Warn
+            && (matches!(self.category, Category::Cloud | Category::Database)
+                || matches!(&*self.id, "GIT-003" | "GIT-009"))
+    }
+}
+
 pub type PrefixPattern = Vec<PatternToken>;
 
 #[derive(Debug, Clone, PartialEq)]

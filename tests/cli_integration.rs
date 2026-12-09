@@ -10,7 +10,7 @@ use std::fs;
 use std::process::Stdio;
 
 use serde_json::Value;
-use support::{base_command, read_audit_entries};
+use support::{base_command, read_audit_entries, write_global_config};
 use tempfile::TempDir;
 
 #[test]
@@ -139,6 +139,7 @@ fn evaluation_json_reports_prompt_decision_and_does_not_execute_command() {
 #[test]
 fn audit_entry_is_appended_for_execution_and_denial_decisions() {
     let home = TempDir::new().unwrap();
+    write_global_config(home.path(), "restore_first_approval = \"off\"\n");
 
     let safe_output = base_command(home.path())
         .args(["-c", "printf safe"])

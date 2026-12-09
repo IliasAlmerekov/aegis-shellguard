@@ -71,9 +71,18 @@ fn resolve_channel(
     }
 }
 
-pub(crate) fn input_is_human_terminal(input: Input, confirmation_due: bool) -> bool {
+fn has_terminal(input: Input) -> bool {
     use std::io::IsTerminal;
-    let has_terminal = input == Input::ControllingTerminal || io::stdin().is_terminal();
+    input == Input::ControllingTerminal || io::stdin().is_terminal()
+}
+
+#[must_use]
+pub fn run_has_no_terminal() -> bool {
+    resolve_channel(true, has_terminal(stdin_input()), || false) == Channel::NoTerminal
+}
+
+pub(crate) fn input_is_human_terminal(input: Input, confirmation_due: bool) -> bool {
+    let has_terminal = has_terminal(input);
     let channel = resolve_channel(confirmation_due, has_terminal, || {
         let entries = walk(read_process);
         lineage_is_human(&entries)

@@ -359,6 +359,7 @@ max_file_size_bytes = 0
 #[test]
 fn danger_command_with_eof_stdin_is_denied() {
     let home = TempDir::new().unwrap();
+    write_global_config(home.path(), "restore_first_approval = \"off\"\n");
     let target = home.path().join("sentinel_eof_test");
     fs::create_dir_all(&target).unwrap();
 
@@ -382,6 +383,7 @@ fn danger_command_with_eof_stdin_is_denied() {
 #[test]
 fn warn_command_non_interactive_is_denied() {
     let home = TempDir::new().unwrap();
+    write_global_config(home.path(), "restore_first_approval = \"off\"\n");
 
     let output = base_command(home.path())
         .args(["-c", "git stash clear"])

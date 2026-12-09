@@ -173,6 +173,13 @@ pub struct Assessment {
 }
 
 impl Assessment {
+    #[must_use]
+    pub fn has_irreversible_external_effect(&self) -> bool {
+        self.matched
+            .iter()
+            .any(|m| m.pattern.irreversible_external_effect())
+    }
+
     pub fn decision_source(&self) -> DecisionSource {
         if self.matched.is_empty() {
             return DecisionSource::Fallback;

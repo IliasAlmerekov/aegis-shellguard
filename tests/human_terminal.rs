@@ -15,7 +15,7 @@ use support::human_terminal::{
     Pty, detach_session, run_on_agent_made_terminal, run_on_human_terminal,
     run_with_stdin_from_dev_tty, run_with_stdin_on_another_terminal,
 };
-use support::{base_command, read_audit_entries};
+use support::{base_command, read_audit_entries, write_global_config};
 use tempfile::TempDir;
 
 const ROLE: &str = "AEGIS_TEST_TERMINAL_ROLE";
@@ -116,6 +116,7 @@ fn run_on_nested_terminal(
 #[test]
 fn ac1_forced_interactive_variable_with_piped_yes_is_denied() {
     let home = TempDir::new().unwrap();
+    write_global_config(home.path(), "restore_first_approval = \"off\"\n");
     let workspace = TempDir::new().unwrap();
     let target = victim(workspace.path());
 

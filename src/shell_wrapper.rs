@@ -37,7 +37,10 @@ pub(crate) fn run_shell_wrapper(
         }
     }
 
-    let prepared = prepare_planner(verbosity.is_verbose(), handle.clone());
+    let mut prepared = prepare_planner(verbosity.is_verbose(), handle.clone());
+    if let PreparedPlanner::Ready(context) = &mut prepared {
+        context.set_no_terminal(aegis_tui::run_has_no_terminal());
+    }
     let cwd_state = match env::current_dir() {
         Ok(path) => CwdState::Resolved(path),
         Err(_) => CwdState::Unavailable,

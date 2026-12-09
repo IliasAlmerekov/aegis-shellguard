@@ -6,7 +6,7 @@ use crate::planning::git_target::GitTargetPlan;
 use crate::runtime::{AuditWriteOptions, RuntimeContext};
 use aegis_config::AllowlistMatch;
 use aegis_policy::{ExecutionTransport, PolicyAction, PolicyDecision};
-use aegis_types::{Assessment, Decision, Mode, RiskLevel, SandboxStatus};
+use aegis_types::{Assessment, Decision, Mode, RestoreFirstApproval, RiskLevel, SandboxStatus};
 use std::path::Path;
 
 pub mod disposition;
@@ -161,6 +161,7 @@ pub struct DecisionContext {
     applicable_snapshot_plugins: Vec<&'static str>,
     git_targets: GitTargetPlan,
     recovery_opt_out: bool,
+    restore_first: Option<RestoreFirstApproval>,
 }
 
 impl DecisionContext {
@@ -179,7 +180,20 @@ impl DecisionContext {
             applicable_snapshot_plugins,
             git_targets: GitTargetPlan::default(),
             recovery_opt_out: false,
+            restore_first: None,
         }
+    }
+
+    pub(crate) fn with_restore_first(
+        mut self,
+        restore_first: Option<RestoreFirstApproval>,
+    ) -> Self {
+        self.restore_first = restore_first;
+        self
+    }
+
+    pub fn restore_first(&self) -> Option<RestoreFirstApproval> {
+        self.restore_first
     }
 
     pub(crate) fn with_git_targets(mut self, git_targets: GitTargetPlan) -> Self {
