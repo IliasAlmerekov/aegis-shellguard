@@ -368,7 +368,7 @@ fn query_of_an_absent_parent_is_empty_without_creating_filesystem_state() {
 
 #[test]
 fn text_names_restore_first_approval_only_for_auto_approved_entries() {
-    let mut text_for = |decision: Decision| {
+    let text_for = |decision: Decision| {
         let mut audit = entry(0, RiskLevel::Danger);
         audit.as_base_mut().decision = decision;
         let mut explanation = explanation_with_match_text("rm -rf x");
