@@ -11,7 +11,7 @@ This page covers common operational failures and practical recovery steps.
 **Fix:**
 
 1. Run inside WSL2 Linux terminal (not native PowerShell/cmd).
-2. Confirm `README.md` platform policy and support matrix.
+2. Confirm the platform policy and support matrix in `docs/platform-support.md`.
 
 ### `checksum verification failed`
 

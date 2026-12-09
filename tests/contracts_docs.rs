@@ -62,7 +62,7 @@ fn threat_model_is_current_and_documents_non_goals_honestly() {
 fn h9_public_docs_distinguish_required_recovery_from_best_effort_snapshots() {
     let threat_model = fs::read_to_string(repo_path("docs/threat-model.md")).unwrap();
     let config_schema = fs::read_to_string(repo_path("docs/config-schema.md")).unwrap();
-    let readme = fs::read_to_string(repo_path("README.md")).unwrap();
+    let how_it_works = fs::read_to_string(repo_path("docs/how-it-works.md")).unwrap();
 
     for needle in [
         "Effect-opaque execution",
@@ -92,7 +92,10 @@ fn h9_public_docs_distinguish_required_recovery_from_best_effort_snapshots() {
         "Run once without recovery",
         "does not inspect the referenced script",
     ] {
-        assert!(readme.contains(needle), "README must mention `{needle}`");
+        assert!(
+            how_it_works.contains(needle),
+            "how it works must mention `{needle}`"
+        );
     }
     for stale in [
         "when snapshots are requested, that matters only for `Danger`",
@@ -163,8 +166,11 @@ fn prd_defines_the_mandatory_sandbox_contract() {
     assert_no_confidentiality_overclaims(&prd, "PRD.md");
 }
 
-const DERIVED_SANDBOX_DOCS: [&str; 3] =
-    ["README.md", "docs/config-schema.md", "docs/threat-model.md"];
+const DERIVED_SANDBOX_DOCS: [&str; 3] = [
+    "docs/how-it-works.md",
+    "docs/config-schema.md",
+    "docs/threat-model.md",
+];
 
 const PRE_1_0_SANDBOX_MARKER: &str = "current pre-1.0 implementation";
 
@@ -190,7 +196,7 @@ fn derived_docs_state_the_mandatory_sandbox_contract() {
         assert_no_confidentiality_overclaims(&contents, doc);
     }
 
-    for doc in ["README.md", "docs/config-schema.md", "docs/threat-model.md"] {
+    for doc in DERIVED_SANDBOX_DOCS {
         let contents = fs::read_to_string(repo_path(doc)).unwrap();
         assert!(
             contents.contains("write/network guardrail"),
@@ -248,7 +254,7 @@ fn sandbox_platform_seams_stay_documented() {
     assert!(config_schema.contains("macOS permits `file-read*`"));
     assert!(config_schema.contains("read-only system mounts"));
 
-    for doc in ["README.md", "docs/config-schema.md"] {
+    for doc in ["docs/how-it-works.md", "docs/config-schema.md"] {
         let contents = fs::read_to_string(repo_path(doc)).unwrap();
         assert!(
             contents.contains("sandbox_status = \"unavailable\""),
@@ -267,7 +273,7 @@ fn m3a_docs_keep_disabled_passthrough_and_hook_refresh_explicit() {
             .join(" ")
     }
 
-    let readme = unwrapped("README.md");
+    let install_guide = unwrapped("docs/install.md");
     let troubleshooting = unwrapped("docs/troubleshooting.md");
 
     for needle in [
@@ -276,14 +282,15 @@ fn m3a_docs_keep_disabled_passthrough_and_hook_refresh_explicit() {
         "`aegis on` re-enables enforcement",
     ] {
         assert!(
-            readme.contains(needle),
-            "README must document the disabled-Toggle session contract `{needle}`"
+            install_guide.contains(needle),
+            "install guide must document the disabled-Toggle session contract `{needle}`"
         );
     }
 
     assert!(
-        readme.contains("CI keeps enforcement active even if the local disabled flag exists"),
-        "README must document that CI overrides a local disabled Toggle"
+        install_guide
+            .contains("CI keeps enforcement active even if the local disabled flag exists"),
+        "install guide must document that CI overrides a local disabled Toggle"
     );
 
     for needle in [
@@ -301,7 +308,7 @@ fn m3a_docs_keep_disabled_passthrough_and_hook_refresh_explicit() {
         "audits every session start",
         "session-start notices are recorded in the audit log",
     ] {
-        let lower = readme.to_ascii_lowercase();
+        let lower = install_guide.to_ascii_lowercase();
         assert!(
             !lower.contains(forbidden),
             "docs must not claim session-start notices are audited: `{forbidden}`"
@@ -312,6 +319,10 @@ fn m3a_docs_keep_disabled_passthrough_and_hook_refresh_explicit() {
 #[test]
 fn readme_links_to_contract_docs() {
     let readme = fs::read_to_string(repo_path("README.md")).expect("README.md must exist");
+    assert!(
+        readme.contains("[Install guide](docs/install.md)"),
+        "README must link to the install guide"
+    );
     assert!(
         readme.contains("[Architecture](ARCHITECTURE.md)"),
         "README must link to the architecture document"
@@ -328,6 +339,12 @@ fn readme_links_to_contract_docs() {
         readme.contains("[Release readiness](docs/release-readiness.md)"),
         "README must link to release-readiness contract document"
     );
+}
+
+#[test]
+fn install_guide_documents_every_install_channel_and_uninstall() {
+    let install_guide =
+        fs::read_to_string(repo_path("docs/install.md")).expect("docs/install.md must exist");
     for needle in [
         "command -v aegis",
         "aegis --version",
@@ -347,7 +364,30 @@ fn readme_links_to_contract_docs() {
         "Uninstall",
         "uninstall.sh",
     ] {
-        assert!(readme.contains(needle), "README must mention `{needle}`");
+        assert!(
+            install_guide.contains(needle),
+            "install guide must mention `{needle}`"
+        );
+    }
+}
+
+#[test]
+fn readme_shows_the_prd_honest_boundaries() {
+    let readme = fs::read_to_string(repo_path("README.md"))
+        .expect("README.md must exist")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    for needle in [
+        "not a confidentiality boundary",
+        "not a privilege boundary",
+        "obfuscated or encoded commands",
+        "`eval \"$(...)\"`",
+    ] {
+        assert!(
+            readme.contains(needle),
+            "README must show the PRD honest boundary `{needle}`"
+        );
     }
 }
 
@@ -459,15 +499,16 @@ fn troubleshooting_covers_manual_checksum_and_integrity_verification() {
 
 #[test]
 fn docs_should_document_explicit_shell_proxy_setup() {
-    let readme = fs::read_to_string(repo_path("README.md")).expect("README.md must exist");
+    let install_guide =
+        fs::read_to_string(repo_path("docs/install.md")).expect("docs/install.md must exist");
 
     assert!(
-        readme.contains("aegis setup-shell"),
-        "README must document the explicit `aegis setup-shell` opt-in command"
+        install_guide.contains("aegis setup-shell"),
+        "install guide must document the explicit `aegis setup-shell` opt-in command"
     );
     assert!(
-        readme.contains("aegis setup-shell --remove"),
-        "README must document how to undo shell-proxy setup with `aegis setup-shell --remove`"
+        install_guide.contains("aegis setup-shell --remove"),
+        "install guide must document how to undo shell-proxy setup with `aegis setup-shell --remove`"
     );
 }
 
@@ -509,7 +550,7 @@ fn m4_docs_keep_the_fail_closed_hook_panic_guarantee_and_its_non_goals_explicit(
 
     let threat_model = unwrapped("docs/threat-model.md");
     let troubleshooting = unwrapped("docs/troubleshooting.md");
-    let readme = unwrapped("README.md");
+    let install_guide = unwrapped("docs/install.md");
     let context = fs::read_to_string(repo_path("CONTEXT.md")).unwrap();
 
     for needle in [
@@ -535,8 +576,8 @@ fn m4_docs_keep_the_fail_closed_hook_panic_guarantee_and_its_non_goals_explicit(
         );
     }
     assert!(
-        readme.contains("fail-closed panic layer"),
-        "README must tell users that refreshing the hooks gains the fail-closed panic layer"
+        install_guide.contains("fail-closed panic layer"),
+        "install guide must tell users that refreshing the hooks gains the fail-closed panic layer"
     );
 
     assert!(

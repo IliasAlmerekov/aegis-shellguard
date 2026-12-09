@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ---
 
 ## [Unreleased]
+- Changed: the README is now a short overview with one install path, what Aegis does and does not do, and how to report a bypass. Every install channel, agent hooks, and uninstall move to `docs/install.md`, and the doc-contract tests check the install and limitation text in `docs/install.md` and `docs/how-it-works.md` (#783).
 
 ## [0.11.0] (2026-12-09)
 

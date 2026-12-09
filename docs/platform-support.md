@@ -53,7 +53,7 @@ access only when `allow_network` is set.
 
 When the Sandbox is `Unavailable`, the 1.0 contract blocks the command. The
 0.x binary still runs the command unconfined with a warning when the Sandbox
-is unavailable. The README describes the difference.
+is unavailable. [How it works](how-it-works.md#the-sandbox) describes the difference.
 
 ### Nested Seatbelt on macOS
 
