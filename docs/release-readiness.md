@@ -465,7 +465,7 @@ line.
      the installed binary and the preserved real shell respectively
 
 6. If you want the convenience wrapper behavior too, follow the wrapper
-   instructions in `README.md` or use the convenience installer path instead.
+   instructions in `docs/install.md` or use the convenience installer path instead.
    The convenience installer now performs the global shell-setup path only and
    rejects the removed `AEGIS_SETUP_MODE` / `AEGIS_SKIP_SHELL_SETUP` controls.
    Automatic shell setup recognizes `bash` and `zsh`; for another shell or a
