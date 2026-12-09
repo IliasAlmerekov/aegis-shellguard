@@ -10,11 +10,9 @@ use std::fs;
 use std::path::Path;
 use std::process::{Output, Stdio};
 
+use aegis_types::{EXIT_BLOCKED, EXIT_DENIED};
 use support::{base_command, init_git_repo, read_audit_entries, write_global_config};
 use tempfile::TempDir;
-
-const EXIT_DENIED: i32 = 2;
-const EXIT_BLOCKED: i32 = 3;
 
 struct World {
     home: TempDir,
@@ -223,6 +221,26 @@ fn aegis_own_commands_and_registry_publishes_are_denied_in_both_strengths() {
             !world.home.path().join(".aegis").join("disabled").exists(),
             "{setting}: `aegis off` must not have run"
         );
+    }
+}
+
+#[test]
+fn a_command_the_scanner_could_not_analyse_is_denied_in_both_strengths() {
+    for setting in ["strict", "permissive"] {
+        let world = World::new(&format!("restore_first_approval = \"{setting}\"\n"));
+        let marker = world.dir().join("ran");
+        let command = format!("touch {} # {}", marker.display(), "a".repeat(70_000));
+
+        let output = world.command(&command);
+
+        assert_eq!(
+            output.status.code(),
+            Some(EXIT_DENIED),
+            "{setting}: {}",
+            stderr(&output)
+        );
+        assert!(!marker.exists(), "{setting}: the command must not run");
+        assert_eq!(world.last_entry()["decision"], "Denied", "{setting}");
     }
 }
 

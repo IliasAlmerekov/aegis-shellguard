@@ -174,6 +174,13 @@ pub struct Assessment {
 
 impl Assessment {
     #[must_use]
+    pub fn has_scan_uncertainty(&self) -> bool {
+        self.matched
+            .iter()
+            .any(|m| m.pattern.id.starts_with("SCAN-"))
+    }
+
+    #[must_use]
     pub fn has_irreversible_external_effect(&self) -> bool {
         self.matched
             .iter()

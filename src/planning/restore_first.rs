@@ -21,6 +21,7 @@ pub(super) fn apply(
         && decision.rationale == PolicyRationale::RequiresConfirmation
         && matches!(assessment.risk, RiskLevel::Warn | RiskLevel::Danger)
         && !assessment.effect_opaque
+        && !assessment.has_scan_uncertainty()
         && !assessment.has_irreversible_external_effect();
     if !applies {
         return (decision, None);

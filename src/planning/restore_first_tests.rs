@@ -210,6 +210,19 @@ fn block_and_effect_opaque_keep_their_result_in_both_strengths() {
 }
 
 #[test]
+fn scan_uncertainty_is_denied_without_a_terminal_in_both_strengths() {
+    let oversized = format!("echo {}", "a".repeat(70_000));
+    for setting in [
+        RestoreFirstApproval::Strict,
+        RestoreFirstApproval::Permissive,
+    ] {
+        let plan = Run::agent(setting).plan(&oversized);
+        let (verdict, _) = decide(&plan, &oversized);
+        assert_eq!(verdict.decision, Decision::Denied);
+    }
+}
+
+#[test]
 fn irreversible_external_effects_are_denied_without_a_terminal_in_both_strengths() {
     for setting in [
         RestoreFirstApproval::Strict,
