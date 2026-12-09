@@ -442,7 +442,7 @@ Supported values:
 Current runtime behavior:
 
 - it acts only in `Protect`, and only on a command that would otherwise prompt
-- `Block`, an `Effect-opaque execution`, a command whose rule marks an irreversible
+- `Block`, an `Effect-opaque execution`, a command the scanner could not analyse, a command whose rule marks an irreversible
   external effect (force push, remote deletion, database drop, cloud deletion, npm
   publish), a command that changes Aegis' own enforcement state (`aegis off`,
   `uninstall`, `snapshot prune`, config and hook changes) and a terminal made inside

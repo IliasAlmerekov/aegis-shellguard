@@ -449,7 +449,8 @@ When it is not `off`, the run has no terminal, CI is not detected and the mode i
   loud warning that it cannot be rolled back. The audit entry records the missing
   recovery.
 - `Effect-opaque execution` is denied in both strengths: Aegis cannot see what will
-  run.
+  run. So is a command the scanner could not analyse (it hit a length or nesting
+  limit), for the same reason.
 - A command whose rule marks an irreversible external effect (a force push, a
   destructive statement on a database, a cloud resource deletion, an npm publish) or
   changes Aegis' own enforcement state (`aegis off`, `uninstall`, `snapshot prune`,

@@ -30,7 +30,7 @@ In a run with no terminal outside CI (for example a Claude Code or Codex Bash ca
 human can answer the "ask first" step. By default (`restore_first_approval =
 "permissive"`) Aegis then approves `Warn` and `Danger` commands itself: a `Danger`
 command gets its Snapshot first, runs in the Sandbox, and `aegis rollback --last`
-restores it. `Block`, effect-opaque commands, force pushes, remote deletions, database
+restores it. `Block`, effect-opaque commands, commands the scanner could not analyse, force pushes, remote deletions, database
 drops, cloud deletions, npm publishes and commands that change Aegis itself (`aegis off`,
 `uninstall`) are still denied. See "Restore-first approval" below.
 

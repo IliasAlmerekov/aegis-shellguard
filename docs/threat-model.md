@@ -121,7 +121,8 @@ command that the agent platform's own prompt let through runs.
 - the approval needs all of: the setting not `off`, no terminal, CI not detected,
   `Mode::Protect`, a command that would otherwise prompt. `Block`, an allowlist or
   `Policy rule` outcome, `Mode::Strict` and `Mode::Audit` keep their result
-- `Effect-opaque execution` is denied in both strengths
+- `Effect-opaque execution` is denied in both strengths, and so is a command the scanner
+  could not analyse (over a length or nesting limit, the `SCAN-` fallbacks)
 - a command whose rule marks an irreversible external effect (force push, remote
   branch or tag deletion, a database drop, cloud resource deletion, an npm publish) is
   denied without a terminal in both strengths, because a local Snapshot cannot undo it

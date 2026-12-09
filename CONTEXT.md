@@ -699,7 +699,8 @@ gets outside CI, when the global setting is on. No human decides. A `Danger` com
 gets a `Snapshot` attempt first. In the `strict` strength it runs only under
 `Required recovery`; in the `permissive` strength it also runs without recovery, with a
 loud warning. A `Warn` command runs with its `Snapshot` taken by the usual rules. A
-`Block` outcome, an `Effect-opaque execution`, a CI run and a command with an
+`Block` outcome, an `Effect-opaque execution`, a command the scanner could not
+analyse, a CI run and a command with an
 `Irreversible external effect` keep their own result: denied without a terminal in both
 strengths. A terminal an agent made is not "no terminal". Audited as `AutoApproved`
 with the rationale `RestoreFirstApproval`.
@@ -766,7 +767,11 @@ The trusted, deliberate declining of `Required recovery`, from either of two
 sources: `Mode::Audit`, which declines all enforcement, or a global
 `SnapshotPolicy::None`, which declines recovery while enforcement continues.
 Neither is a `Recovery degradation` and neither may be recorded as one; a project
-config cannot introduce either, and both are visible in the `Audit log`.
+config cannot introduce either, and both are visible in the `Audit log`. One
+exception: a `Restore-first approval` of a `Danger` command under an opt-out still
+records `no_snapshot_available` in the entry, because the setting itself judges the
+missing Snapshot (`strict` denies, `permissive` runs with a warning) and the entry
+must disclose it.
 _Avoid_: recovery disabled, snapshot off, degraded recovery
 
 **Recovery degradation**:
