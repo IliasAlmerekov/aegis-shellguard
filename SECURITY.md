@@ -80,6 +80,7 @@ One row per published advisory; a row may name several tests. When an advisory i
 | GHSA-399c-6p33-f6m8 | 0.6.11 | source router | `tests/source_router_planner_regression.rs::command_runner_script_targets_never_auto_approve_without_snapshot` |
 | GHSA-7564-rmfj-ch4p | 0.6.11 | scanner | `crates/aegis-scanner/src/scanner/tests/ghsa_7564.rs::assess_dash_capital_c_reset_hard_is_danger_via_git001` |
 | GHSA-xprr-pwj3-gq85 | 0.7.1 | parser, source router | `crates/aegis-parser/src/tests/ansi_c_tests.rs::ansi_c_piece_joins_the_surrounding_word`, `crates/aegis-parser/src/tests/tokenizer_tests.rs::line_continuation_joins_the_word_outside_quotes`, `tests/source_router_planner_regression.rs::ansi_c_quoted_unclaimed_stages_require_approval` |
+| GHSA-vh2p-rcgv-xmg6 | 0.11.1 | confirmation (aegis-tui) | `tests/human_terminal.rs::ac1_forced_interactive_variable_with_piped_yes_is_denied`, `tests/human_terminal.rs::ac2_terminal_made_inside_an_agent_run_cannot_approve`, `tests/human_terminal.rs::ac3_watch_confirmation_on_an_agent_made_terminal_is_denied` |
 
 ## Disclosure expectations
 

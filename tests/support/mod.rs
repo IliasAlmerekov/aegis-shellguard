@@ -5,6 +5,8 @@
 )]
 
 pub mod agent_hooks;
+#[cfg(unix)]
+pub mod human_terminal;
 pub mod installer;
 #[path = "../../src/test_git.rs"]
 mod test_git;

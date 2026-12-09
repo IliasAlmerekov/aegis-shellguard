@@ -3,6 +3,8 @@ use std::io::{self, BufRead, Write};
 
 use aegis_types::RecoveryDegradation;
 
+use super::lineage::{Input, input_is_human_terminal};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RecoveryPromptDecision {
     RunOnceWithoutRecovery,
@@ -10,10 +12,9 @@ pub enum RecoveryPromptDecision {
 }
 
 pub fn show_recovery_override_decision(degradation: RecoveryDegradation) -> RecoveryPromptDecision {
-    use std::io::IsTerminal;
     show_recovery_override_with_input(
         degradation,
-        io::stdin().is_terminal(),
+        input_is_human_terminal(Input::Stdin, true),
         &mut io::stdin().lock(),
         &mut io::stderr(),
     )
@@ -85,6 +86,9 @@ pub fn show_recovery_override_via_tty(degradation: RecoveryDegradation) -> Recov
     let Ok(mut output) = tty.try_clone() else {
         return RecoveryPromptDecision::Deny;
     };
+    if !input_is_human_terminal(Input::ControllingTerminal, true) {
+        return RecoveryPromptDecision::Deny;
+    }
 
     show_recovery_override_with_input(degradation, true, &mut io::BufReader::new(tty), &mut output)
 }

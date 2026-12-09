@@ -7,14 +7,12 @@
 mod support;
 
 use std::fs;
-use std::io::{Read, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
-use std::sync::mpsc;
-use std::thread;
-use std::time::Duration;
 
 use serde_json::Value;
+use support::human_terminal::run_on_human_terminal;
 use support::{aegis_bin, init_git_repo, write_executable};
 use tempfile::TempDir;
 
@@ -31,11 +29,6 @@ fn shell_command(home: &Path, cwd: &Path) -> Command {
         .env("HOME", home)
         .current_dir(cwd);
     command
-}
-
-#[cfg(target_os = "linux")]
-fn single_quote(value: &str) -> String {
-    format!("'{}'", value.replace('\'', "'\\''"))
 }
 
 fn interactive_shell_output(home: &Path, cwd: &Path, response: &[u8]) -> Output {
@@ -58,98 +51,26 @@ fn interactive_shell_command_output(
     envs: &[(&str, &str)],
     dialogue: &Dialogue<'_>,
 ) -> Output {
-    let mut command = Command::new("script");
+    let mut command = Command::new(aegis_bin());
     command
         .envs(envs.iter().copied())
         .env("AEGIS_REAL_SHELL", "/bin/sh")
         .env("AEGIS_CI", "0")
         .env("HOME", home)
         .current_dir(cwd)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-
-    #[cfg(target_os = "linux")]
-    command.args([
-        "-qfec",
-        &format!(
-            "{} -c {}",
-            single_quote(&aegis_bin().to_string_lossy()),
-            single_quote(shell_line)
-        ),
-        "/dev/null",
-    ]);
-
-    #[cfg(target_os = "macos")]
-    command
-        .args(["-q", "/dev/null"])
-        .arg(aegis_bin())
         .args(["-c", shell_line]);
 
-    let mut child = command.spawn().unwrap();
-    let stdout = child.stdout.take().unwrap();
-    let stderr = child.stderr.take().unwrap();
-    let (prompt_sender, prompt_receiver) = mpsc::channel();
-    let stdout_reader = capture_until_prompt(stdout, dialogue.prompt, prompt_sender.clone());
-    let stderr_reader = capture_until_prompt(stderr, dialogue.prompt, prompt_sender);
-
-    if prompt_receiver
-        .recv_timeout(Duration::from_secs(10))
-        .is_err()
-    {
-        let _ = child.kill();
-        let status = child.wait().unwrap();
-        let stdout = stdout_reader.join().unwrap();
-        let stderr = stderr_reader.join().unwrap();
-        panic!(
-            "recovery prompt was not observed (status {:?}): stdout=\n{}\nstderr=\n{}",
-            status.code(),
-            String::from_utf8_lossy(&stdout),
-            String::from_utf8_lossy(&stderr)
-        );
-    }
-
-    let mut stdin = child.stdin.take().unwrap();
-    stdin.write_all(dialogue.response).unwrap();
-
-    #[cfg(target_os = "linux")]
-    drop(stdin);
-
-    let status = child.wait().unwrap();
-    Output {
-        status,
-        stdout: stdout_reader.join().unwrap(),
-        stderr: stderr_reader.join().unwrap(),
-    }
-}
-
-fn capture_until_prompt<R>(
-    mut reader: R,
-    prompt: &'static [u8],
-    prompt_sender: mpsc::Sender<()>,
-) -> thread::JoinHandle<Vec<u8>>
-where
-    R: Read + Send + 'static,
-{
-    thread::spawn(move || {
-        let mut output = Vec::new();
-        let mut buffer = [0_u8; 1024];
-        let mut prompt_reported = false;
-        loop {
-            match reader.read(&mut buffer) {
-                Ok(0) => break,
-                Ok(length) => {
-                    output.extend_from_slice(&buffer[..length]);
-                    if !prompt_reported && output.windows(prompt.len()).any(|part| part == prompt) {
-                        prompt_reported = true;
-                        let _ = prompt_sender.send(());
-                    }
-                }
-                Err(error) => panic!("failed to read PTY transcript: {error}"),
-            }
-        }
+    let output = run_on_human_terminal(&command, dialogue.response);
+    assert!(
         output
-    })
+            .stderr
+            .windows(dialogue.prompt.len())
+            .any(|part| part == dialogue.prompt),
+        "recovery prompt was not observed (status {:?}): terminal=\n{}",
+        output.status.code(),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    output
 }
 
 fn read_single_audit_entry(home: &Path) -> Value {

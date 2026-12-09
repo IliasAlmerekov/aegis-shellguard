@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+- Security: a confirmation is accepted only from a Human terminal. A terminal created inside an agent run, or the removed `AEGIS_FORCE_INTERACTIVE` variable, can no longer approve a `Warn` or `Danger` command or a Recovery override ([GHSA-vh2p-rcgv-xmg6](https://github.com/IliasAlmerekov/aegis-shellguard/security/advisories/GHSA-vh2p-rcgv-xmg6))
+
 ## [0.11.0] (2026-12-09)
 
 - Security: `serde_json` 1.0.154 → 1.0.157 clears RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659, which failed the `cargo audit` CI gate.

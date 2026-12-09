@@ -7,11 +7,11 @@
 mod support;
 
 use std::fs;
-use std::io::Write;
 use std::process::Stdio;
 
 use tempfile::TempDir;
 
+use support::human_terminal::run_on_human_terminal;
 use support::*;
 
 #[test]
@@ -23,19 +23,12 @@ fn dangerous_command_denied_preserves_directory() {
     fs::create_dir_all(&target_dir).unwrap();
     fs::write(target_dir.join("sentinel.txt"), "still here").unwrap();
 
-    let mut child = base_command(home.path())
-        .current_dir(home.path())
-        .env("AEGIS_FORCE_INTERACTIVE", "1")
-        .args(["-c", &format!("rm -rf {}", target_dir.display())])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-
-    child.stdin.as_mut().unwrap().write_all(b"no\n").unwrap();
-
-    let output = child.wait_with_output().unwrap();
+    let output = run_on_human_terminal(
+        base_command(home.path())
+            .current_dir(home.path())
+            .args(["-c", &format!("rm -rf {}", target_dir.display())]),
+        b"no\n",
+    );
 
     assert_eq!(output.status.code(), Some(2));
     assert!(
@@ -129,18 +122,12 @@ description = "Treat hello echo as suspicious in this project"
     )
     .unwrap();
 
-    let mut child = base_command(home.path())
-        .current_dir(workspace.path())
-        .env("AEGIS_FORCE_INTERACTIVE", "1")
-        .args(["-c", "echo hello"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-
-    child.stdin.as_mut().unwrap().write_all(b"no\n").unwrap();
-    let output = child.wait_with_output().unwrap();
+    let output = run_on_human_terminal(
+        base_command(home.path())
+            .current_dir(workspace.path())
+            .args(["-c", "echo hello"]),
+        b"no\n",
+    );
 
     assert_eq!(output.status.code(), Some(2));
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -660,22 +647,12 @@ fn language_aware_confirmation_cannot_be_persisted_from_shell() {
         target.display()
     );
 
-    let mut child = base_command(home.path())
-        .current_dir(workspace.path())
-        .env("AEGIS_FORCE_INTERACTIVE", "1")
-        .args(["-c", &command])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child
-        .stdin
-        .as_mut()
-        .unwrap()
-        .write_all(b"always\n")
-        .unwrap();
-    let output = child.wait_with_output().unwrap();
+    let output = run_on_human_terminal(
+        base_command(home.path())
+            .current_dir(workspace.path())
+            .args(["-c", &command]),
+        b"always\n",
+    );
 
     assert_eq!(output.status.code(), Some(2));
     assert!(
@@ -716,18 +693,13 @@ fn strict_analysis_override_approves_exactly_once_from_shell() {
     let command = "printf '%s' \"$PAYLOAD\" | python3";
     let payload = format!("import os\nos.remove({:?})\n", target.display().to_string());
 
-    let mut child = base_command(home.path())
-        .current_dir(workspace.path())
-        .env("AEGIS_FORCE_INTERACTIVE", "1")
-        .env("PAYLOAD", payload)
-        .args(["-c", command])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child.stdin.as_mut().unwrap().write_all(b"yes\n").unwrap();
-    let output = child.wait_with_output().unwrap();
+    let output = run_on_human_terminal(
+        base_command(home.path())
+            .current_dir(workspace.path())
+            .env("PAYLOAD", payload)
+            .args(["-c", command]),
+        b"yes\n",
+    );
 
     assert_eq!(output.status.code(), Some(0));
     assert!(!target.exists(), "the approved command must execute once");

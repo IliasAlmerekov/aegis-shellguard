@@ -6,13 +6,11 @@
 )]
 mod support;
 
-use std::io::Write;
-use std::process::Stdio;
-
 use aegis_types::DegradationReason;
 use tempfile::TempDir;
 
 use support::base_command;
+use support::human_terminal::run_on_human_terminal;
 
 #[test]
 fn router_degradations_use_neutral_wording_in_noninteractive_and_interactive_modes() {
@@ -50,17 +48,12 @@ fn router_degradations_use_neutral_wording_in_noninteractive_and_interactive_mod
             "non-interactive stderr for {cmd} must not mention language:\n{no_tty_stderr}"
         );
 
-        let mut child = base_command(home.path())
-            .current_dir(workspace.path())
-            .env("AEGIS_FORCE_INTERACTIVE", "1")
-            .args(["-c", cmd])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
-        child.stdin.as_mut().unwrap().write_all(b"n\n").unwrap();
-        let interactive = child.wait_with_output().unwrap();
+        let interactive = run_on_human_terminal(
+            base_command(home.path())
+                .current_dir(workspace.path())
+                .args(["-c", cmd]),
+            b"n\n",
+        );
         assert_eq!(interactive.status.code(), Some(2), "cmd={cmd}");
         let interactive_stderr = String::from_utf8_lossy(&interactive.stderr);
         assert!(

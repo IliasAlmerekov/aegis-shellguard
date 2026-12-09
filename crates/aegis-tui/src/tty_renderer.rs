@@ -5,8 +5,11 @@ use aegis_explanation::CommandExplanation;
 use aegis_types::{Assessment, RiskLevel, SnapshotRecord};
 
 use super::block_screen::{render_block, render_policy_block};
+use super::lineage::{Input, input_is_human_terminal};
 use super::shared::PromptDecision;
-use super::stdout_renderer::{ConfirmationRequest, show_confirmation_with_decision};
+use super::stdout_renderer::{
+    ConfirmationRequest, confirmation_due, show_confirmation_with_decision,
+};
 
 pub fn tty_unavailable_decision(assessment: &Assessment) -> bool {
     matches!(assessment.risk, RiskLevel::Safe)
@@ -47,6 +50,13 @@ pub fn show_confirmation_via_tty_with_decision(
     let Ok(tty_write) = tty.try_clone() else {
         return tty_unavailable_prompt_decision(assessment, explanation);
     };
+
+    if !input_is_human_terminal(
+        Input::ControllingTerminal,
+        confirmation_due(assessment, explanation),
+    ) {
+        return tty_unavailable_prompt_decision(assessment, explanation);
+    }
 
     show_confirmation_with_decision(
         ConfirmationRequest {

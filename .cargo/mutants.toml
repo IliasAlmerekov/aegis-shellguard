@@ -59,10 +59,9 @@ exclude_re = [
     # Fails only when the patterns.toml compiled into the binary is broken, which
     # a test cannot arrange; the scanner's own tests load the same pattern set.
     "replace validate_builtin_scanner -> Result<\\(\\)> with Ok\\(\\(\\)\\)",
-    # The AEGIS_FORCE_INTERACTIVE / AEGIS_FORCE_NO_TTY == "1" checks read the process
-    # environment, which aegis-tui tests may not set; root integration tests spawn
-    # aegis with each variable and cover both comparisons.
-    "stdout_renderer\\.rs:.*replace == with != in show_confirmation(_decision)?$",
+    # The AEGIS_FORCE_NO_TTY == "1" check reads the process environment, which
+    # aegis-tui tests may not set; root integration tests spawn aegis with the
+    # variable and cover both comparisons.
     "tty_renderer\\.rs:.*replace == with != in show_confirmation_via_tty_with_decision$",
 ]
 

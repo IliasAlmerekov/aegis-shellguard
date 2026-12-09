@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use serde_json::Value;
+use support::human_terminal::run_on_human_terminal;
 use support::{
     aegis_bin, base_command, init_git_repo, read_audit_entries, run_git, write_global_config,
 };
@@ -70,25 +71,12 @@ fn test_denied_danger_command_records_no_snapshots() {
     let cwd = TempDir::new().unwrap();
     init_git_repo(cwd.path());
 
-    let mut child = base_command(home.path())
-        .current_dir(cwd.path())
-        .env("AEGIS_FORCE_INTERACTIVE", "1")
-        .args(["-c", "rm -rf /tmp/aegis-denied-target"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("spawn aegis");
-
-    child
-        .stdin
-        .as_mut()
-        .unwrap()
-        .write_all(b"no\n")
-        .expect("write denial");
-    drop(child.stdin.take());
-
-    let output = child.wait_with_output().expect("wait for aegis");
+    let output = run_on_human_terminal(
+        base_command(home.path())
+            .current_dir(cwd.path())
+            .args(["-c", "rm -rf /tmp/aegis-denied-target"]),
+        b"no\n",
+    );
     assert_eq!(
         output.status.code(),
         Some(2),
@@ -118,18 +106,12 @@ fn test_approved_shell_command_audits_the_attempts_of_its_snapshot_pass() {
     let sentinel = cwd.path().join("sentinel.txt");
     fs::write(&sentinel, "keep").unwrap();
 
-    let mut child = base_command(home.path())
-        .current_dir(cwd.path())
-        .env("AEGIS_FORCE_INTERACTIVE", "1")
-        .args(["-c", "rm -rf sentinel.txt"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("spawn aegis");
-    child.stdin.as_mut().unwrap().write_all(b"yes\n").unwrap();
-    drop(child.stdin.take());
-    let output = child.wait_with_output().expect("wait for aegis");
+    let output = run_on_human_terminal(
+        base_command(home.path())
+            .current_dir(cwd.path())
+            .args(["-c", "rm -rf sentinel.txt"]),
+        b"yes\n",
+    );
     assert_eq!(
         output.status.code(),
         Some(0),

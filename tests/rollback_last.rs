@@ -7,12 +7,12 @@
 mod support;
 
 use std::fs;
-use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 use aegis_audit::{AuditEntry, AuditLogger, AuditSnapshot};
 use aegis_types::{Decision, RiskLevel};
+use support::human_terminal::run_on_human_terminal;
 use support::{git, write_executable};
 use tempfile::TempDir;
 
@@ -294,8 +294,7 @@ fn approve_rm_rf_src_in_clean_repo(env: &Env) -> PathBuf {
     fs::write(repo.join("src").join("a.txt"), "a\n").unwrap();
     git(&repo, &["add", "-A"]);
     git(&repo, &["commit", "-q", "-m", "add src"]);
-    let aegis = env!("CARGO_BIN_EXE_aegis");
-    let mut command = Command::new("script");
+    let mut command = Command::new(env!("CARGO_BIN_EXE_aegis"));
     command
         .env("HOME", env.home.path())
         .env("AEGIS_AUDIT_PATH", env.audit_path())
@@ -305,35 +304,13 @@ fn approve_rm_rf_src_in_clean_repo(env: &Env) -> PathBuf {
         .env_remove("GIT_WORK_TREE")
         .env_remove("GIT_INDEX_FILE")
         .current_dir(&repo)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
-    #[cfg(target_os = "linux")]
-    command.args(["-qfec", &format!("'{aegis}' -c 'rm -rf src'"), "/dev/null"]);
-    #[cfg(target_os = "macos")]
-    command
-        .args(["-q", "/dev/null", aegis])
         .args(["-c", "rm -rf src"]);
-    let mut child = command.spawn().unwrap();
-    let mut transcript = Vec::new();
-    let mut stdin = child.stdin.take();
-    let mut pty = child.stdout.take().unwrap();
-    let mut buffer = [0_u8; 1024];
-    let mut answered = false;
-    loop {
-        let length = pty.read(&mut buffer).unwrap();
-        if length == 0 {
-            break;
-        }
-        transcript.extend_from_slice(&buffer[..length]);
-        if !answered && transcript.windows(PROMPT.len()).any(|part| part == PROMPT) {
-            answered = true;
-            stdin.as_mut().unwrap().write_all(b"y\n").unwrap();
-            #[cfg(target_os = "linux")]
-            drop(stdin.take());
-        }
-    }
-    child.wait().unwrap();
+    let transcript = run_on_human_terminal(&command, b"y\n").stderr;
+    assert!(
+        transcript.windows(PROMPT.len()).any(|part| part == PROMPT),
+        "approval prompt was not observed: {}",
+        String::from_utf8_lossy(&transcript)
+    );
     assert!(
         !repo.join("src").exists(),
         "approve did not delete src: {}",

@@ -1,3 +1,4 @@
+use std::fs::OpenOptions;
 use std::io::{self, BufRead, Write};
 
 use aegis_explanation::{CommandExplanation, PolicyRationale};
@@ -8,6 +9,7 @@ use super::block_screen::{
     render_policy_block,
 };
 use super::confirm_screen::render_dialog;
+use super::lineage::{Input, input_is_human_terminal, stdin_input};
 use super::shared::PromptDecision;
 
 #[derive(Clone, Copy)]
@@ -17,23 +19,23 @@ pub struct ConfirmationRequest<'a> {
     pub snapshots: &'a [SnapshotRecord],
 }
 
+pub(crate) fn confirmation_due(assessment: &Assessment, explanation: &CommandExplanation) -> bool {
+    !matches!(assessment.risk, RiskLevel::Safe | RiskLevel::Block)
+        || matches!(
+            explanation.policy.rationale,
+            PolicyRationale::AnalysisConfirmationRequired
+                | PolicyRationale::AnalysisOverrideRequired
+        )
+}
+
 pub fn show_confirmation(
     assessment: &Assessment,
     explanation: &CommandExplanation,
     snapshots: &[SnapshotRecord],
 ) -> bool {
-    use std::io::IsTerminal;
-    let forced = std::env::var_os("AEGIS_FORCE_INTERACTIVE").is_some_and(|v| v == "1");
-    let is_interactive = forced || io::stdin().is_terminal();
-    show_confirmation_with_input(
-        ConfirmationRequest {
-            assessment,
-            explanation,
-            snapshots,
-        },
-        is_interactive,
-        &mut io::stdin().lock(),
-        &mut io::stderr(),
+    matches!(
+        show_confirmation_decision(assessment, explanation, snapshots),
+        PromptDecision::Approve | PromptDecision::ApproveAlways
     )
 }
 
@@ -42,16 +44,27 @@ pub fn show_confirmation_decision(
     explanation: &CommandExplanation,
     snapshots: &[SnapshotRecord],
 ) -> PromptDecision {
-    use std::io::IsTerminal;
-    let forced = std::env::var_os("AEGIS_FORCE_INTERACTIVE").is_some_and(|v| v == "1");
-    let is_interactive = forced || io::stdin().is_terminal();
+    let request = ConfirmationRequest {
+        assessment,
+        explanation,
+        snapshots,
+    };
+    let input = stdin_input();
+    let is_interactive = input_is_human_terminal(input, confirmation_due(assessment, explanation));
+    if input == Input::ControllingTerminal
+        && let Ok(tty) = OpenOptions::new().read(true).write(true).open("/dev/tty")
+        && let Ok(tty_write) = tty.try_clone()
+    {
+        return show_confirmation_with_decision(
+            request,
+            is_interactive,
+            &mut io::BufReader::new(tty),
+            &mut { tty_write },
+        );
+    }
     show_confirmation_with_decision(
-        ConfirmationRequest {
-            assessment,
-            explanation,
-            snapshots,
-        },
-        is_interactive,
+        request,
+        is_interactive && input == Input::Stdin,
         &mut io::stdin().lock(),
         &mut io::stderr(),
     )

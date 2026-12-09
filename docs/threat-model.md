@@ -88,9 +88,24 @@ piped, or the caller is an automated agent runner.
 - `Protect` mode can additionally hard-block non-safe commands in CI via
   `ci_policy = "Block"`
 - watch-mode confirmation uses `/dev/tty` rather than the NDJSON control stream
+- a confirmation is accepted only from a Human terminal. Aegis must hold a
+  controlling terminal, the `aegis -c` prompt reads its answer only when stdin
+  is that terminal, and above the processes that share it every ancestor must
+  have no controlling terminal at all. A terminal that an agent creates with
+  `script`, Python `pty` or `expect` fails this check, whether or not the agent
+  itself holds a terminal, and the run takes the non-interactive path. A lineage
+  Aegis cannot read also fails the check.
 
 **Residual risk:** Safe commands still auto-approve by design. A deliberately
-over-broad allowlist can also permit risky commands.
+over-broad allowlist can also permit risky commands. Any process running as the
+same user can drive a terminal that passes the Human terminal check: a terminal
+held by a detached process (`tmux new -d`, `setsid -f`, a double fork), or any
+terminal on a host where no process in the lineage has a controlling terminal
+(a daemon, a container, a cloud agent host). Aegis cannot tell such a terminal
+from a person at a keyboard. The check also denies a person whose terminal
+emulator or IDE is itself a child of a shell that holds another terminal (for
+example `xterm &` or `code .` run from a terminal), or who records a session with
+`script`; such a person runs the emulator detached instead.
 
 ### Effect-opaque execution without Required recovery
 
@@ -400,6 +415,7 @@ Use Aegis as one layer in a larger safety posture:
 - `src/planning/core.rs`
 - `src/runtime/`
 - `crates/aegis-tui/src/confirm_screen.rs`
+- `crates/aegis-tui/src/lineage.rs`
 - `src/watch/`
 - `crates/aegis-snapshot/src/lib.rs`
 - `crates/aegis-snapshot/src/git/`
@@ -408,6 +424,7 @@ Use Aegis as one layer in a larger safety posture:
 - `tests/full_pipeline_policy.rs`
 - `tests/full_pipeline_audit.rs`
 - `tests/full_pipeline_snapshot.rs`
+- `tests/human_terminal.rs`
 - `tests/audit_integrity.rs`
 - `tests/snapshot_integration.rs`
 - `README.md`

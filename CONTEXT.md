@@ -676,6 +676,14 @@ is tightened only when the current owner owns it, otherwise rejected before a
 sensitive write.
 _Avoid_: private snapshot, chmod security
 
+**Human terminal**:
+The terminal Aegis accepts as the channel for a human `Decision`. It is Aegis's own
+controlling terminal, the answer comes from that terminal, and no process above the ones
+sharing it holds a terminal. A terminal made by a process inside the run, or made under a
+process that holds another terminal, is not a Human terminal, and a run whose only
+terminal is not one has no terminal for the purpose of confirmation.
+_Avoid_: interactive, TTY present
+
 **Unattended destructive execution**:
 The execution of a `Danger` command or an `Effect-opaque execution` for which no
 human decision was taken in the current run — auto-approval by an allowlist

@@ -7,11 +7,11 @@
 mod support;
 
 use std::fs;
-use std::io::Write;
 use std::process::Stdio;
 
 use tempfile::TempDir;
 
+use support::human_terminal::run_on_human_terminal;
 use support::*;
 
 fn assert_allowed_then_denied_audit(entries: &[serde_json::Value]) {
@@ -110,26 +110,14 @@ reason = "test allowlist"
         "destroy -target=module.test.api\n"
     );
 
-    let mut denied_child = base_command(home.path())
-        .current_dir(workspace.path())
-        .env("PATH", &path)
-        .env("AEGIS_TEST_TERRAFORM_LOG", &log_path)
-        .env("AEGIS_FORCE_INTERACTIVE", "1")
-        .args(["-c", "terraform destroy -target=module.prod.api"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-
-    denied_child
-        .stdin
-        .as_mut()
-        .unwrap()
-        .write_all(b"no\n")
-        .unwrap();
-
-    let denied_output = denied_child.wait_with_output().unwrap();
+    let denied_output = run_on_human_terminal(
+        base_command(home.path())
+            .current_dir(workspace.path())
+            .env("PATH", &path)
+            .env("AEGIS_TEST_TERRAFORM_LOG", &log_path)
+            .args(["-c", "terraform destroy -target=module.prod.api"]),
+        b"no\n",
+    );
 
     assert_eq!(denied_output.status.code(), Some(2));
     assert!(

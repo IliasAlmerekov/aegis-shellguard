@@ -1,6 +1,7 @@
 mod block_screen;
 mod confirm_screen;
 mod execution_renderer;
+mod lineage;
 mod recovery_screen;
 mod shared;
 mod stdout_renderer;

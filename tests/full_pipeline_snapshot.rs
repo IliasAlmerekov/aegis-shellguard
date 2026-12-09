@@ -7,12 +7,12 @@
 mod support;
 
 use std::fs;
-use std::io::Write;
 use std::path::Path;
 use std::process::Stdio;
 
 use tempfile::TempDir;
 
+use support::human_terminal::run_on_human_terminal;
 use support::*;
 
 fn run_git_commit(workspace: &Path, args: &[&str]) {
@@ -59,20 +59,14 @@ exit 0
     let sentinel = workspace.path().join("sentinel_git_off.txt");
     fs::write(&sentinel, "git-off test sentinel").unwrap();
 
-    let mut child = base_command(home.path())
-        .current_dir(workspace.path())
-        .env("PATH", &path)
-        .env("AEGIS_TEST_GIT_LOG", &git_log)
-        .env("AEGIS_FORCE_INTERACTIVE", "1")
-        .args(["-c", &format!("rm -rf {}", sentinel.display())])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-
-    child.stdin.as_mut().unwrap().write_all(b"no\n").unwrap();
-    let output = child.wait_with_output().unwrap();
+    let output = run_on_human_terminal(
+        base_command(home.path())
+            .current_dir(workspace.path())
+            .env("PATH", &path)
+            .env("AEGIS_TEST_GIT_LOG", &git_log)
+            .args(["-c", &format!("rm -rf {}", sentinel.display())]),
+        b"no\n",
+    );
 
     assert_eq!(
         output.status.code(),
@@ -125,20 +119,14 @@ exit 0
     let sentinel = workspace.path().join("sentinel_docker_off.txt");
     fs::write(&sentinel, "docker-off test sentinel").unwrap();
 
-    let mut child = base_command(home.path())
-        .current_dir(workspace.path())
-        .env("PATH", &path)
-        .env("AEGIS_TEST_DOCKER_LOG", &docker_log)
-        .env("AEGIS_FORCE_INTERACTIVE", "1")
-        .args(["-c", &format!("rm -rf {}", sentinel.display())])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-
-    child.stdin.as_mut().unwrap().write_all(b"no\n").unwrap();
-    let output = child.wait_with_output().unwrap();
+    let output = run_on_human_terminal(
+        base_command(home.path())
+            .current_dir(workspace.path())
+            .env("PATH", &path)
+            .env("AEGIS_TEST_DOCKER_LOG", &docker_log)
+            .args(["-c", &format!("rm -rf {}", sentinel.display())]),
+        b"no\n",
+    );
 
     assert_eq!(
         output.status.code(),
@@ -221,19 +209,13 @@ user = "postgres"
         std::env::var("PATH").unwrap_or_default()
     );
 
-    let mut child = base_command(home.path())
-        .current_dir(workspace.path())
-        .env("PATH", &path)
-        .env("AEGIS_FORCE_INTERACTIVE", "1")
-        .args(["-c", &format!("rm -rf {}", sentinel.display())])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-
-    child.stdin.as_mut().unwrap().write_all(b"no\n").unwrap();
-    let output = child.wait_with_output().unwrap();
+    let output = run_on_human_terminal(
+        base_command(home.path())
+            .current_dir(workspace.path())
+            .env("PATH", &path)
+            .args(["-c", &format!("rm -rf {}", sentinel.display())]),
+        b"no\n",
+    );
 
     assert_eq!(output.status.code(), Some(2));
     assert!(sentinel.exists(), "denied danger command must not run");

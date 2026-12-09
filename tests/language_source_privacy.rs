@@ -19,6 +19,7 @@ use aegis::analysis::{
 };
 use aegis_scanner::PatternSet;
 use aegis_scanner::Scanner;
+use support::human_terminal::run_on_human_terminal;
 use tempfile::TempDir;
 
 const SOURCE_SENTINEL: &str = "LANGUAGE_SOURCE_PRIVACY_SENTINEL_7f1c";
@@ -230,22 +231,8 @@ fn run_interactive_aegis(home: &Path, cwd: &Path, command: &str) -> Output {
         .args(["--command", command])
         .env("HOME", home)
         .env("AEGIS_REAL_SHELL", "/bin/sh")
-        .env("AEGIS_FORCE_INTERACTIVE", "1")
         .env("AEGIS_CI", "0")
-        .current_dir(cwd)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+        .current_dir(cwd);
 
-    let mut child = process.spawn().expect("interactive TUI fixture must spawn");
-    child
-        .stdin
-        .as_mut()
-        .expect("interactive stdin must be piped")
-        .write_all(b"n\n")
-        .expect("interactive decline must be written");
-    child.stdin.take();
-    child
-        .wait_with_output()
-        .expect("interactive TUI fixture must finish")
+    run_on_human_terminal(&process, b"n\n")
 }
