@@ -345,11 +345,11 @@ fn npm_installer_should_print_shell_setup_next_steps() {
 }
 
 #[test]
-fn readme_should_document_npm_and_cargo_without_overclaiming_shell_setup() {
-    let readme = repo_file("docs/install.md");
+fn install_guide_should_document_npm_and_cargo_without_overclaiming_shell_setup() {
+    let install_guide = repo_file("docs/install.md");
 
     assert!(
-        readme.contains("npm i -g @iliasalmerekov/aegis"),
+        install_guide.contains("npm i -g @iliasalmerekov/aegis"),
         "install guide must document npm global install"
     );
     let install_from_tag = format!(
@@ -357,12 +357,12 @@ fn readme_should_document_npm_and_cargo_without_overclaiming_shell_setup() {
         env!("CARGO_PKG_VERSION")
     );
     assert!(
-        readme.contains(&install_from_tag),
+        install_guide.contains(&install_from_tag),
         "install guide must document cargo install from a release tag"
     );
     assert!(
-        readme.contains("npm and Cargo install the binary only")
-            || readme.contains("npm installs the binary only"),
+        install_guide.contains("npm and Cargo install the binary only")
+            || install_guide.contains("npm installs the binary only"),
         "install guide must explain npm/Cargo do not run global shell setup"
     );
 }

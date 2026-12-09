@@ -5,7 +5,7 @@ to reduce risk, and where its protection intentionally stops.
 
 It is a companion to:
 
-- `README.md` — user-facing security model and limitations
+- `docs/how-it-works.md` — user-facing security model and limitations
 - `ARCHITECTURE.md` — crate map, fail-closed rule, and the project config ratchet
 - `docs/config-schema.md` — runtime policy, allowlist, snapshot, and audit settings
 
@@ -411,4 +411,5 @@ Use Aegis as one layer in a larger safety posture:
 - `tests/audit_integrity.rs`
 - `tests/snapshot_integration.rs`
 - `README.md`
+- `docs/how-it-works.md`
 - `ARCHITECTURE.md`

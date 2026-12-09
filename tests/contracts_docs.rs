@@ -273,7 +273,7 @@ fn m3a_docs_keep_disabled_passthrough_and_hook_refresh_explicit() {
             .join(" ")
     }
 
-    let readme = unwrapped("docs/install.md");
+    let install_guide = unwrapped("docs/install.md");
     let troubleshooting = unwrapped("docs/troubleshooting.md");
 
     for needle in [
@@ -282,13 +282,14 @@ fn m3a_docs_keep_disabled_passthrough_and_hook_refresh_explicit() {
         "`aegis on` re-enables enforcement",
     ] {
         assert!(
-            readme.contains(needle),
+            install_guide.contains(needle),
             "install guide must document the disabled-Toggle session contract `{needle}`"
         );
     }
 
     assert!(
-        readme.contains("CI keeps enforcement active even if the local disabled flag exists"),
+        install_guide
+            .contains("CI keeps enforcement active even if the local disabled flag exists"),
         "install guide must document that CI overrides a local disabled Toggle"
     );
 
@@ -307,7 +308,7 @@ fn m3a_docs_keep_disabled_passthrough_and_hook_refresh_explicit() {
         "audits every session start",
         "session-start notices are recorded in the audit log",
     ] {
-        let lower = readme.to_ascii_lowercase();
+        let lower = install_guide.to_ascii_lowercase();
         assert!(
             !lower.contains(forbidden),
             "docs must not claim session-start notices are audited: `{forbidden}`"
@@ -338,6 +339,56 @@ fn readme_links_to_contract_docs() {
         readme.contains("[Release readiness](docs/release-readiness.md)"),
         "README must link to release-readiness contract document"
     );
+}
+
+#[test]
+fn install_guide_documents_every_install_channel_and_uninstall() {
+    let install_guide =
+        fs::read_to_string(repo_path("docs/install.md")).expect("docs/install.md must exist");
+    for needle in [
+        "command -v aegis",
+        "aegis --version",
+        "SHELL",
+        "AEGIS_REAL_SHELL",
+        "find the `shell` field",
+        "curl -fsSL",
+        "install.sh",
+        "### Quick install",
+        "### npm",
+        "### Homebrew",
+        "### Developer source install",
+        "### Shell-proxy mode",
+        "aegis setup-shell",
+        "Claude Code",
+        "Aegis is working",
+        "Uninstall",
+        "uninstall.sh",
+    ] {
+        assert!(
+            install_guide.contains(needle),
+            "install guide must mention `{needle}`"
+        );
+    }
+}
+
+#[test]
+fn readme_shows_the_prd_honest_boundaries() {
+    let readme = fs::read_to_string(repo_path("README.md"))
+        .expect("README.md must exist")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    for needle in [
+        "not a confidentiality boundary",
+        "not a privilege boundary",
+        "obfuscated or encoded commands",
+        "`eval \"$(...)\"`",
+    ] {
+        assert!(
+            readme.contains(needle),
+            "README must show the PRD honest boundary `{needle}`"
+        );
+    }
 }
 
 #[test]
@@ -448,15 +499,15 @@ fn troubleshooting_covers_manual_checksum_and_integrity_verification() {
 
 #[test]
 fn docs_should_document_explicit_shell_proxy_setup() {
-    let readme =
+    let install_guide =
         fs::read_to_string(repo_path("docs/install.md")).expect("docs/install.md must exist");
 
     assert!(
-        readme.contains("aegis setup-shell"),
+        install_guide.contains("aegis setup-shell"),
         "install guide must document the explicit `aegis setup-shell` opt-in command"
     );
     assert!(
-        readme.contains("aegis setup-shell --remove"),
+        install_guide.contains("aegis setup-shell --remove"),
         "install guide must document how to undo shell-proxy setup with `aegis setup-shell --remove`"
     );
 }
@@ -499,7 +550,7 @@ fn m4_docs_keep_the_fail_closed_hook_panic_guarantee_and_its_non_goals_explicit(
 
     let threat_model = unwrapped("docs/threat-model.md");
     let troubleshooting = unwrapped("docs/troubleshooting.md");
-    let readme = unwrapped("docs/install.md");
+    let install_guide = unwrapped("docs/install.md");
     let context = fs::read_to_string(repo_path("CONTEXT.md")).unwrap();
 
     for needle in [
@@ -525,7 +576,7 @@ fn m4_docs_keep_the_fail_closed_hook_panic_guarantee_and_its_non_goals_explicit(
         );
     }
     assert!(
-        readme.contains("fail-closed panic layer"),
+        install_guide.contains("fail-closed panic layer"),
         "install guide must tell users that refreshing the hooks gains the fail-closed panic layer"
     );
 
