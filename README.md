@@ -42,8 +42,8 @@ PowerShell and `cmd.exe` are not supported. Homebrew, Codex, other agents, and u
 - Pauses recognized destructive commands, such as `rm -rf`,
   `git reset --hard`, `git push --force`, or `DROP TABLE`, until you approve
   or deny them.
-- Saves a git Snapshot of tracked and untracked files before such a command
-  runs. Docker and database Snapshots (PostgreSQL, MySQL, SQLite, Supabase)
+- Saves a git Snapshot of tracked and untracked files before a command that
+  can destroy local work, such as `rm -rf` or `git reset --hard`, runs. Docker and database Snapshots (PostgreSQL, MySQL, SQLite, Supabase)
   are opt-in.
 - Writes every decision to a local Audit log, `~/.aegis/audit.jsonl`.
 - Fails closed: if Aegis crashes or its binary is missing, the agent's
@@ -54,6 +54,8 @@ PowerShell and `cmd.exe` are not supported. Homebrew, Codex, other agents, and u
 ## What Aegis does not do
 
 - It does not save gitignored files such as `.env` or `node_modules`.
+- It cannot undo what leaves your machine, such as a `git push --force` to a
+  remote.
 - It recognizes commands by known patterns. It misses obfuscated or encoded
   commands and commands built at runtime, such as `eval "$(...)"`.
 - It does not read the scripts a command runs, such as `sh ./cleanup.sh`, so
