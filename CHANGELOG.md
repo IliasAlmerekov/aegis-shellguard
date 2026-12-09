@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.11.1] (2026-12-09)
+
 - Security: a confirmation is accepted only from a Human terminal. A terminal created inside an agent run, or the removed `AEGIS_FORCE_INTERACTIVE` variable, can no longer approve a `Warn` or `Danger` command or a Recovery override ([GHSA-vh2p-rcgv-xmg6](https://github.com/IliasAlmerekov/aegis-shellguard/security/advisories/GHSA-vh2p-rcgv-xmg6))
 
 ## [0.11.0] (2026-12-09)
