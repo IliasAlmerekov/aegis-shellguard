@@ -14,13 +14,14 @@ AI agent command
  Aegis parses and classifies it
       │
       ├──▶ Safe   ──▶ run immediately
-      ├──▶ Warn   ──▶ ask first
-      ├──▶ Danger ──▶ ask first, then snapshot if approved/configured
+      ├──▶ Warn   ──▶ ask first ──▶ run
+      ├──▶ Danger ──▶ ask first ──▶ Snapshot ──▶ run
       └──▶ Block  ──▶ refuse
-                          │
-                          ▼
-               real shell executes only
-               what you approved
+
+ command broke something?
+      │
+      ▼
+ aegis rollback --last ──▶ restore the git Snapshot of the latest command here
 ```
 
 ![Aegis command flow](../src/assets/howitwork.png)
