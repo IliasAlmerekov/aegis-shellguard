@@ -33,7 +33,10 @@ pub use exits::{
     EXIT_ABSENT, EXIT_BLOCKED, EXIT_DENIED, EXIT_INCONCLUSIVE, EXIT_INTERNAL, EXIT_USAGE,
 };
 pub use pattern::{Category, Pattern, PatternSource, PatternToken, PrefixPattern};
-pub use policy::{AllowlistOverrideLevel, CiPolicy, Mode, PolicyRuleDecision, SnapshotPolicy};
+pub use policy::{
+    AllowlistOverrideLevel, CiPolicy, Mode, PolicyRuleDecision, RestoreFirstApproval,
+    SnapshotPolicy,
+};
 pub use recovery::{
     RecoveryDegradation, SnapshotAttempt, SnapshotAttemptReadiness, StructuralCheck,
     ValidationLevel,

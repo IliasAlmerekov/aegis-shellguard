@@ -8,8 +8,8 @@ use crate::error::ConfigError;
 use super::serde_helpers::{deserialize_allowlist_rules, deserialize_optional_config_version};
 use super::{
     AllowlistOverrideLevel, AllowlistRule, AuditIntegrityMode, BlockRule, CiPolicy, DockerScope,
-    Mode, MysqlSnapshotConfig, PolicyRule, PostgresSnapshotConfig, SnapshotPolicy, TrustedAlias,
-    UserPattern,
+    Mode, MysqlSnapshotConfig, PolicyRule, PostgresSnapshotConfig, RestoreFirstApproval,
+    SnapshotPolicy, TrustedAlias, UserPattern,
 };
 
 type Result<T> = std::result::Result<T, ConfigError>;
@@ -89,6 +89,7 @@ pub(crate) struct PartialConfig {
     pub(super) sqlite_snapshot_path: Option<String>,
     pub(super) docker_scope: Option<DockerScope>,
     pub(super) ci_policy: Option<CiPolicy>,
+    pub(super) restore_first_approval: Option<RestoreFirstApproval>,
     pub(super) audit: PartialAuditConfig,
     #[serde(default, rename = "rules")]
     pub(super) rules: Vec<PolicyRule>,

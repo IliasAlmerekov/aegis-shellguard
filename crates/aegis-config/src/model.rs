@@ -34,7 +34,10 @@ mod serde_helpers;
 mod template;
 mod write_root;
 
-use aegis_types::{AllowlistOverrideLevel, CiPolicy, Mode, PolicyRuleDecision, SnapshotPolicy};
+use aegis_types::{
+    AllowlistOverrideLevel, CiPolicy, Mode, PolicyRuleDecision, RestoreFirstApproval,
+    SnapshotPolicy,
+};
 pub use enums::{AuditIntegrityMode, ConfigSourceLayer};
 #[cfg(test)]
 pub(crate) use rules::validate_policy_rules;
@@ -301,6 +304,10 @@ directory or absolute."
     pub docker_scope: DockerScope,
     #[schemars(description = "Behaviour when a CI environment is detected.")]
     pub ci_policy: CiPolicy,
+    #[schemars(
+        description = "Approval of Warn and Danger commands in a run without a terminal outside CI. Global config only."
+    )]
+    pub restore_first_approval: RestoreFirstApproval,
     #[schemars(description = "Audit log rotation and integrity settings.")]
     pub audit: AuditConfig,
     #[schemars(description = "Typed policy rules (TOML: `[[rules]]`).")]
@@ -349,6 +356,7 @@ impl AegisConfig {
             sqlite_snapshot_path: String::new(),
             docker_scope: DockerScope::default(),
             ci_policy: CiPolicy::Block,
+            restore_first_approval: RestoreFirstApproval::Permissive,
             audit: AuditConfig::default(),
             rules: Vec::new(),
             sandbox: SandboxSettings::default(),
