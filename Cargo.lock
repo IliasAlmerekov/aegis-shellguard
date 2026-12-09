@@ -10,7 +10,7 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
 name = "aegis"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "aegis-audit",
  "aegis-config",
@@ -45,7 +45,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-audit"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "aegis-audit",
  "aegis-config",
@@ -65,7 +65,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-config"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "aegis-parser",
  "aegis-scanner",
@@ -83,7 +83,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-explanation"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "aegis-config",
  "aegis-policy",
@@ -93,7 +93,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-language"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "aegis-language",
  "criterion",
@@ -107,14 +107,14 @@ dependencies = [
 
 [[package]]
 name = "aegis-parser"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "aegis-types",
 ]
 
 [[package]]
 name = "aegis-policy"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "aegis-parser",
  "aegis-types",
@@ -123,7 +123,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-sandbox"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "aegis-types",
  "cc",
@@ -135,7 +135,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-scanner"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "aegis-parser",
  "aegis-types",
@@ -148,7 +148,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-snapshot"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "aegis-config",
  "aegis-types",
@@ -167,7 +167,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-tui"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "aegis-config",
  "aegis-explanation",
@@ -179,7 +179,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-types"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "schemars",
  "serde",
@@ -1106,9 +1106,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "foldhash 0.2.0",
  "indexmap",
@@ -1751,7 +1751,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "ra-ap-rustc_lexer",
 ]
