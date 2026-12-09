@@ -23,7 +23,8 @@ before they reach the real shell.
 Its job is to:
 
 - parse and classify shell commands
-- require human approval for suspicious or dangerous commands
+- require human approval for suspicious or dangerous commands, except under Restore-first
+  approval (below)
 - hard-block catastrophic commands
 - create best-effort snapshots for dangerous commands when configured
 - append every decision to an audit log
@@ -45,7 +46,16 @@ These rules are non-negotiable.
 - Classification and policy failures must be fail-closed.
 - In Aegis, fail-closed means:
   - explicit deny or block, or
-  - explicit human approval required before execution.
+  - explicit human approval required before execution, or
+  - the Restore-first approval exception: in a run without a terminal outside CI, with
+    `restore_first_approval` not `off`, a policy approves a `Warn` or `Danger` command
+    that would otherwise prompt. No human decides; the agent platform asks the human and
+    Aegis guarantees recovery. This is an approval by policy, never on a failure. It
+    never applies to `Block`, `Effect-opaque execution`, a CI run, a command whose rule
+    marks an irreversible external effect, or a terminal made inside an agent run.
+    `permissive` (the default) also runs a `Danger` command without recovery, with a
+    warning and an audit record; `strict` does not. The exception ends if the setting
+    is removed or defaults to `off`. See `ARCHITECTURE.md`.
 - Silent auto-approval on scanner, config, confirmation, or policy failure is forbidden.
 - `Block`-level commands must never be bypassed by allowlist, CI mode, or refactors.
 - Approved commands run with the user's real permissions; code and docs must preserve that model.

@@ -687,10 +687,29 @@ _Avoid_: interactive, TTY present
 **Unattended destructive execution**:
 The execution of a `Danger` command or an `Effect-opaque execution` for which no
 human decision was taken in the current run — auto-approval by an allowlist
-override, a `Policy rule`, or a previously persisted always-allow. Defined by the
+override, a `Policy rule`, a previously persisted always-allow, or a
+`Restore-first approval`. Defined by the
 missing decision, never by a missing terminal: a terminal can be present while
 the command is auto-approved, and absent while a persisted approval applies.
 _Avoid_: non-interactive execution, CI execution, headless run
+
+**Restore-first approval**:
+The automatic approval of a `Warn` or `Danger` command that a run without a terminal
+gets outside CI, when the global setting is on. No human decides. A `Danger` command
+gets a `Snapshot` attempt first. In the `strict` strength it runs only under
+`Required recovery`; in the `permissive` strength it also runs without recovery, with a
+loud warning. A `Warn` command runs with its `Snapshot` taken by the usual rules. A
+`Block` outcome, an `Effect-opaque execution`, a CI run and a command with an
+`Irreversible external effect` keep their own result: denied without a terminal in both
+strengths. A terminal an agent made is not "no terminal". Audited as `AutoApproved`
+with the rationale `RestoreFirstApproval`.
+_Avoid_: agent mode, auto mode (`Mode` is a different setting)
+
+**Irreversible external effect**:
+The mark on a built-in `Warn` or `Danger` rule whose effect lands outside the machine,
+so a local `Snapshot` cannot undo it: the Cloud and Database rules, the git force push
+and the remote branch or tag deletion. A `Restore-first approval` never approves it.
+_Avoid_: remote effect, destructive rule
 
 **Required recovery**:
 The obligation to hold, before an `Unattended destructive execution` proceeds,

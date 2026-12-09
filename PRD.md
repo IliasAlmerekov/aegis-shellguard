@@ -20,7 +20,10 @@ Aegis is a lightweight Rust CLI that acts as a `$SHELL` proxy. Before a risky
 command runs, it takes a Snapshot of the state the command can destroy, so the
 developer can roll it back. It gets in first by sitting between an AI agent and
 the real shell, where it intercepts every shell command, classifies it by risk
-level, and requires human confirmation before destructive operations run.
+level, and requires human confirmation before destructive operations run. In a
+run without a terminal, such as an agent session, no human can answer a dialog.
+The agent platform asks the human there; Aegis takes the Snapshot, runs the command
+and leaves the restore (`Restore-first approval`, §5.10).
 
 **Problem.** AI agents (Claude Code, Codex, Cursor) run shell commands fast and
 with full permissions. A single bad command deletes files, resets a repository,
@@ -364,6 +367,11 @@ provenance.
   (`aegis install-hooks --all`), including the shared toggle helper.
 - Other agents (Cursor and anything that respects `$SHELL`) work via `$SHELL` on
   a best-effort basis; documented, but not first-class.
+- **No dialog in agent runs.** Under Claude Code and Codex the command reaches
+  Aegis without a terminal. The agent platform already warns the human before a
+  dangerous command, so Aegis shows no dialog there: with `restore_first_approval`
+  on (the default) it takes the Snapshot, runs the command in the Sandbox, and
+  `aegis rollback --last` restores it (§5.10). The hook itself does not change.
 - Hook installation is binary-first: it updates existing `~/.claude` / `~/.codex`
   directories and skips missing ones without creating them.
 
@@ -408,6 +416,8 @@ a precondition of execution:
   approval is not a persisted permission to run without Recovery.
 - An unsatisfiable obligation **halts** the command. It does not evaporate into a
   warning, and it does not degrade into an unprotected run.
+- Under `Restore-first approval` (below) a missing Snapshot resolves by the setting's
+  strength instead of a dialog, because the run has no terminal.
 - The halted path offers the `Recovery override` dialog, which grants a
   **one-time Recovery override** for a single run and is never persisted.
 - `Mode::Audit` and a trusted `snapshot_policy = None` remain the two `Recovery
@@ -419,6 +429,42 @@ a precondition of execution:
   attempt and ≤ 500 ms per command, with no network access. It is never the §5.4
   liveness check, and a missing checking tool yields a presence-only readiness
   rather than an invalid one.
+
+#### `Restore-first approval`
+
+In a run without a terminal and outside CI, no human can answer the dialog, so Aegis
+would deny every `Warn` and `Danger` command. The global setting
+`restore_first_approval` (`off`, `strict`, `permissive`; default `permissive`)
+replaces that denial with Recovery. A project `.aegis.toml` cannot set it.
+
+When it is not `off`, the run has no terminal, CI is not detected and the mode is
+`Protect`, a command that would otherwise prompt resolves like this:
+
+- `Safe` runs as before. `Block` stays blocked.
+- `Warn` is approved and runs. Its Snapshot follows the usual rules and never
+  stops the run.
+- `Danger` is approved, gets a Snapshot first, and runs in the Sandbox. When
+  `Required recovery` is met it runs. When it is not met (no provider, a failed
+  attempt, a `Recovery opt-out`), `strict` denies it and `permissive` runs it with a
+  loud warning that it cannot be rolled back. The audit entry records the missing
+  recovery.
+- `Effect-opaque execution` is denied in both strengths: Aegis cannot see what will
+  run.
+- A command whose rule marks an irreversible external effect (a force push, a
+  destructive statement on a database, a cloud resource deletion) is denied without a
+  terminal in both strengths. A local Snapshot cannot undo it, so the human runs it
+  in their own terminal.
+- A terminal made inside an agent run is not "no terminal": it keeps denying
+  (GHSA-vh2p-rcgv-xmg6). An allowlist entry, a `Policy rule` and a persisted rule resolve
+  before the setting, and `Mode::Strict` and `Mode::Audit` are unchanged.
+
+The audit entry is `AutoApproved` with the rationale `RestoreFirstApproval`, which
+`aegis audit` shows as "approved by: restore-first approval".
+
+**Where this bends the promise.** Under `permissive`, a `Danger` command with no
+recovery runs with no human decision at Aegis. The agent platform's own prompt is the
+human gate; the warning and the audit entry are the disclosure. `strict` keeps the
+guarantee that no `Danger` command runs without a Snapshot.
 
 ### 5.11 Language-aware analysis is a 1.0 Non-Goal
 

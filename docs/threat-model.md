@@ -83,7 +83,10 @@ piped, or the caller is an automated agent runner.
 
 **Mitigations:**
 
-- non-interactive `Warn` and `Danger` commands are denied fail-closed
+- non-interactive `Warn` and `Danger` commands are denied fail-closed, except under
+  Restore-first approval (the default, `restore_first_approval = "permissive"`): in a
+  run with no terminal outside CI, Aegis approves them by policy, takes the Snapshot
+  first and runs them in the Sandbox. See "Restore-first approval" below
 - `Block` remains blocked
 - `Protect` mode can additionally hard-block non-safe commands in CI via
   `ci_policy = "Block"`
@@ -106,6 +109,36 @@ from a person at a keyboard. The check also denies a person whose terminal
 emulator or IDE is itself a child of a shell that holds another terminal (for
 example `xterm &` or `code .` run from a terminal), or who records a session with
 `script`; such a person runs the emulator detached instead.
+
+### Restore-first approval
+
+**Threat:** In an agent run no human can answer a dialog. Under `restore_first_approval`
+Aegis approves a `Warn` or `Danger` command with no human decision, so a wrong
+command that the agent platform's own prompt let through runs.
+
+**Mitigations:**
+
+- the approval needs all of: the setting not `off`, no terminal, CI not detected,
+  `Mode::Protect`, a command that would otherwise prompt. `Block`, an allowlist or
+  `Policy rule` outcome, `Mode::Strict` and `Mode::Audit` keep their result
+- `Effect-opaque execution` is denied in both strengths
+- a command whose rule marks an irreversible external effect (force push, remote
+  branch or tag deletion, a database drop, cloud resource deletion) is denied without
+  a terminal in both strengths, because a local Snapshot cannot undo it
+- a terminal made inside an agent run is not "no terminal"; it keeps denying
+- a `Danger` command gets a Snapshot first. `strict` runs it only when `Required
+  recovery` is met. `permissive` (the default) also runs it without recovery, prints a
+  warning that it cannot be rolled back, and records the missing recovery in the audit
+  entry
+- the audit entry is `AutoApproved` with the rationale `RestoreFirstApproval`; `aegis
+  audit` shows "approved by: restore-first approval"
+- the setting is global-only; a project `.aegis.toml` cannot turn it on or off
+
+**Residual risk:** Under `permissive`, a `Danger` command with no applicable Snapshot
+provider (for example `rm -rf` outside a git repository) runs and cannot be restored.
+Operators who want the guarantee set `strict`; operators who want no approval without
+a human set `off`. The irreversible-effect mark is a rule list, not an analysis of the
+target: a database rule marks a local database drop too.
 
 ### Effect-opaque execution without Required recovery
 
