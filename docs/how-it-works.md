@@ -1,6 +1,6 @@
 # How Aegis works
 
-This page holds the detail the README leaves out: how a command is judged, what
+This page holds the detail the [README](../README.md) leaves out: how a command is judged, what
 happens to each risk level, and what the Sandbox and Snapshots do and do not
 promise. Terms follow [`CONTEXT.md`](../CONTEXT.md). For the security scope, see the
 [threat model](threat-model.md).
@@ -44,9 +44,10 @@ recovery. A `Danger` command that a human confirms stays best-effort: Snapshots
 are attempted, and the run goes ahead if none is created.
 
 If no Snapshot is created for a run that requires one, Unattended destructive
-execution denies. An interactive user can type `yes` to "Run once without
-recovery", or deny. Aegis does not inspect the referenced script, and a successful
-Snapshot is still not a complete backup or universal undo.
+execution denies. An interactive user can type `yes` to
+"Run once without recovery", or deny.
+Aegis does not inspect the referenced script, and a successful Snapshot is
+still not a complete backup or universal undo.
 
 Effect opacity is a separate axis from the risk level: a bounded effect-opaque
 command that would otherwise execute must create a required Snapshot, receive a
