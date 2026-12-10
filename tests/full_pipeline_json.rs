@@ -668,5 +668,22 @@ fn json_output_git_dash_capital_c_reset_hard_is_danger() {
     );
 }
 
+#[test]
+fn json_output_dropdb_is_danger_and_prompts() {
+    let home = TempDir::new().unwrap();
+    let workspace = TempDir::new().unwrap();
+
+    let output = base_command(home.path())
+        .current_dir(workspace.path())
+        .env("AEGIS_AUDIT_PATH", home.path().join("audit.jsonl"))
+        .args(["--output", "json", "-c", "dropdb d"])
+        .output()
+        .unwrap();
+
+    let json: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(json["decision"], "prompt");
+    assert_eq!(json["risk"], "danger");
+}
+
 #[path = "full_pipeline_json/runner.rs"]
 mod runner;

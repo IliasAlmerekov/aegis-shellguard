@@ -171,8 +171,8 @@ justification = "Destroys the table and all data. In most engines this is immedi
 id = "DB-002"
 category = "Database"
 risk = "Danger"
-pattern = '\bdrop\s+database\b'
-description = "DROP DATABASE — permanently destroys an entire database and all its contents"
+pattern = '\bdrop\s+database\b|\bdropDatabase\b'
+description = "DROP DATABASE / dropDatabase — permanently destroys an entire database and all its contents"
 safe_alt = "Take a full backup with pg_dump / mysqldump before dropping"
 justification = "Destroys the entire database. This removes all schemas, tables, indexes, and data permanently."
 

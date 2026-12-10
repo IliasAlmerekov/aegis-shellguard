@@ -547,3 +547,81 @@ pub(super) fn cloud_a() -> Vec<PrefixRule> {
         },
     ]
 }
+
+pub(super) fn database_clients() -> Vec<PrefixRule> {
+    vec![
+        PrefixRule {
+            id: Cow::Borrowed("DB-010"),
+            category: Category::Database,
+            pattern: vec![s("dropdb")],
+            risk: RiskLevel::Danger,
+            description: Cow::Borrowed(
+                "dropdb — permanently destroys an entire PostgreSQL database and all its contents",
+            ),
+            safe_alt: Some(Cow::Borrowed(
+                "Take a full backup with pg_dump before dropping",
+            )),
+            justification: Some(Cow::Borrowed(
+                "Destroys the entire database without a SQL statement for the SQL pattern to see. All schemas, tables and data are removed permanently.",
+            )),
+            source: PatternSource::Builtin,
+            suppressed_by: &[],
+            match_examples: &[
+                "dropdb d",
+                "dropdb --if-exists d",
+                "dropdb -- --help",
+                "dropdb d -U --version",
+            ],
+            not_match_examples: &[
+                "dropdb --help",
+                "dropdb --version",
+                "dropdb -V",
+                "dropdb -?",
+                "createdb d",
+            ],
+        },
+        PrefixRule {
+            id: Cow::Borrowed("DB-010"),
+            category: Category::Database,
+            pattern: vec![s("mysqladmin"), any_star(), a(&["drop", "dro", "dr"])],
+            risk: RiskLevel::Danger,
+            description: Cow::Borrowed(
+                "mysqladmin drop — permanently destroys an entire MySQL or MariaDB database and all its contents",
+            ),
+            safe_alt: Some(Cow::Borrowed(
+                "Take a full backup with mysqldump before dropping",
+            )),
+            justification: Some(Cow::Borrowed(
+                "Destroys the entire database without a SQL statement for the SQL pattern to see. Any argument equal to drop, dro or dr matches, so 'mysqladmin -u drop status' is an accepted false positive.",
+            )),
+            source: PatternSource::Builtin,
+            suppressed_by: &[],
+            match_examples: &[
+                "mysqladmin drop d",
+                "mysqladmin -f drop d",
+                "mysqladmin DROP d",
+                "mysqladmin dr d",
+            ],
+            not_match_examples: &["mysqladmin status"],
+        },
+        PrefixRule {
+            id: Cow::Borrowed("DB-010"),
+            category: Category::Database,
+            pattern: vec![s("mariadb-admin"), any_star(), a(&["drop", "dro", "dr"])],
+            risk: RiskLevel::Danger,
+            description: Cow::Borrowed(
+                "mariadb-admin drop — permanently destroys an entire MariaDB database and all its contents",
+            ),
+            safe_alt: Some(Cow::Borrowed(
+                "Take a full backup with mariadb-dump before dropping",
+            )),
+            justification: Some(Cow::Borrowed(
+                "Destroys the entire database without a SQL statement for the SQL pattern to see. Any argument equal to drop, dro or dr matches, so 'mariadb-admin -u drop status' is an accepted false positive.",
+            )),
+            source: PatternSource::Builtin,
+            suppressed_by: &[],
+            match_examples: &["mariadb-admin drop d"],
+            not_match_examples: &["mariadb-admin status"],
+        },
+    ]
+}
