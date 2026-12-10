@@ -110,7 +110,9 @@ pub struct WatchAuditContext {
 impl RuntimeContext {
     pub fn load(_verbose: bool, handle: Handle) -> Result<Self, AegisError> {
         let config = AegisConfig::load()?;
-        Self::new(config, handle)
+        let mut context = Self::new(config, handle)?;
+        context.no_terminal = aegis_tui::run_has_no_terminal();
+        Ok(context)
     }
 
     pub fn new(config: AegisConfig, handle: Handle) -> Result<Self, AegisError> {
@@ -171,7 +173,8 @@ impl RuntimeContext {
         })
     }
 
-    pub fn set_no_terminal(&mut self, no_terminal: bool) {
+    #[cfg(test)]
+    pub(crate) fn set_no_terminal(&mut self, no_terminal: bool) {
         self.no_terminal = no_terminal;
     }
 
