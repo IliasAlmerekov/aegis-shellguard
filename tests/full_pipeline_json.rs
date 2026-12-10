@@ -685,5 +685,69 @@ fn json_output_dropdb_is_danger_and_prompts() {
     assert_eq!(json["risk"], "danger");
 }
 
+#[test]
+fn json_output_dropdb_behind_docker_exec_is_danger_and_prompts() {
+    let home = TempDir::new().unwrap();
+    let workspace = TempDir::new().unwrap();
+
+    let output = base_command(home.path())
+        .current_dir(workspace.path())
+        .env("AEGIS_AUDIT_PATH", home.path().join("audit.jsonl"))
+        .args(["--output", "json", "-c", "docker exec pg dropdb d"])
+        .output()
+        .unwrap();
+
+    let json: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(json["decision"], "prompt");
+    assert_eq!(json["risk"], "danger");
+}
+
+#[test]
+fn json_output_ac8_dynamic_and_interpreter_forms_behind_docker_exec_still_prompt() {
+    for cmd in [
+        "docker exec c $CMD",
+        "docker exec c python3 -c 'import shutil; shutil.rmtree(\"/srv\")'",
+    ] {
+        let home = TempDir::new().unwrap();
+        let workspace = TempDir::new().unwrap();
+
+        let output = base_command(home.path())
+            .current_dir(workspace.path())
+            .env("AEGIS_AUDIT_PATH", home.path().join("audit.jsonl"))
+            .args(["--output", "json", "-c", cmd])
+            .output()
+            .unwrap();
+
+        let json: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(json["decision"], "prompt", "command {cmd:?}");
+    }
+}
+
+#[test]
+fn json_output_ac15_dynamic_command_word_in_ssh_and_su_strings_prompts() {
+    for cmd in [
+        "ssh host '$x reset --hard'",
+        "ssh host 'x=git; $x reset --hard'",
+        "ssh host '`echo git` reset --hard'",
+        "ssh host '$(echo git) reset --hard'",
+        "su -c '$x reset --hard'",
+        "su -c 'x=git; $x reset --hard'",
+        "runuser -u bob -- sh -c '$x reset --hard'",
+    ] {
+        let home = TempDir::new().unwrap();
+        let workspace = TempDir::new().unwrap();
+
+        let output = base_command(home.path())
+            .current_dir(workspace.path())
+            .env("AEGIS_AUDIT_PATH", home.path().join("audit.jsonl"))
+            .args(["--output", "json", "-c", cmd])
+            .output()
+            .unwrap();
+
+        let json: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(json["decision"], "prompt", "command {cmd:?}");
+    }
+}
+
 #[path = "full_pipeline_json/runner.rs"]
 mod runner;

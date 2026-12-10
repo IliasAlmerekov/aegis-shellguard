@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use super::{PipelineChain, PipelineSegment, extract_nested_commands, split_tokens};
 use crate::list_segments::{
     ListSegment, finalize_segment, split_top_level_command_groups_with_separators,
@@ -24,9 +26,10 @@ pub struct ScanSegment {
 
 pub fn logical_scan_segments(cmd: &str) -> Vec<ScanSegment> {
     let mut segments = Vec::new();
+    let mut visited = HashSet::new();
 
     for raw_segment in split_top_level_segments(cmd) {
-        collect_scan_segments(&raw_segment, &mut segments);
+        collect_scan_segments(&raw_segment, &mut segments, &mut visited);
     }
 
     segments
@@ -49,7 +52,14 @@ pub fn top_level_pipelines(cmd: &str) -> Vec<PipelineChain> {
         .collect()
 }
 
-fn collect_scan_segments(raw_segment: &str, segments: &mut Vec<ScanSegment>) {
+fn collect_scan_segments(
+    raw_segment: &str,
+    segments: &mut Vec<ScanSegment>,
+    visited: &mut HashSet<String>,
+) {
+    if !visited.insert(raw_segment.to_owned()) {
+        return;
+    }
     let tokens = split_tokens(raw_segment);
     if !tokens.is_empty() {
         let segment = ScanSegment {
@@ -62,26 +72,26 @@ fn collect_scan_segments(raw_segment: &str, segments: &mut Vec<ScanSegment>) {
     }
 
     if let Some(stripped_env_command) = strip_env_prefix(raw_segment) {
-        collect_scan_segments(&stripped_env_command, segments);
+        collect_scan_segments(&stripped_env_command, segments, visited);
     }
 
     if let Some(stripped_syntax) = strip_leading_shell_syntax(raw_segment) {
-        collect_scan_segments(&stripped_syntax, segments);
+        collect_scan_segments(&stripped_syntax, segments, visited);
     }
 
     for nested in extract_nested_commands(raw_segment) {
-        collect_scan_segments(&nested, segments);
+        collect_scan_segments(&nested, segments, visited);
     }
 
     if let Some(subshell_body) = unwrap_subshell_group(raw_segment) {
         for nested_segment in split_top_level_segments(&subshell_body) {
-            collect_scan_segments(&nested_segment, segments);
+            collect_scan_segments(&nested_segment, segments, visited);
         }
     }
 
     for body in extract_command_substitution_bodies(raw_segment) {
         for nested_segment in split_top_level_segments(&body) {
-            collect_scan_segments(&nested_segment, segments);
+            collect_scan_segments(&nested_segment, segments, visited);
         }
     }
 }

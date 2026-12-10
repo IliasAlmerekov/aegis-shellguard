@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+- Security: rules keyed on a program (`dropdb`, `git reset --hard`, `redis-cli FLUSHALL`, `terraform destroy` and others) now see the program behind `docker`, `podman`, `kubectl`, `lxc`, `nsenter`, `chroot`, `machinectl`, `runuser`, `su` and `ssh`. A destructive command run through them is no longer auto-approved ([GHSA-6q7h-c5h6-cqrq](https://github.com/IliasAlmerekov/aegis-shellguard/security/advisories/GHSA-6q7h-c5h6-cqrq))
 - Changed: a `Warn` or `Danger` command in a run with no terminal outside CI, such as a Claude Code or Codex Bash call, is no longer denied by default. The new global setting `restore_first_approval` defaults to `permissive`: Aegis takes the Snapshot, runs the command in the Sandbox, and `aegis rollback --last` restores it. `Block`, effect-opaque commands, commands the scanner could not analyse, force pushes, remote deletions, database drops, cloud deletions, npm publishes and commands that change Aegis itself (`aegis off`, `uninstall`) stay denied. Set `restore_first_approval = "off"` in the global config to keep the old denial, or `"strict"` to also deny a `Danger` command whose recovery is not ready (#777).
 
 ## [0.11.2] (2026-12-10)

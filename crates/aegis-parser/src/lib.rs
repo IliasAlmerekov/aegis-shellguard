@@ -1,8 +1,11 @@
+use std::collections::HashSet;
+
 mod aegis_options;
 mod embedded_scripts;
 mod env_launcher;
 mod git_options;
 mod heredoc_data_consumer;
+mod inner_launchers;
 mod list_segments;
 mod nested_shells;
 mod prefix_match;
@@ -25,6 +28,7 @@ pub use git_options::{
     GitSubcommandStarts, GitTargetArgs, GitTargetReadings, MAX_GIT_OPTION_CANDIDATES,
     git_option_subcommand_starts, git_option_target_readings,
 };
+use inner_launchers::{inner_prefix_lengths, option_value_programs};
 pub use list_segments::{ListSegment, ListSeparator};
 pub use nested_shells::extract_nested_commands;
 #[cfg(test)]
@@ -96,15 +100,26 @@ pub fn effective_program<'a>(tokens: &[&'a str]) -> Option<&'a str> {
     owned.into_iter().next()?.into_iter().next()
 }
 
+pub(crate) fn effective_program_starts(tokens: &[&str]) -> Vec<usize> {
+    effective_program_resolution(tokens).0
+}
+
 const ENV_SPLIT_MAX_DEPTH: u32 = 8;
 
 fn effective_program_resolution<'a>(tokens: &[&'a str]) -> (Vec<usize>, Vec<Vec<&'a str>>, bool) {
-    let mut starts = Vec::new();
+    let mut starts = CandidateStarts::default();
     let mut env_split = EnvSplitPrograms::default();
     collect_effective_program_indices(tokens, 0, &mut starts, &mut env_split, 0);
+    let mut starts = starts.found;
     starts.sort_unstable();
     starts.dedup();
     (starts, env_split.owned, env_split.truncated)
+}
+
+#[derive(Default)]
+struct CandidateStarts {
+    found: Vec<usize>,
+    visited: HashSet<usize>,
 }
 
 #[derive(Default)]
@@ -116,11 +131,11 @@ struct EnvSplitPrograms<'a> {
 fn collect_effective_program_indices<'a>(
     tokens: &[&'a str],
     index: usize,
-    starts: &mut Vec<usize>,
+    starts: &mut CandidateStarts,
     env_split: &mut EnvSplitPrograms<'a>,
     depth: u32,
 ) {
-    if index >= tokens.len() {
+    if index >= tokens.len() || !starts.visited.insert(index) {
         return;
     }
 
@@ -151,11 +166,15 @@ fn collect_effective_program_indices<'a>(
         return;
     }
 
+    env_split
+        .owned
+        .extend(option_value_programs(&tokens[index..]));
+
     match launcher_prefix_lengths(&tokens[index..]) {
         Some(lengths) => {
             for len in lengths {
                 if len == 0 {
-                    starts.push(index);
+                    starts.found.push(index);
                 } else {
                     collect_effective_program_indices(
                         tokens,
@@ -167,7 +186,7 @@ fn collect_effective_program_indices<'a>(
                 }
             }
         }
-        None => starts.push(index),
+        None => starts.found.push(index),
     }
 }
 
@@ -176,9 +195,9 @@ fn collect_effective_program_slices<'a>(
     env_split: &mut EnvSplitPrograms<'a>,
     depth: u32,
 ) {
-    let mut starts = Vec::new();
+    let mut starts = CandidateStarts::default();
     collect_effective_program_indices(tokens, 0, &mut starts, env_split, depth);
-    for start in starts {
+    for start in starts.found {
         if let Some(effective_tokens) = effective_tokens_at(tokens, start) {
             env_split.owned.push(effective_tokens);
         }
@@ -247,6 +266,10 @@ fn launcher_prefix_lengths(tokens: &[&str]) -> Option<Vec<usize>> {
 
     if launcher.eq_ignore_ascii_case("xargs") {
         return Some(vec![xargs_prefix_len(tokens)]);
+    }
+
+    if let Some(lengths) = inner_prefix_lengths(tokens) {
+        return Some(lengths);
     }
 
     if let Some(prefix_len) =
@@ -446,6 +469,7 @@ mod tests {
     use super::*;
     pub(crate) mod corpus_hash;
     mod heredoc_data_consumer_tests;
+    mod inner_launcher_tests;
     mod parsing_tests;
     mod quote_tracking_tests;
     mod runner_tests;

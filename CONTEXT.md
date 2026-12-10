@@ -48,10 +48,12 @@ _Avoid_: hidden effect, opaque command, unknown execution
 **Launcher prefix**:
 A leading token that launches another program rather than being the target itself
 (`sudo`, `env`, `nice`, `timeout`, `command`, `exec`, `builtin`, `coproc`, the
-site-specific `rtk`, …). Stripped — with
-its options, via a built-in option-arity table — to expose the real program for **detection
-matching only** (never for execution). Built-in launchers are trusted and include
-the local `rtk` execution wrapper. Distinct from the `Wrapper` (`$SHELL` proxy) and
+site-specific `rtk`, …). It can span several tokens (`docker exec <container>`,
+`ssh <host>`) and can run the program in another environment: a container, a
+remote host or another user's session. Stripped to expose the real program for
+**detection matching only** (never for execution): a single-token launcher with its
+options, and after a multi-token launcher every later token may be the real program.
+Built-in launchers are trusted and include the local `rtk` execution wrapper. Distinct from the `Wrapper` (`$SHELL` proxy) and
 from a `Hook`.
 _Avoid_: wrapper, command wrapper, exec prefix
 

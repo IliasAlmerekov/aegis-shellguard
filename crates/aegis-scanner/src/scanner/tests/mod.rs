@@ -68,6 +68,7 @@ mod construction;
 mod destructive_rule_narrowness;
 mod edge_cases;
 mod effect_opaque;
+mod ghsa_6q7h;
 mod ghsa_7564;
 mod ghsa_7gcj;
 mod ghsa_mwrg;

@@ -74,6 +74,13 @@ pub(super) fn dynamic_stage_net(stage_raw: &str, ctx: &RouteContext<'_>) -> Opti
             return Some(unresolved());
         }
         let program = slice.program.rsplit('/').next().unwrap_or(slice.program);
+        if matches!(program, "ssh" | "su" | "runuser") {
+            for nested in aegis_parser::extract_nested_commands(stage_raw) {
+                if let Some(target) = dynamic_stage_net(&nested, ctx) {
+                    return Some(target);
+                }
+            }
+        }
         let argv = &slice.tokens[1..];
         let xargs_stdin = xargs_in_launcher_prefix(words, slice.program);
         let stdin_exec_consumer =
