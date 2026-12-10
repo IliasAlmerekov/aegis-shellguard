@@ -278,6 +278,43 @@ mod basis_tests {
         }
     }
 
+    fn matched_in(id: &str, category: Category, risk: RiskLevel) -> MatchResult {
+        let mut result = matched(id, risk, PatternSource::Builtin);
+        let mut pattern = (*result.pattern).clone();
+        pattern.category = category;
+        result.pattern = Arc::new(pattern);
+        result
+    }
+
+    #[test]
+    fn scan_uncertainty_needs_a_scan_prefixed_match() {
+        let scan = assessment(vec![
+            matched("FS-001", RiskLevel::Danger, PatternSource::Builtin),
+            matched("SCAN-001", RiskLevel::Warn, PatternSource::Builtin),
+        ]);
+        assert!(scan.has_scan_uncertainty());
+        for id in ["SCAN", "SCANNER-001", "XSCAN-001", "FS-001"] {
+            let other = assessment(vec![matched(id, RiskLevel::Danger, PatternSource::Builtin)]);
+            assert!(!other.has_scan_uncertainty(), "{id}");
+        }
+        assert!(!assessment(Vec::new()).has_scan_uncertainty());
+    }
+
+    #[test]
+    fn irreversible_external_effect_needs_a_marked_match() {
+        let marked = assessment(vec![
+            matched("FS-001", RiskLevel::Danger, PatternSource::Builtin),
+            matched_in("CLOUD-001", Category::Cloud, RiskLevel::Danger),
+        ]);
+        assert!(marked.has_irreversible_external_effect());
+        let unmarked = assessment(vec![
+            matched("FS-001", RiskLevel::Danger, PatternSource::Builtin),
+            matched_in("CLOUD-002", Category::Cloud, RiskLevel::Safe),
+        ]);
+        assert!(!unmarked.has_irreversible_external_effect());
+        assert!(!assessment(Vec::new()).has_irreversible_external_effect());
+    }
+
     #[test]
     fn basis_returns_fallback_when_nothing_matched() {
         let a = assessment(Vec::new());

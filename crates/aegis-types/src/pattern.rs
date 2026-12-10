@@ -69,3 +69,57 @@ pub struct Pattern {
     pub justification: Option<Cow<'static, str>>,
     pub source: PatternSource,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Category, Pattern, PatternSource};
+    use crate::RiskLevel;
+
+    fn pattern(id: &'static str, category: Category, risk: RiskLevel) -> Pattern {
+        Pattern {
+            id: id.into(),
+            category,
+            risk,
+            pattern: "".into(),
+            description: "test".into(),
+            safe_alt: None,
+            justification: None,
+            source: PatternSource::Builtin,
+        }
+    }
+
+    #[test]
+    fn marked_category_is_an_irreversible_external_effect_from_warn_up() {
+        for category in [Category::Cloud, Category::Database, Category::Aegis] {
+            assert!(!pattern("TEST-001", category, RiskLevel::Safe).irreversible_external_effect());
+            assert!(pattern("TEST-001", category, RiskLevel::Warn).irreversible_external_effect());
+            assert!(
+                pattern("TEST-001", category, RiskLevel::Danger).irreversible_external_effect()
+            );
+        }
+    }
+
+    #[test]
+    fn marked_id_is_an_irreversible_external_effect_in_an_unmarked_category() {
+        for id in ["GIT-003", "GIT-009", "PKG-006", "PKG-007"] {
+            assert!(!pattern(id, Category::Git, RiskLevel::Safe).irreversible_external_effect());
+            assert!(pattern(id, Category::Git, RiskLevel::Warn).irreversible_external_effect());
+            assert!(pattern(id, Category::Git, RiskLevel::Danger).irreversible_external_effect());
+        }
+    }
+
+    #[test]
+    fn unmarked_category_and_id_is_not_an_irreversible_external_effect() {
+        for category in [
+            Category::Filesystem,
+            Category::Git,
+            Category::Docker,
+            Category::Process,
+            Category::Package,
+        ] {
+            for risk in [RiskLevel::Safe, RiskLevel::Warn, RiskLevel::Danger] {
+                assert!(!pattern("TEST-001", category, risk).irreversible_external_effect());
+            }
+        }
+    }
+}
