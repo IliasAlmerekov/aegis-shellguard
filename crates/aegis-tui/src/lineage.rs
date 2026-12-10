@@ -73,12 +73,20 @@ fn resolve_channel(
 
 fn has_terminal(input: Input) -> bool {
     use std::io::IsTerminal;
-    input == Input::ControllingTerminal || io::stdin().is_terminal()
+    input_has_terminal(input, io::stdin().is_terminal())
+}
+
+fn input_has_terminal(input: Input, stdin_is_terminal: bool) -> bool {
+    input == Input::ControllingTerminal || stdin_is_terminal
+}
+
+fn channel_is_no_terminal(has_terminal: bool) -> bool {
+    resolve_channel(true, has_terminal, || false) == Channel::NoTerminal
 }
 
 #[must_use]
 pub fn run_has_no_terminal() -> bool {
-    resolve_channel(true, has_terminal(stdin_input()), || false) == Channel::NoTerminal
+    channel_is_no_terminal(has_terminal(stdin_input()))
 }
 
 pub(crate) fn input_is_human_terminal(input: Input, confirmation_due: bool) -> bool {
@@ -249,6 +257,25 @@ mod tests {
 
     const B: u64 = 7;
     const A: u64 = 9;
+
+    #[test]
+    fn input_has_terminal_for_every_input_and_stdin_state() {
+        assert!(input_has_terminal(Input::ControllingTerminal, true));
+        assert!(input_has_terminal(Input::ControllingTerminal, false));
+        assert!(input_has_terminal(Input::Stdin, true));
+        assert!(!input_has_terminal(Input::Stdin, false));
+    }
+
+    #[test]
+    fn channel_is_no_terminal_only_without_a_terminal() {
+        assert!(channel_is_no_terminal(false));
+        assert!(!channel_is_no_terminal(true));
+    }
+
+    #[test]
+    fn run_has_no_terminal_matches_the_live_terminal_state() {
+        assert_eq!(run_has_no_terminal(), !has_terminal(stdin_input()));
+    }
 
     #[test]
     fn s5_no_terminal_anywhere_fails() {
