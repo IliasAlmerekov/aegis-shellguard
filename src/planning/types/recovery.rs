@@ -21,11 +21,9 @@ impl InterceptionPlan {
         let assessment = &self.assessment;
         let obligated =
             assessment.effect_opaque || (unattended && assessment.risk == RiskLevel::Danger);
-        match recovery_status(
-            obligated,
-            self.policy_decision().snapshots_required,
-            coverage,
-        ) {
+        let snapshots_required =
+            self.policy_decision().snapshots_required || context.restore_first().is_some();
+        match recovery_status(obligated, snapshots_required, coverage) {
             Some(RecoveryStatus::Degraded(degradation)) => Some(degradation),
             Some(RecoveryStatus::Ready) | None => None,
         }

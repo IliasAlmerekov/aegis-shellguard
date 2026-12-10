@@ -6,6 +6,9 @@ mod git_target_plan_cd_tests;
 #[cfg(test)]
 mod git_target_plan_tests;
 pub mod prepare;
+mod restore_first;
+#[cfg(test)]
+mod restore_first_tests;
 pub mod types;
 
 pub use cwd::CwdState;

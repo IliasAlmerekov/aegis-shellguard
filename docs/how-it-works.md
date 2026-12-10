@@ -14,8 +14,9 @@ AI agent command
  Aegis parses and classifies it
       │
       ├──▶ Safe   ──▶ run immediately
-      ├──▶ Warn   ──▶ ask first
+      ├──▶ Warn   ──▶ ask first (no terminal: runs, see below)
       ├──▶ Danger ──▶ ask first, then snapshot if approved/configured
+      │              (no terminal: snapshot, then run, see below)
       └──▶ Block  ──▶ refuse
                           │
                           ▼
@@ -24,6 +25,14 @@ AI agent command
 ```
 
 ![Aegis command flow](../src/assets/howitwork.png)
+
+In a run with no terminal outside CI (for example a Claude Code or Codex Bash call), no
+human can answer the "ask first" step. By default (`restore_first_approval =
+"permissive"`) Aegis then approves `Warn` and `Danger` commands itself: a `Danger`
+command gets its Snapshot first, runs in the Sandbox, and `aegis rollback --last`
+restores it. `Block`, effect-opaque commands, commands the scanner could not analyse, force pushes, remote deletions, database
+drops, cloud deletions, npm publishes and commands that change Aegis itself (`aegis off`,
+`uninstall`) are still denied. See "Restore-first approval" below.
 
 ## Risk levels
 
@@ -51,6 +60,25 @@ Snapshot is still not a complete backup or universal undo.
 Effect opacity is a separate axis from the risk level: a bounded effect-opaque
 command that would otherwise execute must create a required Snapshot, receive a
 one-time Recovery override, or deny.
+
+## Restore-first approval
+
+The agent platform already asks the human before a dangerous command. Aegis adds the
+restore. The global setting `restore_first_approval` controls what happens when a
+`Warn` or `Danger` command arrives with no terminal and CI is not detected:
+
+| Value | Behavior |
+|-------|----------|
+| `permissive` (default) | Approve and run. A `Danger` command gets a Snapshot first; if none is ready it still runs, with a warning that it cannot be rolled back, and the audit entry records the missing recovery. |
+| `strict` | Approve and run. A `Danger` command runs only when Required recovery is met; otherwise it is denied. |
+| `off` | Deny, as before. |
+
+It never changes `Block`, an effect-opaque command, a command whose rule marks an
+irreversible external effect or changes Aegis itself, a terminal an agent made, an allowlist or policy-rule
+outcome, `Mode::Strict` or `Mode::Audit`. The audit entry is `AutoApproved` with the
+rationale `RestoreFirstApproval`, shown by `aegis audit` as "approved by: restore-first
+approval". To bring the old behavior back, set `restore_first_approval = "off"` in
+`~/.config/aegis/config.toml`; a project `.aegis.toml` cannot set it.
 
 ## Snapshots and rollback
 

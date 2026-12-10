@@ -128,6 +128,32 @@ deliberately reviewed the CI pipeline for destructive commands."
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default, schemars::JsonSchema,
 )]
+#[serde(rename_all = "lowercase")]
+#[schemars(
+    description = "What aegis does with a `Warn` or `Danger` command in a run without a terminal
+outside CI, where no human can answer a confirmation dialog.
+
+Applies only in `Protect` mode and only to a command that would otherwise
+prompt. Trusted global config only: a project `.aegis.toml` cannot set it."
+)]
+pub enum RestoreFirstApproval {
+    #[schemars(description = "Deny, as before: the command needs a human at a terminal.")]
+    Off,
+    #[schemars(
+        description = "Approve and run. A `Danger` command runs only when its Snapshot is held."
+    )]
+    Strict,
+    #[schemars(
+        description = "Approve and run. A `Danger` command runs even without a Snapshot, with a warning.
+Irreversible external effects are still denied."
+    )]
+    #[default]
+    Permissive,
+}
+
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default, schemars::JsonSchema,
+)]
 #[serde(rename_all = "PascalCase")]
 #[schemars(
     description = "Controls when and how Snapshot plugins run for planned recovery.

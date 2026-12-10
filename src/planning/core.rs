@@ -163,7 +163,7 @@ fn build_planning_outcome(
         context.config().mode,
         context.config().snapshot_policy,
     );
-    let decision_context = DecisionContext::new(
+    let mut decision_context = DecisionContext::new(
         context.config().mode,
         request,
         facts.allowlist_match,
@@ -195,6 +195,14 @@ fn build_planning_outcome(
         },
         rules: facts.policy_rules,
     });
+
+    let (policy_decision, restore_first) = super::restore_first::apply(
+        policy_decision,
+        &facts.assessment,
+        &decision_context,
+        context,
+    );
+    decision_context = decision_context.with_restore_first(restore_first);
 
     PlanningOutcome::Planned(InterceptionPlan::from_policy(
         facts.assessment,

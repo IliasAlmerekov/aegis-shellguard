@@ -93,6 +93,14 @@ max_age_days = 30
 # Allow           — pass-through; commands are executed without prompting (opt-in override).
 ci_policy = "Block"
 
+# Restore-first approval: what to do with a Warn or Danger command in a run without a terminal
+# (for example under an agent) outside CI. Global config only: set it in ~/.config/aegis/config.toml;
+# a project file cannot set it.
+# permissive (default) — approve and run; a Danger command runs even when no Snapshot is held, with a warning.
+# strict              — approve and run; a Danger command runs only when its Snapshot is held.
+# off                 — deny, as before.
+# restore_first_approval = "permissive"
+
 [audit]
 # Rotate ~/.aegis/audit.jsonl after it grows beyond this many bytes.
 # Rotation is disabled by default to preserve the historical single-file contract.

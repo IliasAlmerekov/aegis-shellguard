@@ -48,6 +48,7 @@ auto_snapshot_sqlite = false
 auto_snapshot_supabase = false
 sqlite_snapshot_path = ""
 ci_policy = "Block"
+restore_first_approval = "permissive"
 ```
 
 ## Mode semantics
@@ -421,6 +422,35 @@ Current runtime behavior:
 - `Strict` is not weakened by CI
 - `Audit` remains non-blocking
 - `Block` risk remains blocked regardless of CI policy
+
+## Restore-first approval
+
+`restore_first_approval` decides what Aegis does with a `Warn` or `Danger` command in a
+run with no terminal (an agent's Bash call, a closed or piped stdin) when CI is not
+detected. Global config only: a project `.aegis.toml` cannot set it and gets a
+`project_security_ratchet` warning.
+
+Supported values:
+
+- `permissive` (default): approve and run. A `Danger` command gets a Snapshot first. If
+  Required recovery is not met, it runs anyway, prints a warning that it cannot be
+  rolled back, and the audit entry records the missing recovery.
+- `strict`: approve and run, but a `Danger` command whose Required recovery is not met
+  is denied.
+- `off`: deny, as before.
+
+Current runtime behavior:
+
+- it acts only in `Protect`, and only on a command that would otherwise prompt
+- `Block`, an `Effect-opaque execution`, a command the scanner could not analyse, a command whose rule marks an irreversible
+  external effect (force push, remote deletion, database drop, cloud deletion, npm
+  publish), a command that changes Aegis' own enforcement state (`aegis off`,
+  `uninstall`, `snapshot prune`, config and hook changes) and a terminal made inside
+  an agent run keep denying
+- an allowlist entry, a `Policy rule` and a persisted rule resolve before the setting
+- with CI detected (`AEGIS_CI` overrides detection either way), the setting has no effect
+- `Strict` and `Audit` modes are unchanged
+- the audit entry is `AutoApproved` with the rationale `RestoreFirstApproval`
 
 ## Audit integrity mode
 

@@ -204,9 +204,12 @@ pub(super) fn confirmation_reason_text(explanation: &CommandExplanation) -> Stri
         (PolicyRationale::AllowlistOverride, None) => {
             explanation.policy.concise_reason_label().to_string()
         }
-        (PolicyRationale::SafeCommand, _) | (PolicyRationale::AuditMode, _) => {
-            explanation.policy.concise_reason_label().to_string()
-        }
+        (
+            PolicyRationale::SafeCommand
+            | PolicyRationale::AuditMode
+            | PolicyRationale::RestoreFirstApproval,
+            _,
+        ) => explanation.policy.concise_reason_label().to_string(),
         (PolicyRationale::IntrinsicRiskBlock, _)
         | (PolicyRationale::ProtectCiPolicy, _)
         | (PolicyRationale::StrictPolicy, _)

@@ -690,10 +690,33 @@ _Avoid_: interactive, TTY present
 **Unattended destructive execution**:
 The execution of a `Danger` command or an `Effect-opaque execution` for which no
 human decision was taken in the current run — auto-approval by an allowlist
-override, a `Policy rule`, or a previously persisted always-allow. Defined by the
+override, a `Policy rule`, a previously persisted always-allow, or a
+`Restore-first approval`. Defined by the
 missing decision, never by a missing terminal: a terminal can be present while
 the command is auto-approved, and absent while a persisted approval applies.
 _Avoid_: non-interactive execution, CI execution, headless run
+
+**Restore-first approval**:
+The automatic approval of a `Warn` or `Danger` command that a run without a terminal
+gets outside CI, when the global setting is on. No human decides. A `Danger` command
+gets a `Snapshot` attempt first. In the `strict` strength it runs only under
+`Required recovery`; in the `permissive` strength it also runs without recovery, with a
+loud warning. A `Warn` command runs with its `Snapshot` taken by the usual rules. A
+`Block` outcome, an `Effect-opaque execution`, a command the scanner could not
+analyse, a CI run and a command with an
+`Irreversible external effect` keep their own result: denied without a terminal in both
+strengths. A terminal an agent made is not "no terminal". Audited as `AutoApproved`
+with the rationale `RestoreFirstApproval`.
+_Avoid_: agent mode, auto mode (`Mode` is a different setting)
+
+**Irreversible external effect**:
+The mark on a built-in `Warn` or `Danger` rule whose effect lands outside the machine,
+so a local `Snapshot` cannot undo it: the Cloud and Database rules, the git force push
+and the remote branch or tag deletion, and the npm publish and unpublish. The whole
+Aegis category carries it too, though those rules change Aegis' own enforcement state
+rather than something external: the guard never approves its own removal. A
+`Restore-first approval` never approves a marked command.
+_Avoid_: remote effect, destructive rule
 
 **Required recovery**:
 The obligation to hold, before an `Unattended destructive execution` proceeds,
@@ -747,7 +770,11 @@ The trusted, deliberate declining of `Required recovery`, from either of two
 sources: `Mode::Audit`, which declines all enforcement, or a global
 `SnapshotPolicy::None`, which declines recovery while enforcement continues.
 Neither is a `Recovery degradation` and neither may be recorded as one; a project
-config cannot introduce either, and both are visible in the `Audit log`.
+config cannot introduce either, and both are visible in the `Audit log`. One
+exception: a `Restore-first approval` of a `Danger` command under an opt-out still
+records `no_snapshot_available` in the entry, because the setting itself judges the
+missing Snapshot (`strict` denies, `permissive` runs with a warning) and the entry
+must disclose it.
 _Avoid_: recovery disabled, snapshot off, degraded recovery
 
 **Recovery degradation**:

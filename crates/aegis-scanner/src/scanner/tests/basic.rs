@@ -606,3 +606,39 @@ fn effective_command_match_is_not_duplicated_for_a_wrapped_command() {
     assert!(total > 0);
     assert_eq!(ids.len(), total, "{ids:?}");
 }
+
+#[test]
+fn irreversible_external_effect_marks_remote_deletions_and_not_local_ones() {
+    let scanner = scanner();
+    for marked in [
+        "git push --force origin main",
+        "git push origin --delete old",
+        "terraform destroy",
+        "aws s3 rm s3://bucket --recursive",
+        "psql -c 'DROP TABLE users'",
+        "aegis off",
+        "aegis uninstall",
+        "aegis snapshot prune --yes",
+        "aegis config init",
+        "aegis install-hooks --all",
+        "aegis setup-shell",
+        "npm publish",
+        "npm unpublish pkg@1.0.0",
+    ] {
+        assert!(
+            scanner.assess(marked).has_irreversible_external_effect(),
+            "{marked}"
+        );
+    }
+    for local in [
+        "rm -rf build",
+        "git rebase main",
+        "git reset --hard",
+        "docker volume rm data",
+    ] {
+        assert!(
+            !scanner.assess(local).has_irreversible_external_effect(),
+            "{local}"
+        );
+    }
+}

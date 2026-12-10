@@ -596,3 +596,41 @@ fn project_allowlist_override_level_can_tighten_warn_to_never() {
         AllowlistOverrideLevel::Never
     );
 }
+
+#[test]
+fn restore_first_approval_defaults_to_permissive() {
+    let workspace = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
+
+    let config = AegisConfig::load_for(workspace.path(), Some(home.path())).unwrap();
+
+    assert_eq!(
+        config.restore_first_approval,
+        RestoreFirstApproval::Permissive
+    );
+}
+
+#[test]
+fn global_layer_sets_restore_first_approval_and_project_cannot_change_it() {
+    let workspace = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
+    let global_dir = home.path().join(GLOBAL_CONFIG_DIR);
+    fs::create_dir_all(&global_dir).unwrap();
+    fs::write(
+        global_dir.join(GLOBAL_CONFIG_FILE),
+        "restore_first_approval = \"strict\"\n",
+    )
+    .unwrap();
+    let project_path = workspace.path().join(PROJECT_CONFIG_FILE);
+    fs::write(&project_path, "restore_first_approval = \"off\"\n").unwrap();
+
+    let config = AegisConfig::load_for(workspace.path(), Some(home.path())).unwrap();
+    assert_eq!(config.restore_first_approval, RestoreFirstApproval::Strict);
+
+    let base = super::ratchet_helpers::load_global_base(home.path());
+    let warnings = super::ratchet_helpers::project_ratchet_warnings(&base, &project_path);
+    assert!(
+        warnings.iter().any(|f| f == "restore_first_approval"),
+        "expected a ratchet warning, got {warnings:?}"
+    );
+}

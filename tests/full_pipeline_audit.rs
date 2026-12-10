@@ -167,6 +167,7 @@ compress_rotated = false
 }
 
 fn run_commands_expecting_stash_clear_denied(home: &Path, commands: &[&str]) {
+    write_global_config(home, "restore_first_approval = \"off\"\n");
     for command in commands {
         let output = base_command(home).args(["-c", command]).output().unwrap();
         if *command == "git stash clear" {
@@ -205,6 +206,7 @@ fn audit_command_can_export_json_array() {
 #[test]
 fn audit_command_can_export_ndjson_with_filters() {
     let home = TempDir::new().unwrap();
+    write_global_config(home.path(), "restore_first_approval = \"off\"\n");
 
     for command in ["printf one", "git stash clear", "printf two"] {
         let output = base_command(home.path())
@@ -238,6 +240,7 @@ fn audit_command_can_export_ndjson_with_filters() {
 #[test]
 fn audit_command_filters_by_decision_in_text_mode() {
     let home = TempDir::new().unwrap();
+    write_global_config(home.path(), "restore_first_approval = \"off\"\n");
 
     for command in ["printf one", "git stash clear", "printf two"] {
         let output = base_command(home.path())
@@ -266,6 +269,7 @@ fn audit_command_filters_by_decision_in_text_mode() {
 #[test]
 fn audit_command_filters_by_command_substring_in_json_mode() {
     let home = TempDir::new().unwrap();
+    write_global_config(home.path(), "restore_first_approval = \"off\"\n");
 
     for command in ["printf alpha", "git stash clear", "printf beta"] {
         let output = base_command(home.path())
@@ -293,6 +297,7 @@ fn audit_command_filters_by_command_substring_in_json_mode() {
 #[test]
 fn audit_command_summary_reports_top_pattern_ids() {
     let home = TempDir::new().unwrap();
+    write_global_config(home.path(), "restore_first_approval = \"off\"\n");
 
     for command in ["git stash clear", "git stash clear", "printf done"] {
         let output = base_command(home.path())

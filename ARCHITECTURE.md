@@ -46,13 +46,13 @@ Two more binaries ship in `src/bin/`: `aegis_schema` writes the config schema, a
 
 ## Command flow
 
-A command arrives through the shell wrapper, the agent hook, or watch mode. The parser and scanner produce an assessment. Optional language analysis can raise it. `planning` applies the policy rules and the allowlist, then picks a decision. For a command that needs approval, `aegis-tui` asks the human. Approved dangerous commands get a snapshot, then `aegis-sandbox` confines them, and the command runs. The audit entry is written on every path, including blocks.
+A command arrives through the shell wrapper, the agent hook, or watch mode. The parser and scanner produce an assessment. Optional language analysis can raise it. `planning` applies the policy rules and the allowlist, then picks a decision. For a command that needs approval, `aegis-tui` asks the human, or, in a run without a terminal outside CI, Restore-first approval approves it by policy (see below). Approved dangerous commands get a snapshot, then `aegis-sandbox` confines them, and the command runs. The audit entry is written on every path, including blocks.
 
 ## Security invariants
 
 ### Fail-closed
 
-A failure never turns into a silent allow. The result is an explicit block, or an explicit human approval before execution. The code does this at each stage:
+A failure never turns into a silent allow. The result is an explicit block, or an explicit human approval before execution, with one named exception: Restore-first approval, below. The code does this at each stage:
 
 - `aegis-parser` flags truncated or over-nested input, and callers treat the flag as unresolved rather than safe. The scanner does the same when its work caps are exceeded (`crates/aegis-scanner/src/scanner/assessment.rs`).
 - `aegis-config` returns an error for an unreadable or invalid config, and `RuntimeContext::load` in `src/runtime/context.rs` propagates it. The process then exits with the internal-error code instead of running with defaults. A leftover `policy.star` file also fails the load (`crates/aegis-config/src/validate.rs`).
@@ -73,9 +73,28 @@ Every config field picks one direction through a `RatchetSink` method: `tighten`
 - Tighten keeps the stricter of the trusted and requested value. This covers `mode`, `allowlist_override_level`, `snapshot_policy`, `ci_policy`, the six `auto_snapshot_*` flags, `sandbox.allow_network`, `audit.rotation_enabled`, `audit.max_file_size_bytes`, `audit.retention_files`, `audit.integrity_mode`, `prune.enabled`, and the numeric `language_analysis` budgets. The budgets are also capped at every layer, global included.
 - Narrow-only custom rules cover `sandbox.allow_write` (path-tree intersection), `[[rules]]` (project `Allow` entries are dropped), the prune limits, `docker_scope`, and the provider targets `postgres_snapshot`, `mysql_snapshot`, `sqlite_snapshot_path`, and `supabase_snapshot`. Once the trusted layer enables a provider target, the project cannot change any field of it.
 - Append covers `allow`, `block`, and `custom_patterns`. Concatenation cannot remove a trusted entry, and each entry keeps its layer for later checks.
-- Global-only covers `language_analysis.trusted_aliases`.
+- Global-only covers `language_analysis.trusted_aliases` and `restore_first_approval`.
 - Unratcheted covers `config_version` and `audit.compress_rotated`, which carry no security weight.
 - `sandbox.enabled` and `sandbox.required` are removed. A config that still sets either fails to load as an unknown field.
+
+### Restore-first approval
+
+In a run without a terminal, such as a Claude Code or Codex Bash call, no human can answer the confirmation dialog, so every `Warn` and `Danger` command used to be denied. The global setting `restore_first_approval` (`off`, `strict`, `permissive`; default `permissive`) replaces that denial with recovery. The rules live in `PRD.md` section 5.10. The code:
+
+- `RuntimeContext::set_no_terminal` carries the terminal fact. `src/shell_wrapper.rs` sets it once from `aegis_tui::run_has_no_terminal`, which uses the same `resolve_channel` predicate as the dialog. Only `Channel::NoTerminal` counts. A terminal made inside an agent run stays `AgentMadeTerminal` and keeps denying (GHSA-vh2p-rcgv-xmg6).
+- `src/planning/restore_first.rs` turns the plain `RequiresConfirmation` prompt into an auto-approval with the rationale `RestoreFirstApproval`. It runs after the policy engine, so a `Block`, an allowlist entry, a `Policy rule` and every non-Protect mode resolve first. It skips `Effect-opaque execution`, a scanner uncertainty fallback (`SCAN-` rule ids), CI, the evaluation transport, and any command whose rule is an irreversible external effect (`Pattern::irreversible_external_effect` in `aegis-types`: the Cloud, Database and Aegis categories, `GIT-003`, `GIT-009`, `PKG-006`, `PKG-007`).
+- `InterceptionPlan::recovery_gate` resolves unmet `Required recovery` by strength instead of the `Recovery override` dialog: `strict` denies, `permissive` runs with a warning and the audit entry records the degradation. A `Warn` command never waits on its Snapshot.
+- Watch mode leaves the terminal fact unset, so its behavior is unchanged.
+
+**Decision.** The agent platform already warns the human before a dangerous command. Aegis adds the part it lacks, the restore. A person who confirmed a deletion in the agent's prompt must not then be blocked by Aegis, so `permissive` is the default and `strict` is the opt-in guarantee that no `Danger` command runs without a Snapshot. The field is global-only because a project config can only tighten.
+
+**Alternatives considered and dropped.**
+
+- `ask` from the hook plus an approval token: the agent platform would show a second dialog, and a token an agent can read back is no human decision. It needed a hook change and a broker.
+- A stricter threat bar, in which an agent that reads Aegis's state directory cannot self-approve, with a broker under a different uid: it still needs a human channel, and it falls outside 1.0.
+- A hook flag instead of a config field: the hook would change, and Codex and other `$SHELL` users would not get the behavior.
+
+**Exception to fail-closed.** This approves a `Danger` command with no human, by policy and not on a failure, under the same recovery obligation an allowlist or `Policy rule` approval already carries. Under `permissive` a `Danger` command with no recovery runs without a human decision at Aegis; the agent platform's prompt is the human gate, and the warning plus the audit entry are the disclosure. The exception ends if the setting is removed or defaults to `off`.
 
 ## Config schema
 

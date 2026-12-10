@@ -95,6 +95,23 @@ impl AuditLogger {
                     }
                 }
             }
+
+            if base.decision == Decision::AutoApproved
+                && base.explanation.as_ref().is_some_and(|explanation| {
+                    explanation.policy.rationale
+                        == aegis_explanation::PolicyRationale::RestoreFirstApproval
+                })
+            {
+                match base.recovery_degradation {
+                    Some(degradation) => {
+                        let _ = writeln!(
+                            out,
+                            "  approved by: restore-first approval (no terminal; recovery not ready: {degradation:?})"
+                        );
+                    }
+                    None => out.push_str("  approved by: restore-first approval (no terminal)\n"),
+                }
+            }
         }
 
         out

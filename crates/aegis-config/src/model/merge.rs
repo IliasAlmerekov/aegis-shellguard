@@ -54,6 +54,7 @@ impl AegisConfig {
             sqlite_snapshot_path: _,
             docker_scope: _,
             ci_policy: _,
+            restore_first_approval: _,
             audit: _,
             rules: _,
             sandbox: _,
@@ -87,6 +88,7 @@ impl AegisConfig {
             sqlite_snapshot_path: _,
             docker_scope: _,
             ci_policy: _,
+            restore_first_approval: _,
             audit: _,
             rules: _,
             sandbox: _,
@@ -144,6 +146,11 @@ impl AegisConfig {
             self.snapshot_policy,
             overlay.snapshot_policy.take(),
             most_restrictive_snapshot_policy,
+        );
+        self.restore_first_approval = sink.global_only(
+            "restore_first_approval",
+            self.restore_first_approval,
+            overlay.restore_first_approval.take(),
         );
         self.ci_policy = sink.tighten(
             "ci_policy",

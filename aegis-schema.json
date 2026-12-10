@@ -143,6 +143,11 @@
         "max_count_per_provider": null
       }
     },
+    "restore_first_approval": {
+      "description": "Approval of Warn and Danger commands in a run without a terminal outside CI. Global config only.",
+      "$ref": "#/$defs/RestoreFirstApproval",
+      "default": "permissive"
+    },
     "rules": {
       "description": "Typed policy rules (TOML: `[[rules]]`).",
       "type": "array",
@@ -708,6 +713,26 @@
         }
       },
       "additionalProperties": false
+    },
+    "RestoreFirstApproval": {
+      "description": "What aegis does with a `Warn` or `Danger` command in a run without a terminal\noutside CI, where no human can answer a confirmation dialog.\n\nApplies only in `Protect` mode and only to a command that would otherwise\nprompt. Trusted global config only: a project `.aegis.toml` cannot set it.",
+      "oneOf": [
+        {
+          "description": "Deny, as before: the command needs a human at a terminal.",
+          "type": "string",
+          "const": "off"
+        },
+        {
+          "description": "Approve and run. A `Danger` command runs only when its Snapshot is held.",
+          "type": "string",
+          "const": "strict"
+        },
+        {
+          "description": "Approve and run. A `Danger` command runs even without a Snapshot, with a warning.\nIrreversible external effects are still denied.",
+          "type": "string",
+          "const": "permissive"
+        }
+      ]
     },
     "RiskLevel": {
       "description": "Classifies the risk level of a shell command.\n\nOrdered by severity: `Safe < Warn < Danger < Block`.\n\n`#[non_exhaustive]` ensures match arms in external crates require a wildcard,\npreserving forward-compatibility if new levels are added in v2.",

@@ -365,3 +365,20 @@ fn query_of_an_absent_parent_is_empty_without_creating_filesystem_state() {
     assert_eq!(integrity.status, AuditIntegrityStatus::NoIntegrityData);
     assert!(!parent.exists());
 }
+
+#[test]
+fn text_names_restore_first_approval_only_for_auto_approved_entries() {
+    let text_for = |decision: Decision| {
+        let mut audit = entry(0, RiskLevel::Danger);
+        audit.as_base_mut().decision = decision;
+        let mut explanation = explanation_with_match_text("rm -rf x");
+        explanation.policy.rationale = PolicyRationale::RestoreFirstApproval;
+        audit.as_base_mut().explanation = Some(explanation);
+        AuditLogger::format_entries(&[audit])
+    };
+
+    assert!(text_for(Decision::AutoApproved).contains("approved by: restore-first approval"));
+    for decision in [Decision::Denied, Decision::Blocked] {
+        assert!(!text_for(decision).contains("approved by"), "{decision:?}");
+    }
+}
