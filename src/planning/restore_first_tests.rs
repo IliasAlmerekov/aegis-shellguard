@@ -360,3 +360,28 @@ fn warn_runs_even_when_its_snapshot_failed() {
         assert_eq!(out.overrides, 0);
     }
 }
+
+#[test]
+fn approved_decision_needs_no_confirmation_and_snapshots_only_for_danger_with_a_policy() {
+    let selective = Run::agent(RestoreFirstApproval::Strict);
+    let no_policy = Run {
+        snapshot_policy: SnapshotPolicy::None,
+        ..selective
+    };
+    for (run, command, snapshots_required) in [
+        (selective, DANGER_UNMARKED, true),
+        (selective, WARN_UNMARKED, false),
+        (no_policy, DANGER_UNMARKED, false),
+        (no_policy, WARN_UNMARKED, false),
+    ] {
+        let plan = run.plan(command);
+        let decision = plan.policy_decision();
+        assert_eq!(
+            decision.rationale,
+            PolicyRationale::RestoreFirstApproval,
+            "{command}"
+        );
+        assert!(!decision.requires_confirmation, "{command}");
+        assert_eq!(decision.snapshots_required, snapshots_required, "{command}");
+    }
+}
