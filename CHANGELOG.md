@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.11.2] (2026-12-10)
+
 - Security: database client programs that drop a whole database no longer run unprompted. `dropdb`, `mysqladmin drop` and `mariadb-admin drop` are now `Danger` (rule `DB-010`), and `DB-002` also matches the word `dropDatabase` ([GHSA-mwrg-x8m9-cvvw](https://github.com/IliasAlmerekov/aegis-shellguard/security/advisories/GHSA-mwrg-x8m9-cvvw))
 
 ## [0.11.1] (2026-12-09)

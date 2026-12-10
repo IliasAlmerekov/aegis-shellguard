@@ -21,7 +21,7 @@ import { Reveal } from '../ui/Reveal'
    eleven-pixel type. See `--color-electric-text`. */
 const NOTE_HELD = 'var(--color-electric-text)'
 
-const RELEASE = '0.11.1'
+const RELEASE = '0.11.2'
 
 const STEPS = [
   {
