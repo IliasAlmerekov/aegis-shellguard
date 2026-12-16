@@ -555,13 +555,13 @@ pub(super) fn database_role_clients() -> Vec<PrefixRule> {
         pattern: vec![s("dropuser")],
         risk: RiskLevel::Warn,
         description: Cow::Borrowed(
-            "dropuser — deletes a PostgreSQL role together with its grants and memberships",
+            "dropuser — deletes a PostgreSQL role together with its password, attributes and memberships",
         ),
         safe_alt: Some(Cow::Borrowed(
             "Save roles and memberships with pg_dumpall --roles-only first; object grants are in the pg_dump output",
         )),
         justification: Some(Cow::Borrowed(
-            "The role's grants and memberships go with it. Recreating the role does not restore them, and applications that log in as it fail until someone rebuilds the grants by hand.",
+            "The role's password, attributes and memberships go with it. Recreating the role does not restore them, and applications that log in as it fail until someone sets it up again by hand.",
         )),
         source: PatternSource::Builtin,
         suppressed_by: &[],

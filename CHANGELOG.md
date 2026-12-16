@@ -7,7 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
-- Changed: database role deletion is now `Warn`: the client program `dropuser` and the SQL statements `DROP ROLE` and `DROP USER`, which were auto-approved before. A role's grants and memberships go with it. These are database effects Aegis cannot restore, so a run with no terminal denies them instead of approving them by restore-first (#793)
+- Changed: database role deletion is now `Warn`: the client program `dropuser` and the SQL statements `DROP ROLE` and `DROP USER`, which were auto-approved before. A role's password and memberships go with it, and on MySQL its grants too. These are database effects Aegis cannot restore, so a run with no terminal denies them instead of approving them by restore-first (#793)
 
 ## [0.12.0] (2026-12-10)
 

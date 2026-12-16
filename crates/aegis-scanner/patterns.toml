@@ -245,9 +245,9 @@ id = "DB-012"
 category = "Database"
 risk = "Warn"
 pattern = '\bdrop\s+(?:role|user)\b'
-description = "DROP ROLE / DROP USER — deletes a database role together with its grants and memberships"
+description = "DROP ROLE / DROP USER — deletes a database role or user together with its memberships, and on MySQL its grants"
 safe_alt = "Save roles and grants first: pg_dumpall --roles-only for PostgreSQL roles and memberships (object grants are in the pg_dump output), SHOW GRANTS FOR on MySQL"
-justification = "The role's grants and memberships go with it. Recreating the role does not restore them, and applications that log in as it fail until someone rebuilds the grants by hand."
+justification = "The role's password and memberships go with it, and on MySQL its grants too. PostgreSQL refuses while the role still owns objects or holds privileges on them. Recreating the role does not restore what was lost, and applications that log in as it fail until someone sets it up again by hand."
 
 # ─── Cloud ───────────────────────────────────────────────────────────────────
 #
