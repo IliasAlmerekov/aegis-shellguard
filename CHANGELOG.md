@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+- Changed: database role deletion is now `Warn`: the client program `dropuser` and the SQL statements `DROP ROLE` and `DROP USER`, which were auto-approved before. A role's password and memberships go with it, and on MySQL its grants too. These are database effects Aegis cannot restore, so a run with no terminal denies them instead of approving them by restore-first (#793)
+
 ## [0.12.0] (2026-12-10)
 
 - Security: rules keyed on a program (`dropdb`, `git reset --hard`, `redis-cli FLUSHALL`, `terraform destroy` and others) now see the program behind `docker`, `podman`, `kubectl`, `lxc`, `nsenter`, `chroot`, `machinectl`, `runuser`, `su` and `ssh`. A destructive command run through them is no longer auto-approved ([GHSA-6q7h-c5h6-cqrq](https://github.com/IliasAlmerekov/aegis-shellguard/security/advisories/GHSA-6q7h-c5h6-cqrq))

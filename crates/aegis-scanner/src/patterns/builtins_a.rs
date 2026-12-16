@@ -548,6 +548,39 @@ pub(super) fn cloud_a() -> Vec<PrefixRule> {
     ]
 }
 
+pub(super) fn database_role_clients() -> Vec<PrefixRule> {
+    vec![PrefixRule {
+        id: Cow::Borrowed("DB-011"),
+        category: Category::Database,
+        pattern: vec![s("dropuser")],
+        risk: RiskLevel::Warn,
+        description: Cow::Borrowed(
+            "dropuser — deletes a PostgreSQL role together with its password, attributes and memberships",
+        ),
+        safe_alt: Some(Cow::Borrowed(
+            "Save roles and memberships with pg_dumpall --roles-only first; object grants are in the pg_dump output",
+        )),
+        justification: Some(Cow::Borrowed(
+            "The role's password, attributes and memberships go with it. Recreating the role does not restore them, and applications that log in as it fail until someone sets it up again by hand.",
+        )),
+        source: PatternSource::Builtin,
+        suppressed_by: &[],
+        match_examples: &[
+            "dropuser u",
+            "dropuser --if-exists u",
+            "dropuser -- --help",
+            "dropuser --help prod",
+        ],
+        not_match_examples: &[
+            "dropuser --help",
+            "dropuser --version",
+            "dropuser -V",
+            "dropuser -?",
+            "createuser u",
+        ],
+    }]
+}
+
 pub(super) fn database_clients() -> Vec<PrefixRule> {
     vec![
         PrefixRule {

@@ -42,10 +42,10 @@ impl PrefixRule {
             return redis_cli_flush_is_command(tokens);
         }
 
-        if self.id.as_ref() == "DB-010"
-            && tokens
-                .first()
-                .is_some_and(|t| t.eq_ignore_ascii_case("dropdb"))
+        if matches!(self.id.as_ref(), "DB-010" | "DB-011")
+            && tokens.first().is_some_and(|t| {
+                t.eq_ignore_ascii_case("dropdb") || t.eq_ignore_ascii_case("dropuser")
+            })
             && matches!(tokens, [_, "--help" | "-?" | "--version" | "-V"])
         {
             return false;

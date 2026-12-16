@@ -239,6 +239,7 @@ fn builtin_prefix_rules() -> Vec<PrefixRule> {
         builtins_a::git_c(),
         builtins_a::database(),
         builtins_a::database_clients(),
+        builtins_a::database_role_clients(),
         builtins_a::cloud_a(),
         builtins_b::cloud_b(),
         builtins_b::cloud_c(),
