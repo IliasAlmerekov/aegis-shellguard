@@ -151,7 +151,7 @@ justification = "A single '>' replaces the entire shell-rc file with the redirec
 #
 # DB-006 (Redis FLUSHALL/FLUSHDB) is a token-prefix rule defined in
 # crates/aegis-scanner/src/patterns/builtins_a.rs.
-# The destructive-SQL rules below (DB-001/002/007/008) are regex patterns that
+# The destructive-SQL rules below (DB-001/002/007/008/012) are regex patterns that
 # match the normalized command ANYWHERE: SQL verbs arrive embedded in
 # `psql -c` / `mysql -e` / `--command=` / `--execute` / heredoc / stdin, never
 # as a leading program token, so a token-prefix rule keyed on the effective
@@ -239,6 +239,15 @@ pattern = '\btruncate\s+(?:(?:table\s+)?only\s+[^\s,;]+[ \t]*(?:[;\n]|$|\b(?:cas
 description = "TRUNCATE without TABLE — removes all rows from a table without logging individual row deletions; data is unrecoverable"
 safe_alt = "Use DELETE with a WHERE clause if you need to remove specific rows; for full removal, ensure backups exist"
 justification = "TRUNCATE is a metadata operation that drops all data pages instantly. Unlike DELETE, it does not log individual row removals, making recovery impossible without a backup. This rule fires only on forms carrying a SQL-only anchor (ONLY, CASCADE/RESTRICT, RESTART/CONTINUE IDENTITY, or a comma list before one of those) so the coreutils truncate command and ordinary prose stay clear."
+
+[[patterns]]
+id = "DB-012"
+category = "Database"
+risk = "Warn"
+pattern = '\bdrop\s+(?:role|user)\b'
+description = "DROP ROLE / DROP USER — deletes a database role together with its grants and memberships"
+safe_alt = "Save roles and grants first: pg_dumpall --roles-only for PostgreSQL roles and memberships (object grants are in the pg_dump output), SHOW GRANTS FOR on MySQL"
+justification = "The role's grants and memberships go with it. Recreating the role does not restore them, and applications that log in as it fail until someone rebuilds the grants by hand."
 
 # ─── Cloud ───────────────────────────────────────────────────────────────────
 #

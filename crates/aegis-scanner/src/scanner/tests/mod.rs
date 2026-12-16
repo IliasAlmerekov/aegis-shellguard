@@ -65,6 +65,7 @@ mod chmod_truncate_and_docker_volume;
 mod chmod_truncate_docker_narrowness;
 mod compatibility;
 mod construction;
+mod database_role_deletion;
 mod destructive_rule_narrowness;
 mod edge_cases;
 mod effect_opaque;
