@@ -153,9 +153,10 @@ _Avoid_: hard block, force block
 **Pattern**:
 A regex-based detection rule (built-in or user-defined) matched against the
 normalized command string; matches **anywhere** in the string. Embedded database
-operations (SQL verbs such as `DROP TABLE`, `DROP ROLE` / `DROP USER`, and `dropDatabase`) are regex `Pattern`s
-(match-anywhere): they arrive inside `psql -c` / `mysql -e` / `mongosh --eval` /
-heredoc / stdin, not as a leading program token. Database client programs
+operations (SQL verbs such as `DROP TABLE`, `DROP ROLE` / `DROP USER`, and
+`dropDatabase`) are regex `Pattern`s (match-anywhere): they arrive inside
+`psql -c` / `mysql -e` / `mongosh --eval` / heredoc / stdin, not as a leading
+program token. Database client programs
 (`dropdb`, `dropuser`, `mysqladmin ... drop`) are `Token-prefix rule`s instead.
 _Avoid_: rule, signature (reserve "rule" for prefix rules)
 
@@ -187,8 +188,8 @@ matched against the token sequence — distinct from a regex `Pattern`. Git, Clo
 Docker, some Process, and some Filesystem rules (`wipefs`, `unlink` — where the
 destructive verb *is* the effective program) are token-prefix rules, and so are the
 Database rules for client programs whose own name or subcommand destroys a database
-or deletes a role (`dropdb`, `dropuser`, `mysqladmin drop`, `mariadb-admin drop`). `rm`'s own
-recursive-flag checks (`FS-020`, `PS-008`) are token-prefix rules too, so they
+or deletes a role (`dropdb`, `dropuser`, `mysqladmin drop`, `mariadb-admin drop`).
+`rm`'s own recursive-flag checks (`FS-020`, `PS-008`) are token-prefix rules too, so they
 find `-r`/`-R`/`--recursive` anywhere in the invocation, not only in the
 position right after `rm` that the `FS-001`/`PS-006` regexes are anchored to
 (GHSA-7gcj-4f7x-7fxj). A destructive operation that arrives embedded
