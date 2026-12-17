@@ -1,6 +1,16 @@
 use crate::{is_environment_assignment, program_basename};
 
 pub(crate) fn env_split_string_tokens<'a>(tokens: &[&'a str]) -> Option<Vec<&'a str>> {
+    let (value, rest) = env_split_string(tokens)?;
+    let mut words: Vec<&str> = value.split_whitespace().collect();
+    if words.is_empty() {
+        return None;
+    }
+    words.extend_from_slice(rest);
+    Some(words)
+}
+
+pub(crate) fn env_split_string<'a, 'b>(tokens: &'b [&'a str]) -> Option<(&'a str, &'b [&'a str])> {
     let (env, tail) = tokens.split_first()?;
     if !program_basename(env).eq_ignore_ascii_case("env") {
         return None;
@@ -9,12 +19,7 @@ pub(crate) fn env_split_string_tokens<'a>(tokens: &[&'a str]) -> Option<Vec<&'a 
     let mut index = 0;
     while index < tail.len() {
         if let Some((value, consumed)) = split_string_flag_value(tail, index) {
-            let mut words: Vec<&str> = value.split_whitespace().collect();
-            if words.is_empty() {
-                return None;
-            }
-            words.extend_from_slice(&tail[index + consumed..]);
-            return Some(words);
+            return Some((value, &tail[index + consumed..]));
         }
         index += env_split_string_leading_option_len(tail, index)?;
     }

@@ -1,5 +1,6 @@
+use crate::nested::{MAX_NESTED_SCAN_DEPTH, RecursiveScanLimit};
 use crate::nested::{RecursiveScanReport, recursive_scan_targets};
-use aegis_parser::logical_scan_segments;
+use aegis_parser::logical_scan_segments_checked;
 use aegis_types::ParsedCommand;
 
 pub(super) fn scan_targets(cmd: &str, parsed: &ParsedCommand) -> RecursiveScanReport {
@@ -9,7 +10,7 @@ pub(super) fn scan_targets(cmd: &str, parsed: &ParsedCommand) -> RecursiveScanRe
 
     let mut targets = vec![cmd.to_string()];
 
-    let segments = logical_scan_segments(cmd);
+    let (segments, depth_exceeded) = logical_scan_segments_checked(cmd);
     for segment in &segments {
         push_unique_target(&mut targets, segment.normalized.clone());
     }
@@ -20,7 +21,9 @@ pub(super) fn scan_targets(cmd: &str, parsed: &ParsedCommand) -> RecursiveScanRe
 
     RecursiveScanReport {
         targets,
-        limit_hit: None,
+        limit_hit: depth_exceeded.then_some(RecursiveScanLimit::DepthExceeded {
+            limit: MAX_NESTED_SCAN_DEPTH,
+        }),
         segments,
     }
 }

@@ -669,6 +669,7 @@ mod cwd;
 mod env_launcher_shapes;
 mod executor_config_keys;
 mod executor_option_values;
+mod executor_value_command_words;
 mod glued_option_values;
 mod interpreter_stdin_redirect;
 mod issue_396;

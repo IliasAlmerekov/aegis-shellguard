@@ -83,6 +83,7 @@ One row per published advisory; a row may name several tests. When an advisory i
 | GHSA-vh2p-rcgv-xmg6 | 0.11.1 | confirmation (aegis-tui) | `tests/human_terminal.rs::ac1_forced_interactive_variable_with_piped_yes_is_denied`, `tests/human_terminal.rs::ac2_terminal_made_inside_an_agent_run_cannot_approve`, `tests/human_terminal.rs::ac3_watch_confirmation_on_an_agent_made_terminal_is_denied` |
 | GHSA-mwrg-x8m9-cvvw | 0.11.2 | scanner | `crates/aegis-scanner/src/scanner/tests/ghsa_mwrg.rs::ac1_dropdb_is_danger_via_db010`, `crates/aegis-scanner/src/scanner/tests/ghsa_mwrg.rs::ac3_mongo_drop_database_is_danger_via_db002`, `tests/full_pipeline_json.rs::json_output_dropdb_is_danger_and_prompts` |
 | GHSA-6q7h-c5h6-cqrq | 0.12.0 | parser, scanner | `crates/aegis-scanner/src/scanner/tests/ghsa_6q7h.rs::ac1_dropdb_behind_a_launcher_is_danger_via_db010`, `crates/aegis-scanner/src/scanner/tests/ghsa_6q7h.rs::ac6_command_strings_behind_su_runuser_ssh_and_a_container_shell_are_analysed`, `tests/full_pipeline_json.rs::json_output_dropdb_behind_docker_exec_is_danger_and_prompts` |
+| GHSA-5w84-4x32-qwqx | 0.12.1 | parser, scanner | `crates/aegis-scanner/src/scanner/tests/ghsa_5w84.rs::ac1_executor_values_run_the_program_keyed_rule_of_the_inner_command`, `crates/aegis-scanner/src/scanner/tests/ghsa_5w84.rs::ac7_the_value_is_analysed_whatever_program_follows`, `tests/full_pipeline_json.rs::json_output_ac1_executor_values_run_program_keyed_rules` |
 
 ## Disclosure expectations
 

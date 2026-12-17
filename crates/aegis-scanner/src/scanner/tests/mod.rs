@@ -69,6 +69,7 @@ mod database_role_deletion;
 mod destructive_rule_narrowness;
 mod edge_cases;
 mod effect_opaque;
+mod ghsa_5w84;
 mod ghsa_6q7h;
 mod ghsa_7564;
 mod ghsa_7gcj;

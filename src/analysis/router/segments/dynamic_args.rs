@@ -7,6 +7,14 @@ const READ_ONLY: &[&str] = &[
 ];
 
 pub(super) fn dynamic_stage_net(stage_raw: &str, ctx: &RouteContext<'_>) -> Option<RoutedTarget> {
+    dynamic_stage_net_at(stage_raw, ctx, true)
+}
+
+fn dynamic_stage_net_at(
+    stage_raw: &str,
+    ctx: &RouteContext<'_>,
+    expand_nested: bool,
+) -> Option<RoutedTarget> {
     if !stage_raw.contains('$')
         && !stage_raw.contains('`')
         && !stage_raw.contains('{')
@@ -57,6 +65,9 @@ pub(super) fn dynamic_stage_net(stage_raw: &str, ctx: &RouteContext<'_>) -> Opti
     }
     let shell_expansion = has_active_expansion(stage_raw);
     let ansi_c_quoting = contains_unquoted_ansi_c_quote(stage_raw);
+    if expand_nested && let Some(target) = nested_dynamic_net(stage_raw, ctx) {
+        return Some(target);
+    }
     for slice in aegis_parser::effective_token_slices(words) {
         let split_string_expansion = env_split_string_expands_variable(words, slice.program);
         let active_expansion = shell_expansion || split_string_expansion;
@@ -74,13 +85,6 @@ pub(super) fn dynamic_stage_net(stage_raw: &str, ctx: &RouteContext<'_>) -> Opti
             return Some(unresolved());
         }
         let program = slice.program.rsplit('/').next().unwrap_or(slice.program);
-        if matches!(program, "ssh" | "su" | "runuser") {
-            for nested in aegis_parser::extract_nested_commands(stage_raw) {
-                if let Some(target) = dynamic_stage_net(&nested, ctx) {
-                    return Some(target);
-                }
-            }
-        }
         let argv = &slice.tokens[1..];
         let xargs_stdin = xargs_in_launcher_prefix(words, slice.program);
         let stdin_exec_consumer =
@@ -107,6 +111,19 @@ pub(super) fn dynamic_stage_net(stage_raw: &str, ctx: &RouteContext<'_>) -> Opti
         }
     }
     None
+}
+
+fn nested_dynamic_net(stage_raw: &str, ctx: &RouteContext<'_>) -> Option<RoutedTarget> {
+    if !stage_raw.contains('$') && !stage_raw.contains('`') {
+        return None;
+    }
+    let (nested, depth_exceeded) = aegis_parser::extract_nested_commands_checked(stage_raw);
+    if depth_exceeded {
+        return Some(unresolved());
+    }
+    nested
+        .iter()
+        .find_map(|nested| dynamic_stage_net_at(nested, ctx, false))
 }
 
 fn strip_leading_command_keywords<'a>(mut words: &'a [&'a str]) -> &'a [&'a str] {

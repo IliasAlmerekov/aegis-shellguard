@@ -385,7 +385,14 @@ the program's other arguments (issue #384/#430). A path-like
 value that names no interpreter routes as its own `Launcher operand`, so `resolve`
 checks its shebang (`EDITOR=/dev/null setsid ./pyx`) the same way `setsid ./pyx`
 does; every distinct `Executor value` on a stage gets its own candidate this way,
-not only the first (GHSA-xj54).
+not only the first (GHSA-xj54). Nested shell analysis also reads each value, with a
+leading `|`, `||`, `!` or `-` stripped (`less` reads a `-` after the pipe marker as
+a flag), as a command string, like `bash -c STR`, at every `Effective program`
+start, so a `Token-prefix rule` matches the program inside it and the dynamic
+command word check runs on it, whether or not the program that follows consumes
+the value (GHSA-5w84). The key list lives once, in `aegis-parser`, and includes
+`rsync -e`/`--rsh`, `RSYNC_RSH` and git `pager.<cmd>`. A git `alias.<name>` value
+without a leading `!` runs as `git <value>`, so it is read as that command string.
 _Avoid_: executor option, executor env var
 
 **Trusted global alias**:

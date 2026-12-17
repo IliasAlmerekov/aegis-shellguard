@@ -1,22 +1,55 @@
+use std::borrow::Cow;
 use std::collections::HashSet;
 
-use super::{effective_program_starts, program_basename, split_tokens};
+use super::{
+    COMMAND_STARTING_KEYWORDS, EnvSplit, ProgramResolution, effective_program_resolution,
+    program_basename, split_tokens,
+};
+use crate::executor_values::executor_values_at_starts;
 
-pub fn extract_nested_commands(cmd: &str) -> Vec<String> {
-    let tokens = split_tokens(cmd);
-    try_unwrap_shell_tokens(&tokens, &mut HashSet::new()).unwrap_or_default()
+const MAX_NESTED_DEPTH: usize = 8;
+
+#[derive(Default)]
+struct Walk {
+    visited: HashSet<String>,
+    depth_exceeded: bool,
 }
 
-fn try_unwrap_shell_tokens(
-    tokens: &[String],
-    visited: &mut HashSet<String>,
-) -> Option<Vec<String>> {
+pub fn extract_nested_commands(cmd: &str) -> Vec<String> {
+    extract_nested_commands_checked(cmd).0
+}
+
+pub fn extract_nested_commands_checked(cmd: &str) -> (Vec<String>, bool) {
+    let tokens = split_tokens(cmd);
+    let mut walk = Walk::default();
+    let nested = try_unwrap_shell_tokens(&tokens, &mut walk, 0)
+        .map(|unwrapped| unwrapped.nested)
+        .unwrap_or_default();
+    (nested, walk.depth_exceeded)
+}
+
+struct Unwrapped {
+    nested: Vec<String>,
+    carries_executor_values: bool,
+}
+
+fn try_unwrap_shell_tokens(tokens: &[String], walk: &mut Walk, depth: usize) -> Option<Unwrapped> {
     let refs: Vec<&str> = tokens.iter().map(String::as_str).collect();
+    let leading_keywords = refs
+        .iter()
+        .take_while(|token| **token == "{" || COMMAND_STARTING_KEYWORDS.contains(token))
+        .count();
+    let refs = &refs[leading_keywords..];
     let mut inners: Vec<String> = Vec::new();
     let mut ssh_seen = false;
-    for start in effective_program_starts(&refs) {
+    let ProgramResolution { starts, env_split } = effective_program_resolution(refs);
+    let executor_values = executor_values_at_starts(refs, &starts);
+    let carries_executor_values = !executor_values.is_empty();
+    inners.extend(executor_values.into_iter().map(Cow::into_owned));
+    inners.extend(env_split.splits.iter().map(env_split_command));
+    for start in starts {
         if program_basename(refs[start]) != "ssh" {
-            inners.extend(command_strings_at(&refs, start));
+            inners.extend(command_strings_at(refs, start));
         } else if !ssh_seen {
             ssh_seen = true;
             let end = refs
@@ -33,11 +66,39 @@ fn try_unwrap_shell_tokens(
 
     let mut result = Vec::new();
     for inner in inners {
-        if visited.insert(inner.clone()) {
-            result.extend(split_inner_commands(&inner, visited));
+        if walk.visited.insert(inner.clone()) {
+            result.extend(split_inner_commands(&inner, walk, depth + 1));
         }
     }
-    Some(result)
+    Some(Unwrapped {
+        nested: result,
+        carries_executor_values,
+    })
+}
+
+fn env_split_command(split: &EnvSplit<'_>) -> String {
+    let mut words: Vec<Cow<'_, str>> = split
+        .assignments
+        .iter()
+        .map(|token| shell_word(token))
+        .collect();
+    let value = split.value.trim();
+    if value.starts_with('-') {
+        words.push(Cow::Borrowed("env"));
+    }
+    if !value.is_empty() {
+        words.push(Cow::Borrowed(value));
+    }
+    words.extend(split.rest.iter().map(|token| shell_word(token)));
+    words.join(" ")
+}
+
+fn shell_word(token: &str) -> Cow<'_, str> {
+    if !token.is_empty() && !needs_remote_reparse(token) {
+        Cow::Borrowed(token)
+    } else {
+        Cow::Owned(format!("'{}'", token.replace('\'', "'\\''")))
+    }
 }
 
 fn command_strings_at(tokens: &[&str], start: usize) -> Vec<String> {
@@ -93,7 +154,11 @@ fn attached_short_c_value(token: &str) -> Option<&str> {
     (!value.is_empty()).then_some(value)
 }
 
-fn split_inner_commands(inner: &str, visited: &mut HashSet<String>) -> Vec<String> {
+fn split_inner_commands(inner: &str, walk: &mut Walk, depth: usize) -> Vec<String> {
+    if depth > MAX_NESTED_DEPTH {
+        walk.depth_exceeded = true;
+        return Vec::new();
+    }
     let mut all_sub_cmds: Vec<Vec<String>> = Vec::new();
     for line in inner.split('\n') {
         let line = line.trim();
@@ -106,8 +171,11 @@ fn split_inner_commands(inner: &str, visited: &mut HashSet<String>) -> Vec<Strin
 
     let mut result = Vec::new();
     for cmd_tokens in all_sub_cmds {
-        if let Some(nested) = try_unwrap_shell_tokens(&cmd_tokens, visited) {
-            result.extend(nested);
+        if let Some(unwrapped) = try_unwrap_shell_tokens(&cmd_tokens, walk, depth) {
+            if unwrapped.carries_executor_values {
+                result.push(cmd_tokens.join(" "));
+            }
+            result.extend(unwrapped.nested);
         } else {
             result.push(cmd_tokens.join(" "));
         }

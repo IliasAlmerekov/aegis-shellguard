@@ -3,6 +3,7 @@ use std::collections::HashSet;
 mod aegis_options;
 mod embedded_scripts;
 mod env_launcher;
+mod executor_values;
 mod git_options;
 mod heredoc_data_consumer;
 mod inner_launchers;
@@ -23,14 +24,18 @@ pub use embedded_scripts::{
     extract_process_substitution_bodies, mask_inert_heredoc_substitution_markers,
     split_at_heredoc_marker,
 };
-use env_launcher::{env_prefix_lengths, env_split_string_tokens};
+use env_launcher::{env_prefix_lengths, env_split_string, env_split_string_tokens};
+pub use executor_values::{
+    EXECUTOR_ENV_VARS, ExecutorOption, assignment_keyword_args, env_executor_values,
+    option_executor_values, prefix_assignment_values, prefix_executor_values,
+};
 pub use git_options::{
     GitSubcommandStarts, GitTargetArgs, GitTargetReadings, MAX_GIT_OPTION_CANDIDATES,
     git_option_subcommand_starts, git_option_target_readings,
 };
 use inner_launchers::{inner_prefix_lengths, option_value_programs};
 pub use list_segments::{ListSegment, ListSeparator};
-pub use nested_shells::extract_nested_commands;
+pub use nested_shells::{extract_nested_commands, extract_nested_commands_checked};
 #[cfg(test)]
 pub use prefix_match::matches_prefix_ending_options;
 pub use prefix_match::{EndOfOptions, contains_any_token, matches_prefix, matches_prefix_with};
@@ -39,8 +44,8 @@ pub use redirection::{is_redirection_operator, starts_with_redirection_glyph};
 pub use runner::Runner;
 pub use segmentation::{
     ScanSegment, extract_command_substitution_bodies, has_multiple_top_level_segments,
-    list_segments, logical_scan_segments, logical_segments, mask_command_substitutions,
-    top_level_pipelines, unwrap_subshell_group,
+    list_segments, logical_scan_segments, logical_scan_segments_checked, logical_segments,
+    mask_command_substitutions, top_level_pipelines, unwrap_subshell_group,
 };
 pub use tokenizer::{
     ansi_c_quoting_is_inexact, canonical_ansi_c_quoting, canonical_ansi_c_quoting_marked,
@@ -68,7 +73,12 @@ pub fn effective_token_slices_checked<'a>(
         return (Vec::new(), false);
     }
 
-    let (starts, owned, truncated) = effective_program_resolution(tokens);
+    let ProgramResolution {
+        starts,
+        env_split: EnvSplitPrograms {
+            owned, truncated, ..
+        },
+    } = effective_program_resolution(tokens);
     let mut slices = Vec::with_capacity(starts.len() + owned.len());
     for start in starts {
         let Some(effective_tokens) = effective_tokens_at(tokens, start) else {
@@ -93,27 +103,38 @@ pub fn effective_token_slices_checked<'a>(
 }
 
 pub fn effective_program<'a>(tokens: &[&'a str]) -> Option<&'a str> {
-    let (starts, owned, _truncated) = effective_program_resolution(tokens);
-    if let Some(&start) = starts.first() {
+    let resolution = effective_program_resolution(tokens);
+    if let Some(&start) = resolution.starts.first() {
         return tokens.get(start).map(|token| program_basename(token));
     }
-    owned.into_iter().next()?.into_iter().next()
+    resolution
+        .env_split
+        .owned
+        .into_iter()
+        .next()?
+        .into_iter()
+        .next()
 }
 
 pub(crate) fn effective_program_starts(tokens: &[&str]) -> Vec<usize> {
-    effective_program_resolution(tokens).0
+    effective_program_resolution(tokens).starts
 }
 
 const ENV_SPLIT_MAX_DEPTH: u32 = 8;
 
-fn effective_program_resolution<'a>(tokens: &[&'a str]) -> (Vec<usize>, Vec<Vec<&'a str>>, bool) {
+pub(crate) struct ProgramResolution<'a> {
+    pub(crate) starts: Vec<usize>,
+    pub(crate) env_split: EnvSplitPrograms<'a>,
+}
+
+pub(crate) fn effective_program_resolution<'a>(tokens: &[&'a str]) -> ProgramResolution<'a> {
     let mut starts = CandidateStarts::default();
     let mut env_split = EnvSplitPrograms::default();
     collect_effective_program_indices(tokens, 0, &mut starts, &mut env_split, 0);
     let mut starts = starts.found;
     starts.sort_unstable();
     starts.dedup();
-    (starts, env_split.owned, env_split.truncated)
+    ProgramResolution { starts, env_split }
 }
 
 #[derive(Default)]
@@ -123,9 +144,16 @@ struct CandidateStarts {
 }
 
 #[derive(Default)]
-struct EnvSplitPrograms<'a> {
+pub(crate) struct EnvSplitPrograms<'a> {
     owned: Vec<Vec<&'a str>>,
     truncated: bool,
+    pub(crate) splits: Vec<EnvSplit<'a>>,
+}
+
+pub(crate) struct EnvSplit<'a> {
+    pub(crate) assignments: Vec<&'a str>,
+    pub(crate) value: &'a str,
+    pub(crate) rest: Vec<&'a str>,
 }
 
 fn collect_effective_program_indices<'a>(
@@ -161,6 +189,19 @@ fn collect_effective_program_indices<'a>(
         if depth >= ENV_SPLIT_MAX_DEPTH {
             env_split.truncated = true;
             return;
+        }
+        if depth == 0
+            && let Some((value, rest)) = env_split_string(&tokens[index..])
+        {
+            env_split.splits.push(EnvSplit {
+                assignments: tokens[..index]
+                    .iter()
+                    .copied()
+                    .filter(|token| is_environment_assignment(token))
+                    .collect(),
+                value,
+                rest: rest.to_vec(),
+            });
         }
         collect_effective_program_slices(&split, env_split, depth + 1);
         return;
@@ -220,15 +261,17 @@ fn leading_environment_assignment_prefix_len(tokens: &[&str]) -> usize {
 }
 
 pub(crate) fn is_environment_assignment(token: &str) -> bool {
-    let Some((name, _value)) = token.split_once('=') else {
-        return false;
-    };
+    environment_assignment(token).is_some()
+}
+
+pub(crate) fn environment_assignment(token: &str) -> Option<(&str, &str)> {
+    let (name, value) = token.split_once('=')?;
+    let name = name.strip_suffix('+').unwrap_or(name);
     let mut chars = name.chars();
-    let Some(first) = chars.next() else {
-        return false;
-    };
-    (first == '_' || first.is_ascii_alphabetic())
-        && chars.all(|c| c == '_' || c.is_ascii_alphanumeric())
+    let first = chars.next()?;
+    ((first == '_' || first.is_ascii_alphabetic())
+        && chars.all(|c| c == '_' || c.is_ascii_alphanumeric()))
+    .then_some((name, value))
 }
 
 fn launcher_prefix_lengths(tokens: &[&str]) -> Option<Vec<usize>> {
@@ -468,6 +511,7 @@ impl Parser {
 mod tests {
     use super::*;
     pub(crate) mod corpus_hash;
+    mod executor_value_tests;
     mod heredoc_data_consumer_tests;
     mod inner_launcher_tests;
     mod parsing_tests;

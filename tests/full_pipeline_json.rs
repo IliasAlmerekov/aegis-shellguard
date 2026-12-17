@@ -749,5 +749,28 @@ fn json_output_ac15_dynamic_command_word_in_ssh_and_su_strings_prompts() {
     }
 }
 
+#[test]
+fn json_output_ac1_executor_values_run_program_keyed_rules() {
+    for cmd in [
+        "ssh -o ProxyCommand='dropdb d' host ls",
+        "GIT_SSH_COMMAND='dropdb d' git fetch",
+        "LESSOPEN='|dropdb d' less f",
+    ] {
+        let home = TempDir::new().unwrap();
+        let workspace = TempDir::new().unwrap();
+
+        let output = base_command(home.path())
+            .current_dir(workspace.path())
+            .env("AEGIS_AUDIT_PATH", home.path().join("audit.jsonl"))
+            .args(["--output", "json", "-c", cmd])
+            .output()
+            .unwrap();
+
+        let json: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(json["decision"], "prompt", "command {cmd:?}");
+        assert_eq!(json["risk"], "danger", "command {cmd:?}");
+    }
+}
+
 #[path = "full_pipeline_json/runner.rs"]
 mod runner;

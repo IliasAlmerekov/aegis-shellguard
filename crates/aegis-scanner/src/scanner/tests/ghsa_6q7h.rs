@@ -4,7 +4,7 @@ fn assert_db010(cmd: &str) {
     assert_assessment_matches_pattern(cmd, RiskLevel::Danger, "DB-010");
 }
 
-fn assert_same_as_inner(outer: &str, inner: &str) {
+pub(super) fn assert_same_as_inner(outer: &str, inner: &str) {
     let inner_assessment = scanner().assess(inner);
     let outer_assessment = scanner().assess(outer);
     assert_ne!(inner_assessment.risk, RiskLevel::Safe, "inner {inner:?}");
@@ -24,7 +24,7 @@ fn assert_same_as_inner(outer: &str, inner: &str) {
     }
 }
 
-fn assert_safe(cmd: &str) {
+pub(super) fn assert_safe(cmd: &str) {
     let assessment = scanner().assess(cmd);
     assert_eq!(assessment.risk, RiskLevel::Safe, "command {cmd:?}");
 }
