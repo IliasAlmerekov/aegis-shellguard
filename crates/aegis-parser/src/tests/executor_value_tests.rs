@@ -357,3 +357,13 @@ fn flock_takes_c_only_where_flock_accepts_it() {
         assert!(values("flock", args).is_empty(), "{args:?}");
     }
 }
+
+#[test]
+fn a_path_glued_to_a_short_flag_is_not_a_tar_bundle() {
+    for token in ["-o/tmp/Ia/out.txt", "-o/tmp/aF/out.txt"] {
+        assert!(
+            option_executor_values("tar", &[token, "-cf", "a.tar", "d"]).is_empty(),
+            "{token:?}"
+        );
+    }
+}

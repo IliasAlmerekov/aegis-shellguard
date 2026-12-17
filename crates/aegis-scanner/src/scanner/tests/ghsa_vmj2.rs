@@ -199,8 +199,6 @@ fn review_git_rebase_short_bundles_follow_getopt() {
         "git rebase -ix'INNER' HEAD~1",
         "git rebase -fix 'INNER' HEAD~1",
     ]);
-    // `-r` takes `x` as its mode and `-S` as its key id, so no command follows.
-    // `git rebase` itself stays `Warn`.
     for cmd in [
         "git rebase -rx 'git reset --hard' HEAD~1",
         "git rebase -Sx 'git reset --hard' HEAD~1",

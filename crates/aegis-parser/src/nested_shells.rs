@@ -148,7 +148,6 @@ fn operand_command_strings(
     ends: &[&str],
     argv_option: Option<(char, &str)>,
 ) -> Vec<String> {
-    // `watch -x` execs its operands, so each one keeps its boundaries.
     let mut keeps_argv = false;
     let mut index = 0;
     while let Some(&token) = args.get(index) {
@@ -179,8 +178,6 @@ fn operand_command_strings(
         .collect();
     let commands = if keeps_argv {
         let words: Vec<_> = operands.iter().map(|token| shell_word(token)).collect();
-        // A nested leaf drops its quotes, so `env 'A=1 2' CMD` would hide CMD:
-        // each program the argv runs is also read on its own.
         std::iter::once(0)
             .chain(
                 effective_program_starts(&operands)
@@ -211,7 +208,6 @@ fn su_command_string<'a>(args: &[&'a str]) -> Option<&'a str> {
                 return Some(value);
             }
         }
-        // A glued value wins: in `-c'dropdb abc'` the final `c` is part of it.
         if let Some(value) = attached_short_c_value(token) {
             return Some(value);
         }

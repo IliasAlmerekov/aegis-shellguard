@@ -332,23 +332,23 @@ fn executor_option<'a>(value: &'a str, separate_token: Option<&'a str>) -> Execu
     }
 }
 
-/// Whether getopt reads `name` as the long option `flag`; `shortest` is the
-/// shortest prefix that no other option of the program shares.
 fn abbreviates(name: &str, flag: &str, shortest: &str) -> bool {
     name.starts_with(shortest) && flag.starts_with(name)
 }
 
-/// The first letter of a short bundle that takes a value, and the rest of the bundle.
 pub(crate) fn short_value_option<'a>(
     token: &'a str,
     value_letters: &str,
 ) -> Option<(char, &'a str)> {
     let group = token.strip_prefix('-').filter(|g| !g.starts_with('-'))?;
-    let mut rest = group[group.find(|c| value_letters.contains(c))?..].chars();
+    let (flags, value) = group.split_at(group.find(|c| value_letters.contains(c))?);
+    if !flags.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return None;
+    }
+    let mut rest = value.chars();
     Some((rest.next()?, rest.as_str()))
 }
 
-/// The value of a short option: the rest of its bundle, else the next token.
 fn short_option_value<'a>(glued: &'a str, next: Option<&'a str>) -> Option<ExecutorOption<'a>> {
     if glued.is_empty() {
         next.map(|next| executor_option(next, Some(next)))
@@ -367,7 +367,6 @@ pub(crate) fn attached_short_c_value(token: &str) -> Option<&str> {
     (!value.is_empty()).then_some(value)
 }
 
-/// The `-c`/`--command` value of `flock` or `script` that starts at `token`.
 fn c_option_value<'a>(
     token: &'a str,
     shortest: &str,
@@ -391,8 +390,6 @@ fn script_values<'a>(args: &[&'a str]) -> Vec<ExecutorOption<'a>> {
         .collect()
 }
 
-/// `flock` takes `-c` among its own leading options or right after the lock file.
-/// Further on it belongs to the program `flock` runs, such as `grep -c`.
 fn flock_values<'a>(args: &[&'a str]) -> Vec<ExecutorOption<'a>> {
     let command_at = |index: usize| {
         let token = args.get(index).copied()?;
@@ -423,7 +420,6 @@ fn flock_values<'a>(args: &[&'a str]) -> Vec<ExecutorOption<'a>> {
     found
 }
 
-/// Each GNU `tar` command option with its shortest unambiguous prefix.
 const TAR_COMMAND_FLAGS: [(&str, &str); 6] = [
     ("--to-command", "--to-c"),
     ("--use-compress-program", "--use"),
@@ -457,9 +453,6 @@ fn tar_values<'a>(args: &[&'a str]) -> Vec<ExecutorOption<'a>> {
     found
 }
 
-/// The old syntax, `tar xIf CMD a.tar`: each value letter of the first word takes
-/// the next token in turn. `tar` runs only with an operation, so a word without
-/// one and with no later option is not that syntax.
 fn tar_old_style_values<'a>(args: &[&'a str]) -> Vec<ExecutorOption<'a>> {
     let Some((word, rest)) = args.split_first() else {
         return Vec::new();
@@ -480,7 +473,6 @@ fn tar_old_style_values<'a>(args: &[&'a str]) -> Vec<ExecutorOption<'a>> {
 fn git_rebase_exec_values<'a>(args: &[&'a str]) -> Vec<ExecutorOption<'a>> {
     let mut found = long_option_values("--exec", "--ex", args);
     for (index, &tok) in args.iter().enumerate() {
-        // `-S` and `-r` take an optional value from the rest of the bundle.
         if let Some(('x', glued)) = short_value_option(tok, "CsSrxX") {
             found.extend(short_option_value(glued, args.get(index + 1).copied()));
         }
