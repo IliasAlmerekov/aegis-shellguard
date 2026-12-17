@@ -15,8 +15,9 @@ track files changed by shell commands.
 
 Aegis checks every command before it runs. Safe commands such as `ls` or
 `cargo test` run at once. A destructive command stops and waits for you, and
-Aegis saves a Snapshot of your project first. If the command still breaks
-something, `aegis rollback --last` brings the files back.
+Aegis tries to save a Snapshot of your project first. If the command still
+breaks something and the Snapshot was saved, `aegis rollback --last` brings
+the files back.
 
 ![Aegis asks before rm -rf src runs, then aegis rollback --last restores the deleted files](src/assets/rollback.gif)
 
@@ -53,6 +54,8 @@ PowerShell and `cmd.exe` are not supported. Homebrew, Codex, other agents, and u
 
 ## What Aegis does not do
 
+- It does not guarantee a Snapshot. For a `Danger` command that you confirm,
+  the Snapshot is best-effort: if Aegis cannot save one, the command still runs.
 - It does not save gitignored files such as `.env` or `node_modules`.
 - It cannot undo what leaves your machine, such as a `git push --force` to a
   remote.

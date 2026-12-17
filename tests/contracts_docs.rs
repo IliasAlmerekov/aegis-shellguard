@@ -383,6 +383,7 @@ fn readme_shows_the_prd_honest_boundaries() {
         "not a privilege boundary",
         "obfuscated or encoded commands",
         "`eval \"$(...)\"`",
+        "the Snapshot is best-effort",
     ] {
         assert!(
             readme.contains(needle),
