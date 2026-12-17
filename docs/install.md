@@ -65,7 +65,7 @@ Installs the binary, writes a managed block to `~/.zshrc` or `~/.bashrc`, and ho
 ### Developer source install
 
 ```bash
-cargo install --git https://github.com/IliasAlmerekov/aegis-shellguard --tag v0.12.0 aegis
+cargo install --git https://github.com/IliasAlmerekov/aegis-shellguard --tag v0.12.1 aegis
 ```
 
 ### Shell-proxy mode (package manager installs)
