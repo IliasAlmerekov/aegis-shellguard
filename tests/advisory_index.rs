@@ -10,7 +10,7 @@ use std::fs;
 
 use support::repo_path;
 
-const PUBLISHED_ADVISORIES: [&str; 11] = [
+const PUBLISHED_ADVISORIES: [&str; 12] = [
     "GHSA-mgwj-4828-3mrg",
     "GHSA-7gcj-4f7x-7fxj",
     "GHSA-c5pv-6qf7-w4cc",
@@ -22,6 +22,7 @@ const PUBLISHED_ADVISORIES: [&str; 11] = [
     "GHSA-mwrg-x8m9-cvvw",
     "GHSA-6q7h-c5h6-cqrq",
     "GHSA-5w84-4x32-qwqx",
+    "GHSA-vmj2-px97-2gm8",
 ];
 
 const ADVISORY_INDEX_WHY: &str = "an advisory without a named regression test can be reopened silently when its layer is moved or gated";

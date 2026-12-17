@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ---
 
 ## [Unreleased]
+- Security: rules keyed on a program (`dropdb`, `git reset --hard` and others) now see the program that `watch`, `parallel`, `flock`, `script -c`, GNU `tar` command options or `git rebase -x` run, and the program behind `setsid`, `stdbuf`, `ionice`, `taskset`, `unshare`, `chrt`, `find -exec` and `git bisect run`. A destructive command run through them is no longer auto-approved, and `script -c` and `git rebase -x` carry its risk. A glued `su -c'CMD'` value that ends in `c` is read as the command ([GHSA-vmj2-px97-2gm8](https://github.com/IliasAlmerekov/aegis-shellguard/security/advisories/GHSA-vmj2-px97-2gm8))
 
 ## [0.12.1] (2026-12-17)
 - Fixed: the README says again that the Snapshot before a `Danger` command you confirm is best-effort, and that the command runs if no Snapshot is saved. The short README from #783 had dropped this limit (#783).

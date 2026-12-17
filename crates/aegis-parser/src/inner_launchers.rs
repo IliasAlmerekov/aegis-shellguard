@@ -9,7 +9,13 @@ fn is_launcher_head(tokens: &[&str]) -> bool {
         "docker" | "podman" | "docker-compose" | "podman-compose" => later(&["exec", "run"]),
         "kubectl" | "lxc" => later(&["exec"]),
         "machinectl" => later(&["shell"]),
-        "nsenter" | "chroot" | "runuser" | "su" | "ssh" => true,
+        "find" => later(&["-exec", "-execdir", "-ok", "-okdir"]),
+        "git" => tokens[1..]
+            .iter()
+            .skip_while(|token| **token != "bisect")
+            .any(|token| *token == "run"),
+        "nsenter" | "chroot" | "runuser" | "su" | "ssh" | "setsid" | "stdbuf" | "ionice"
+        | "taskset" | "unshare" | "chrt" | "flock" | "parallel" => true,
         _ => false,
     }
 }

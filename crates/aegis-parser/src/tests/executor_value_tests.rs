@@ -174,3 +174,186 @@ fn r2_nesting_past_the_bound_is_reported() {
     assert!(!extract_nested_commands_checked("PAGER='less -R' git log").1);
     assert!(logical_scan_segments_checked(&format!("{}true", "env -S ".repeat(50))).1);
 }
+
+fn values(program: &str, args: &[&'static str]) -> Vec<(&'static str, Option<&'static str>)> {
+    option_executor_values(program, args)
+        .into_iter()
+        .map(|option| (option.value, option.separate_token))
+        .collect()
+}
+
+fn glued(value: &'static str) -> Vec<(&'static str, Option<&'static str>)> {
+    vec![(value, None)]
+}
+
+fn separate(value: &'static str) -> Vec<(&'static str, Option<&'static str>)> {
+    vec![(value, Some(value))]
+}
+
+#[test]
+fn flock_and_script_command_spellings_yield_the_value() {
+    for program in ["flock", "script", "/usr/bin/flock"] {
+        assert_eq!(values(program, &["-c", "x", "f"]), separate("x"));
+        assert_eq!(values(program, &["--command", "x"]), separate("x"));
+        assert_eq!(values(program, &["--command=x"]), glued("x"));
+        assert_eq!(values(program, &["-qc", "x"]), separate("x"));
+        assert_eq!(values(program, &["-cx"]), glued("x"));
+        assert!(values(program, &["-c"]).is_empty(), "{program}");
+        assert!(values(program, &["--command"]).is_empty(), "{program}");
+        assert!(values(program, &["--", "f"]).is_empty(), "{program}");
+        assert!(values(program, &[]).is_empty(), "{program}");
+    }
+}
+
+#[test]
+fn tar_long_command_options_yield_the_value() {
+    for flag in [
+        "--to-command",
+        "--use-compress-program",
+        "--info-script",
+        "--new-volume-script",
+        "--rsh-command",
+        "--rmt-command",
+    ] {
+        assert_eq!(values("tar", &[flag, "x"]), separate("x"), "{flag}");
+        let joined: &'static str = format!("{flag}=x").leak();
+        assert_eq!(values("tar", &[joined]), glued("x"), "{flag}");
+        assert!(values("tar", &[flag]).is_empty(), "{flag}");
+    }
+}
+
+#[test]
+fn tar_checkpoint_action_yields_only_an_exec_command() {
+    assert_eq!(
+        values("tar", &["--checkpoint-action=exec=x y"]),
+        glued("x y")
+    );
+    assert_eq!(
+        values("tar", &["--checkpoint-action", "exec=x y"]),
+        vec![("x y", Some("exec=x y"))]
+    );
+    for args in [
+        &["--checkpoint-action=dot"][..],
+        &["--checkpoint-action", "echo=hi"],
+        &["--checkpoint-action"],
+    ] {
+        assert!(values("tar", args).is_empty(), "{args:?}");
+    }
+}
+
+#[test]
+fn tar_short_bundles_follow_getopt() {
+    for flag in ["-I", "-F", "-xvI"] {
+        assert_eq!(values("tar", &[flag, "x"]), separate("x"), "{flag}");
+    }
+    assert_eq!(values("tar", &["-Ix"]), glued("x"));
+    assert_eq!(values("tar", &["-xIzstd"]), glued("zstd"));
+    assert_eq!(values("tar", &["-Ff"]), glued("f"));
+    for flag in [
+        "-f", "-C", "-T", "-X", "-b", "-g", "-K", "-L", "-N", "-V", "-H",
+    ] {
+        let bundle: &'static str = format!("{flag}I").leak();
+        assert!(values("tar", &[bundle, "x"]).is_empty(), "{bundle}");
+    }
+    for args in [
+        &["-xfI", "x"][..],
+        &["-I"],
+        &["-"],
+        &["--"],
+        &["I", "x"],
+        &[],
+    ] {
+        assert!(values("tar", args).is_empty(), "{args:?}");
+    }
+}
+
+#[test]
+fn git_exec_is_an_executor_value_only_after_rebase() {
+    assert_eq!(values("git", &["rebase", "-x", "x"]), separate("x"));
+    assert_eq!(values("git", &["rebase", "-xfoo"]), glued("foo"));
+    assert_eq!(values("git", &["rebase", "--exec", "x"]), separate("x"));
+    assert_eq!(values("git", &["rebase", "--exec=x"]), glued("x"));
+    assert_eq!(
+        values("git", &["rebase", "-x", "a", "-x", "b"]),
+        vec![("a", Some("a")), ("b", Some("b"))]
+    );
+    for args in [
+        &["cherry-pick", "-x", "abc"][..],
+        &["log", "-x"],
+        &["-x", "a", "rebase"],
+        &["rebase", "-x"],
+        &["rebase", "--exec"],
+        &["rebase"],
+    ] {
+        assert!(values("git", args).is_empty(), "{args:?}");
+    }
+}
+
+#[test]
+fn watch_and_parallel_operands_join_into_one_nested_command() {
+    for (command, expected) in [
+        ("watch 'git log'", "git log"),
+        ("watch -n1 git log", "git log"),
+        ("watch -n 1 -q 2 git log", "git log"),
+        ("watch --interval=1 --equexit 2 git log", "git log"),
+        ("watch -tn 1 git log", "git log"),
+        ("watch -x git log", "git log"),
+        ("watch -- -n log", "-n log"),
+        ("parallel -j2 git log ::: a b", "git log"),
+        ("parallel --jobs 2 -S h -I X git log :::: f", "git log"),
+        ("parallel -a f --colsep x --delimiter y git log", "git log"),
+    ] {
+        assert!(
+            extract_nested_commands(command).contains(&expected.to_owned()),
+            "{command:?} -> {:?}",
+            extract_nested_commands(command)
+        );
+    }
+    for command in [
+        "watch",
+        "watch -n",
+        "watch -n1",
+        "watch --",
+        "watch ''",
+        "parallel",
+        "parallel -j",
+        "parallel --",
+        "parallel :::",
+    ] {
+        assert!(extract_nested_commands(command).is_empty(), "{command:?}");
+    }
+}
+
+#[test]
+fn ambiguous_long_prefixes_yield_no_value() {
+    for (program, args) in [
+        ("tar", &["--to-", "x"][..]),
+        ("tar", &["--us", "x"]),
+        ("tar", &["--in", "x"]),
+        ("tar", &["--new", "x"]),
+        ("tar", &["--r", "x"]),
+        ("tar", &["--checkpoint", "exec=x"]),
+        ("flock", &["--co", "x"]),
+        ("git", &["rebase", "--e", "x"]),
+    ] {
+        assert!(values(program, args).is_empty(), "{program} {args:?}");
+    }
+}
+
+#[test]
+fn a_glued_c_value_does_not_take_the_next_token() {
+    for program in ["flock", "script"] {
+        assert_eq!(values(program, &["-cabc", "f"]), glued("abc"), "{program}");
+    }
+}
+
+#[test]
+fn flock_takes_c_only_where_flock_accepts_it() {
+    for args in [
+        &["/tmp/l", "grep", "-c", "x", "f"][..],
+        &["-w", "5", "/tmp/l", "grep", "-c", "x", "f"],
+        &["/tmp/l", "gcc", "-I/usr/include/foo", "x.c"],
+    ] {
+        assert!(values("flock", args).is_empty(), "{args:?}");
+    }
+}

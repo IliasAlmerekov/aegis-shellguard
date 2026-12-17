@@ -53,6 +53,10 @@ site-specific `rtk`, …). It can span several tokens (`docker exec <container>`
 remote host or another user's session. Stripped to expose the real program for
 **detection matching only** (never for execution): a single-token launcher with its
 options, and after a multi-token launcher every later token may be the real program.
+`setsid`, `stdbuf`, `ionice`, `taskset`, `unshare`, `chrt`, `flock` and `parallel`
+are read the same way, and so are `find` with `-exec`, `-execdir`, `-ok` or `-okdir`
+and `git bisect … run`. `watch` and `parallel` also read their operands as a command
+string, like `bash -c STR`.
 Built-in launchers are trusted and include the local `rtk` execution wrapper. Distinct from the `Wrapper` (`$SHELL` proxy) and
 from a `Hook`.
 _Avoid_: wrapper, command wrapper, exec prefix
@@ -376,7 +380,10 @@ operand of a stage whose program names no interpreter (GHSA-xj54).
 _Avoid_: unrouted stage, unmatched stage
 
 **Executor value**:
-An option argument (git's `-c core.pager=...`, man's `-P`, ssh's `-o ProxyCommand`)
+An option argument (git's `-c core.pager=...`, man's `-P`, ssh's `-o ProxyCommand`,
+`flock` and `script` `-c`/`--command`, git `rebase -x`/`--exec`, and GNU tar's
+`--to-command`, `-I`/`--use-compress-program`, `--checkpoint-action=exec=`,
+`-F`/`--info-script`/`--new-volume-script`, `--rsh-command` and `--rmt-command`)
 or environment-variable
 assignment (`LESSOPEN`, `GIT_SSH_COMMAND`, and others in that family) that names a
 command a program runs rather than data it reads. Degrades the `Unclaimed stage`

@@ -74,6 +74,7 @@ mod ghsa_6q7h;
 mod ghsa_7564;
 mod ghsa_7gcj;
 mod ghsa_mwrg;
+mod ghsa_vmj2;
 mod git_discard_danger;
 mod git_stage_evidence;
 mod issue_344;

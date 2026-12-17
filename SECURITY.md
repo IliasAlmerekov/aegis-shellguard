@@ -84,6 +84,7 @@ One row per published advisory; a row may name several tests. When an advisory i
 | GHSA-mwrg-x8m9-cvvw | 0.11.2 | scanner | `crates/aegis-scanner/src/scanner/tests/ghsa_mwrg.rs::ac1_dropdb_is_danger_via_db010`, `crates/aegis-scanner/src/scanner/tests/ghsa_mwrg.rs::ac3_mongo_drop_database_is_danger_via_db002`, `tests/full_pipeline_json.rs::json_output_dropdb_is_danger_and_prompts` |
 | GHSA-6q7h-c5h6-cqrq | 0.12.0 | parser, scanner | `crates/aegis-scanner/src/scanner/tests/ghsa_6q7h.rs::ac1_dropdb_behind_a_launcher_is_danger_via_db010`, `crates/aegis-scanner/src/scanner/tests/ghsa_6q7h.rs::ac6_command_strings_behind_su_runuser_ssh_and_a_container_shell_are_analysed`, `tests/full_pipeline_json.rs::json_output_dropdb_behind_docker_exec_is_danger_and_prompts` |
 | GHSA-5w84-4x32-qwqx | 0.12.1 | parser, scanner | `crates/aegis-scanner/src/scanner/tests/ghsa_5w84.rs::ac1_executor_values_run_the_program_keyed_rule_of_the_inner_command`, `crates/aegis-scanner/src/scanner/tests/ghsa_5w84.rs::ac7_the_value_is_analysed_whatever_program_follows`, `tests/full_pipeline_json.rs::json_output_ac1_executor_values_run_program_keyed_rules` |
+| GHSA-vmj2-px97-2gm8 | 0.12.2 | parser, scanner | `crates/aegis-scanner/src/scanner/tests/ghsa_vmj2.rs::ac1_executor_value_forms_carry_the_inner_command`, `crates/aegis-scanner/src/scanner/tests/ghsa_vmj2.rs::ac1_watch_and_parallel_operands_are_read_as_a_command_string`, `crates/aegis-scanner/src/scanner/tests/ghsa_vmj2.rs::ac2_every_later_token_of_a_launcher_is_a_candidate_program` |
 
 ## Disclosure expectations
 

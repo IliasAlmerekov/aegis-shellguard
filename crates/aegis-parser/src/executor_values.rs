@@ -92,12 +92,21 @@ fn assignment_values_before<'a>(tokens: &[&'a str], end: usize, name: &str) -> V
 
 pub fn option_executor_values<'a>(program: &str, args: &[&'a str]) -> Vec<ExecutorOption<'a>> {
     match program_basename(program) {
-        "git" => git_config_values(args),
+        "git" => {
+            let mut found = git_config_values(args);
+            if let Some(rebase) = args.iter().position(|&tok| tok == "rebase") {
+                found.extend(git_rebase_exec_values(&args[rebase + 1..]));
+            }
+            found
+        }
+        "flock" => flock_values(args),
+        "script" => script_values(args),
+        "tar" => tar_values(args),
         "man" => man_values(args),
         "ssh" | "scp" | "sftp" => ssh_option_values(args),
         "rsync" => rsync_values(args),
-        "rg" => long_option_values("--pre", args),
-        "ag" => long_option_values("--pager", args),
+        "rg" => long_option_values("--pre", "--pre", args),
+        "ag" => long_option_values("--pager", "--pager", args),
         _ => Vec::new(),
     }
 }
@@ -314,7 +323,172 @@ fn rsync_values<'a>(args: &[&'a str]) -> Vec<ExecutorOption<'a>> {
     found
 }
 
-fn long_option_values<'a>(flag: &str, args: &[&'a str]) -> Vec<ExecutorOption<'a>> {
+fn executor_option<'a>(value: &'a str, separate_token: Option<&'a str>) -> ExecutorOption<'a> {
+    ExecutorOption {
+        value,
+        names_env_var: false,
+        separate_token,
+        git_alias: false,
+    }
+}
+
+/// Whether getopt reads `name` as the long option `flag`; `shortest` is the
+/// shortest prefix that no other option of the program shares.
+fn abbreviates(name: &str, flag: &str, shortest: &str) -> bool {
+    name.starts_with(shortest) && flag.starts_with(name)
+}
+
+/// The first letter of a short bundle that takes a value, and the rest of the bundle.
+pub(crate) fn short_value_option<'a>(
+    token: &'a str,
+    value_letters: &str,
+) -> Option<(char, &'a str)> {
+    let group = token.strip_prefix('-').filter(|g| !g.starts_with('-'))?;
+    let mut rest = group[group.find(|c| value_letters.contains(c))?..].chars();
+    Some((rest.next()?, rest.as_str()))
+}
+
+/// The value of a short option: the rest of its bundle, else the next token.
+fn short_option_value<'a>(glued: &'a str, next: Option<&'a str>) -> Option<ExecutorOption<'a>> {
+    if glued.is_empty() {
+        next.map(|next| executor_option(next, Some(next)))
+    } else {
+        Some(executor_option(glued, None))
+    }
+}
+
+pub(crate) fn is_short_c_bundle(token: &str) -> bool {
+    token.starts_with('-') && !token.starts_with("--") && token.ends_with('c')
+}
+
+pub(crate) fn attached_short_c_value(token: &str) -> Option<&str> {
+    let letters = token.strip_prefix('-').filter(|l| !l.starts_with('-'))?;
+    let (_, value) = letters.split_once('c')?;
+    (!value.is_empty()).then_some(value)
+}
+
+/// The `-c`/`--command` value of `flock` or `script` that starts at `token`.
+fn c_option_value<'a>(
+    token: &'a str,
+    shortest: &str,
+    next: Option<&'a str>,
+) -> Option<ExecutorOption<'a>> {
+    let long_glued = token
+        .split_once('=')
+        .filter(|(name, _)| abbreviates(name, "--command", shortest))
+        .map(|(_, value)| value);
+    if let Some(value) = long_glued.or_else(|| attached_short_c_value(token)) {
+        return Some(executor_option(value, None));
+    }
+    next.filter(|_| abbreviates(token, "--command", shortest) || is_short_c_bundle(token))
+        .map(|next| executor_option(next, Some(next)))
+}
+
+fn script_values<'a>(args: &[&'a str]) -> Vec<ExecutorOption<'a>> {
+    args.iter()
+        .enumerate()
+        .filter_map(|(index, &tok)| c_option_value(tok, "--c", args.get(index + 1).copied()))
+        .collect()
+}
+
+/// `flock` takes `-c` among its own leading options or right after the lock file.
+/// Further on it belongs to the program `flock` runs, such as `grep -c`.
+fn flock_values<'a>(args: &[&'a str]) -> Vec<ExecutorOption<'a>> {
+    let command_at = |index: usize| {
+        let token = args.get(index).copied()?;
+        c_option_value(token, "--com", args.get(index + 1).copied())
+    };
+    let mut found = Vec::new();
+    let mut index = 0;
+    while let Some(&token) = args.get(index) {
+        if token == "--" {
+            index += 1;
+            break;
+        }
+        if !token.starts_with('-') {
+            break;
+        }
+        if let Some(option) = command_at(index) {
+            index += 1 + usize::from(option.separate_token.is_some());
+            found.push(option);
+            continue;
+        }
+        let takes_next = short_value_option(token, "wE").is_some_and(|(_, rest)| rest.is_empty())
+            || ["--timeout", "--wait", "--conflict-exit-code"]
+                .iter()
+                .any(|flag| abbreviates(token, flag, "--"));
+        index += if takes_next { 2 } else { 1 };
+    }
+    found.extend(command_at(index + 1));
+    found
+}
+
+/// Each GNU `tar` command option with its shortest unambiguous prefix.
+const TAR_COMMAND_FLAGS: [(&str, &str); 6] = [
+    ("--to-command", "--to-c"),
+    ("--use-compress-program", "--use"),
+    ("--info-script", "--inf"),
+    ("--new-volume-script", "--new-"),
+    ("--rsh-command", "--rs"),
+    ("--rmt-command", "--rm"),
+];
+
+const TAR_VALUE_LETTERS: &str = "fCTXbgKLNVHIF";
+
+fn tar_values<'a>(args: &[&'a str]) -> Vec<ExecutorOption<'a>> {
+    let mut found: Vec<_> = TAR_COMMAND_FLAGS
+        .iter()
+        .flat_map(|&(flag, shortest)| long_option_values(flag, shortest, args))
+        .collect();
+    found.extend(
+        long_option_values("--checkpoint-action", "--checkpoint-", args)
+            .into_iter()
+            .filter_map(|option| {
+                let value = option.value.strip_prefix("exec=")?;
+                Some(ExecutorOption { value, ..option })
+            }),
+    );
+    for (index, &tok) in args.iter().enumerate() {
+        if let Some(('I' | 'F', glued)) = short_value_option(tok, TAR_VALUE_LETTERS) {
+            found.extend(short_option_value(glued, args.get(index + 1).copied()));
+        }
+    }
+    found.extend(tar_old_style_values(args));
+    found
+}
+
+/// The old syntax, `tar xIf CMD a.tar`: each value letter of the first word takes
+/// the next token in turn. `tar` runs only with an operation, so a word without
+/// one and with no later option is not that syntax.
+fn tar_old_style_values<'a>(args: &[&'a str]) -> Vec<ExecutorOption<'a>> {
+    let Some((word, rest)) = args.split_first() else {
+        return Vec::new();
+    };
+    let has_operation = word.contains(['A', 'c', 'd', 't', 'r', 'u', 'x'])
+        || rest.iter().any(|token| token.starts_with('-'));
+    if word.starts_with('-') || !has_operation {
+        return Vec::new();
+    }
+    word.chars()
+        .filter(|&letter| TAR_VALUE_LETTERS.contains(letter))
+        .zip(rest)
+        .filter(|(letter, _)| matches!(letter, 'I' | 'F'))
+        .map(|(_, &value)| executor_option(value, Some(value)))
+        .collect()
+}
+
+fn git_rebase_exec_values<'a>(args: &[&'a str]) -> Vec<ExecutorOption<'a>> {
+    let mut found = long_option_values("--exec", "--ex", args);
+    for (index, &tok) in args.iter().enumerate() {
+        // `-S` and `-r` take an optional value from the rest of the bundle.
+        if let Some(('x', glued)) = short_value_option(tok, "CsSrxX") {
+            found.extend(short_option_value(glued, args.get(index + 1).copied()));
+        }
+    }
+    found
+}
+
+fn long_option_values<'a>(flag: &str, shortest: &str, args: &[&'a str]) -> Vec<ExecutorOption<'a>> {
     let mut found = Vec::new();
     for (index, &tok) in args.iter().enumerate() {
         if tok == "--"
@@ -324,13 +498,14 @@ fn long_option_values<'a>(flag: &str, args: &[&'a str]) -> Vec<ExecutorOption<'a
         {
             break;
         }
-        let separate = tok == flag;
-        let value = if separate {
-            args.get(index + 1).copied()
-        } else {
-            tok.strip_prefix(flag)
-                .and_then(|rest| rest.strip_prefix('='))
-        };
+        let (name, glued) = tok
+            .split_once('=')
+            .map_or((tok, None), |(name, value)| (name, Some(value)));
+        if !abbreviates(name, flag, shortest) {
+            continue;
+        }
+        let separate = glued.is_none();
+        let value = glued.or_else(|| args.get(index + 1).copied());
         if let Some(value) = value {
             found.push(ExecutorOption {
                 value,
