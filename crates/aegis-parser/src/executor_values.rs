@@ -332,7 +332,7 @@ fn executor_option<'a>(value: &'a str, separate_token: Option<&'a str>) -> Execu
     }
 }
 
-fn abbreviates(name: &str, flag: &str, shortest: &str) -> bool {
+pub(crate) fn abbreviates(name: &str, flag: &str, shortest: &str) -> bool {
     name.starts_with(shortest) && flag.starts_with(name)
 }
 

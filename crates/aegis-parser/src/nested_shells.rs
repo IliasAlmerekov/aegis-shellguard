@@ -6,10 +6,45 @@ use super::{
     effective_program_starts, program_basename, split_tokens,
 };
 use crate::executor_values::{
-    attached_short_c_value, executor_values_at_starts, is_short_c_bundle, short_value_option,
+    abbreviates, attached_short_c_value, executor_values_at_starts, is_short_c_bundle,
+    short_value_option,
 };
 
 const MAX_NESTED_DEPTH: usize = 8;
+
+struct OperandSyntax {
+    value_letters: &'static str,
+    value_flags: &'static [&'static str],
+    abbreviable: &'static [(&'static str, &'static str)],
+    ends: &'static [&'static str],
+    argv_option: Option<(char, &'static str)>,
+}
+
+const WATCH: OperandSyntax = OperandSyntax {
+    value_letters: "nq",
+    value_flags: &["--interval", "--equexit"],
+    abbreviable: &[
+        ("--interval", "--i"),
+        ("--equexit", "--eq"),
+        ("--exec", "--ex"),
+    ],
+    ends: &[],
+    argv_option: Some(('x', "--exec")),
+};
+
+const PARALLEL: OperandSyntax = OperandSyntax {
+    value_letters: "jSIad",
+    value_flags: &[
+        "--jobs",
+        "--sshlogin",
+        "--colsep",
+        "--arg-file",
+        "--delimiter",
+    ],
+    abbreviable: &[],
+    ends: &[":::", "::::"],
+    argv_option: None,
+};
 
 #[derive(Default)]
 struct Walk {
@@ -113,41 +148,15 @@ fn command_strings_at(tokens: &[&str], start: usize) -> Vec<String> {
             .map(str::to_owned)
             .into_iter()
             .collect(),
-        "su" | "runuser" => su_command_string(rest)
-            .map(str::to_owned)
-            .into_iter()
-            .collect(),
-        "watch" => operand_command_strings(
-            rest,
-            "nq",
-            &["--interval", "--equexit"],
-            &[],
-            Some(('x', "--exec")),
-        ),
-        "parallel" => operand_command_strings(
-            rest,
-            "jSIad",
-            &[
-                "--jobs",
-                "--sshlogin",
-                "--colsep",
-                "--arg-file",
-                "--delimiter",
-            ],
-            &[":::", "::::"],
-            None,
-        ),
+        "su" => su_command_strings(rest, "cgGsw"),
+        "runuser" => su_command_strings(rest, "cgGswu"),
+        "watch" => operand_command_strings(rest, &WATCH),
+        "parallel" => operand_command_strings(rest, &PARALLEL),
         _ => Vec::new(),
     }
 }
 
-fn operand_command_strings(
-    args: &[&str],
-    value_letters: &str,
-    value_flags: &[&str],
-    ends: &[&str],
-    argv_option: Option<(char, &str)>,
-) -> Vec<String> {
+fn operand_command_strings(args: &[&str], syntax: &OperandSyntax) -> Vec<String> {
     let mut keeps_argv = false;
     let mut index = 0;
     while let Some(&token) = args.get(index) {
@@ -158,22 +167,28 @@ fn operand_command_strings(
         if !token.starts_with('-') {
             break;
         }
-        if let Some((letter, long)) = argv_option {
+        let name = syntax
+            .abbreviable
+            .iter()
+            .find(|(flag, shortest)| abbreviates(token, flag, shortest))
+            .map_or(token, |&(flag, _)| flag);
+        if let Some((letter, long)) = syntax.argv_option {
             let flags = token
                 .strip_prefix('-')
                 .filter(|group| !group.starts_with('-'))
-                .and_then(|group| group.split(|c| value_letters.contains(c)).next());
-            keeps_argv |= token == long || flags.is_some_and(|flags| flags.contains(letter));
+                .and_then(|group| group.split(|c| syntax.value_letters.contains(c)).next());
+            keeps_argv |= name == long || flags.is_some_and(|flags| flags.contains(letter));
         }
-        let takes_next = value_flags.contains(&token)
-            || short_value_option(token, value_letters).is_some_and(|(_, rest)| rest.is_empty());
+        let takes_next = syntax.value_flags.contains(&name)
+            || short_value_option(token, syntax.value_letters)
+                .is_some_and(|(_, rest)| rest.is_empty());
         index += if takes_next { 2 } else { 1 };
     }
     let operands: Vec<&str> = args
         .get(index..)
         .unwrap_or_default()
         .iter()
-        .take_while(|token| !ends.contains(token))
+        .take_while(|token| !syntax.ends.contains(token))
         .copied()
         .collect();
     let commands = if keeps_argv {
@@ -201,27 +216,90 @@ fn shell_command_string<'a>(args: &[&'a str]) -> Option<&'a str> {
     args.get(rel_c + 1).copied()
 }
 
-fn su_command_string<'a>(args: &[&'a str]) -> Option<&'a str> {
-    for (index, &token) in args.iter().enumerate() {
-        for prefix in ["--command=", "--session-command="] {
-            if let Some(value) = token.strip_prefix(prefix) {
-                return Some(value);
-            }
+fn su_command_strings(args: &[&str], value_letters: &str) -> Vec<String> {
+    let mut commands = Vec::new();
+    let mut tokens = args.iter().copied();
+    while let Some(token) = tokens.next() {
+        if token == "--" {
+            let tail: Vec<&str> = tokens.collect();
+            commands.extend(target_shell_command_strings(&tail));
+            break;
         }
-        if let Some(value) = attached_short_c_value(token) {
-            return Some(value);
+        if let Some(value) = long_command_value(token) {
+            commands.push(value.to_owned());
+            continue;
         }
-        if matches!(token, "--command" | "--session-command") || is_short_c_bundle(token) {
-            return args.get(index + 1).copied();
+        let option = if is_long_command(token) {
+            Some(('c', ""))
+        } else {
+            short_value_option(token, value_letters)
+        };
+        let Some((letter, rest)) = option else {
+            continue;
+        };
+        let value = if rest.is_empty() {
+            tokens.next()
+        } else {
+            Some(rest)
+        };
+        if letter == 'c' {
+            commands.extend(value.map(str::to_owned));
         }
     }
-    None
+    commands
+}
+
+fn target_shell_command_strings(args: &[&str]) -> Vec<String> {
+    let mut commands = Vec::new();
+    for (index, &token) in args.iter().enumerate() {
+        let short_c = token
+            .strip_prefix('-')
+            .is_some_and(|letters| !letters.starts_with('-') && letters.contains('c'));
+        if short_c || is_long_command(token) {
+            commands.extend(args.get(index + 1).map(|&next| next.to_owned()));
+        }
+        commands.extend(
+            long_command_value(token)
+                .or_else(|| attached_short_c_value(token))
+                .map(str::to_owned),
+        );
+    }
+    commands
+}
+
+fn is_long_command(token: &str) -> bool {
+    matches!(token, "--command" | "--session-command")
+}
+
+fn long_command_value(token: &str) -> Option<&str> {
+    token
+        .strip_prefix("--command=")
+        .or_else(|| token.strip_prefix("--session-command="))
 }
 
 fn needs_remote_reparse(token: &str) -> bool {
     !token
         .chars()
         .all(|c| c.is_alphanumeric() || "_-.,/:@%+=".contains(c))
+}
+
+pub(crate) fn quoted_leaf_word(token: &str) -> Cow<'_, str> {
+    if needs_remote_reparse(token) {
+        Cow::Owned(format!(
+            "\"{}\"",
+            token.replace('\\', "\\\\").replace('"', "\\\"")
+        ))
+    } else {
+        Cow::Borrowed(token)
+    }
+}
+
+fn push_leaf(leaves: &mut Vec<String>, tokens: &[String]) {
+    leaves.push(tokens.join(" "));
+    if tokens.iter().any(|token| needs_remote_reparse(token)) {
+        let words: Vec<_> = tokens.iter().map(|token| quoted_leaf_word(token)).collect();
+        leaves.push(words.join(" "));
+    }
 }
 
 fn split_inner_commands(inner: &str, walk: &mut Walk, depth: usize) -> Vec<String> {
@@ -243,11 +321,11 @@ fn split_inner_commands(inner: &str, walk: &mut Walk, depth: usize) -> Vec<Strin
     for cmd_tokens in all_sub_cmds {
         if let Some(unwrapped) = try_unwrap_shell_tokens(&cmd_tokens, walk, depth) {
             if unwrapped.keeps_leaf {
-                result.push(cmd_tokens.join(" "));
+                push_leaf(&mut result, &cmd_tokens);
             }
             result.extend(unwrapped.nested);
         } else {
-            result.push(cmd_tokens.join(" "));
+            push_leaf(&mut result, &cmd_tokens);
         }
     }
     result

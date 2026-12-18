@@ -81,22 +81,6 @@ impl StageEvidence {
     }
 }
 
-fn limit_hit_report(mentions_cd: bool) -> GitStageReport {
-    let redirected = if mentions_cd {
-        vec![DangerStage {
-            target: DangerStageTarget::Plain,
-            dir: StageDir::Unresolved(CdUnresolved::Opaque),
-            is_git: false,
-        }]
-    } else {
-        Vec::new()
-    };
-    GitStageReport {
-        redirected,
-        needs_process_cwd: true,
-    }
-}
-
 impl Scanner {
     pub fn git_stage_report(&self, cmd: &str, assessment: &Assessment) -> GitStageReport {
         self.git_stage_report_with(cmd, assessment, AmbientEnv::from_process())
@@ -112,9 +96,9 @@ impl Scanner {
         let cmd = canonical.as_ref();
         let parsed = aegis_parser::Parser::parse(cmd);
         let target_report = recursive::scan_targets(cmd, &parsed);
-        if target_report.limit_hit.is_some() {
-            return limit_hit_report(CD_PROGRAMS.iter().any(|word| cmd.contains(word)));
-        }
+        let mut coverage_incomplete = target_report.limit_hit.is_some();
+        let mut cd_may_be_unread =
+            coverage_incomplete && CD_PROGRAMS.iter().any(|word| cmd.contains(word));
 
         let mut evidence = StageEvidence {
             ambient_git_env: ambient.git_env,
@@ -128,7 +112,8 @@ impl Scanner {
                 let parsed = aegis_parser::Parser::parse(stage);
                 let stage_report = recursive::scan_targets(stage, &parsed);
                 if stage_report.limit_hit.is_some() {
-                    return limit_hit_report(true);
+                    coverage_incomplete = true;
+                    cd_may_be_unread = true;
                 }
                 self.collect_stage_evidence(&mut evidence, stage, &stage_report, dir);
             }
@@ -140,13 +125,22 @@ impl Scanner {
             self.collect_stage_evidence(&mut evidence, cmd, &target_report, &StageDir::Process);
         }
 
+        if cd_may_be_unread {
+            evidence.push_stage(DangerStage {
+                target: DangerStageTarget::Plain,
+                dir: StageDir::Unresolved(CdUnresolved::Opaque),
+                is_git: false,
+            });
+        }
+
         let StageEvidence {
             ambient_git_env: _,
             redirected,
             redirected_ids,
             plain_ids,
         } = evidence;
-        let needs_process_cwd = assessment.effect_opaque
+        let needs_process_cwd = coverage_incomplete
+            || assessment.effect_opaque
             || assessment.matched.iter().any(|matched| {
                 matched.pattern.risk == RiskLevel::Danger
                     && (!redirected_ids.contains(matched.pattern.id.as_ref())
@@ -209,41 +203,43 @@ impl Scanner {
                 continue;
             }
             let tokens = aegis_parser::split_tokens(target);
-            let token_refs: Vec<&str> = tokens.iter().map(String::as_str).collect();
             let quoted = target_report.quoted_tokens(target);
 
-            for slice in aegis_parser::effective_token_slices(&token_refs) {
-                if !slice.program.eq_ignore_ascii_case("git") {
+            for reading in target_report.token_readings(target, &tokens) {
+                let token_refs: Vec<&str> = reading.iter().map(String::as_str).collect();
+                for slice in aegis_parser::effective_token_slices(&token_refs) {
+                    if !slice.program.eq_ignore_ascii_case("git") {
+                        let ids = self.danger_ids(&slice, quoted);
+                        if *dir == StageDir::Process {
+                            evidence.plain_ids.extend(ids);
+                        } else if !ids.is_empty() {
+                            evidence.record_redirected(
+                                ids,
+                                DangerStage {
+                                    target: moved_stage_target(&token_refs, &slice),
+                                    dir: dir.clone(),
+                                    is_git: false,
+                                },
+                            );
+                        }
+                        continue;
+                    }
+                    let stage_target = stage_target(&token_refs, &slice, evidence.ambient_git_env);
                     let ids = self.danger_ids(&slice, quoted);
-                    if *dir == StageDir::Process {
-                        evidence.plain_ids.extend(ids);
-                    } else if !ids.is_empty() {
-                        evidence.record_redirected(
+                    if ids.is_empty() {
+                        continue;
+                    }
+                    match (stage_target, dir) {
+                        (None, StageDir::Process) => evidence.plain_ids.extend(ids),
+                        (stage_target, _) => evidence.record_redirected(
                             ids,
                             DangerStage {
-                                target: moved_stage_target(&token_refs, &slice),
+                                target: stage_target.unwrap_or(DangerStageTarget::Plain),
                                 dir: dir.clone(),
-                                is_git: false,
+                                is_git: true,
                             },
-                        );
+                        ),
                     }
-                    continue;
-                }
-                let stage_target = stage_target(&token_refs, &slice, evidence.ambient_git_env);
-                let ids = self.danger_ids(&slice, quoted);
-                if ids.is_empty() {
-                    continue;
-                }
-                match (stage_target, dir) {
-                    (None, StageDir::Process) => evidence.plain_ids.extend(ids),
-                    (stage_target, _) => evidence.record_redirected(
-                        ids,
-                        DangerStage {
-                            target: stage_target.unwrap_or(DangerStageTarget::Plain),
-                            dir: dir.clone(),
-                            is_git: true,
-                        },
-                    ),
                 }
             }
         }

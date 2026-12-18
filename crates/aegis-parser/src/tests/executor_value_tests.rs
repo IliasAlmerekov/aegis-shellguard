@@ -367,3 +367,172 @@ fn a_path_glued_to_a_short_flag_is_not_a_tar_bundle() {
         );
     }
 }
+
+#[test]
+fn ac3_su_walk_follows_getopt_bundling() {
+    for (command, expected) in [
+        ("su -lc 'dropdb d' u", "dropdb d"),
+        ("su u -cdropdb", "dropdb"),
+        ("su --command='dropdb d' u", "dropdb d"),
+        ("su --session-command 'dropdb d' u", "dropdb d"),
+        ("runuser -uroot -c 'dropdb d'", "dropdb d"),
+        ("runuser -s -c -c 'dropdb d' u", "dropdb d"),
+    ] {
+        assert_eq!(extract_nested_commands(command), [expected], "{command:?}");
+    }
+    assert!(extract_nested_commands("su -sc 'dropdb d' u").is_empty());
+    assert!(extract_nested_commands("su -gc 'dropdb d' u").is_empty());
+}
+
+#[test]
+fn ac3_su_walk_holds_for_generated_bundles() {
+    for (program, value_letters) in [("su", "gGsw"), ("runuser", "gGswu")] {
+        for flags in ["", "m", "lm"] {
+            for letter in value_letters.chars() {
+                for decoy in ["x", "c", "/bin/csh"] {
+                    for other in [
+                        format!("-{flags}{letter}{decoy}"),
+                        format!("-{flags}{letter} {decoy}"),
+                    ] {
+                        for command in ["-c 'dropdb d'", "-c'dropdb d'", "-lc 'dropdb d'"] {
+                            for line in [
+                                format!("{program} {other} u -- {command}"),
+                                format!("{program} {other} -- u {command}"),
+                                format!("{program} u {other} -- -s {command}"),
+                            ] {
+                                let nested = extract_nested_commands(&line);
+                                assert!(nested.contains(&"dropdb d".to_owned()), "{line:?}");
+                            }
+                            for line in [
+                                format!("{program} {other} {command} u"),
+                                format!("{program} {other} u {command}"),
+                                format!("{program} u {other} {command}"),
+                            ] {
+                                assert_eq!(
+                                    extract_nested_commands(&line),
+                                    ["dropdb d"],
+                                    "{line:?}"
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn ac4_watch_prefix_table_reads_unique_abbreviations() {
+    for command in [
+        "watch --i 1 dropdb d",
+        "watch --inter 1 dropdb d",
+        "watch --interval 1 dropdb d",
+        "watch --eq 2 dropdb d",
+        "watch --equexit 2 dropdb d",
+    ] {
+        assert_eq!(
+            extract_nested_commands(command),
+            ["dropdb d"],
+            "{command:?}"
+        );
+    }
+    for command in ["watch --ex echo 'a;b'", "watch --exec echo 'a;b'"] {
+        assert_eq!(
+            extract_nested_commands(command),
+            ["echo a;b", r#"echo "a;b""#],
+            "{command:?}"
+        );
+    }
+    assert_eq!(
+        extract_nested_commands("watch --e echo 'a;b'"),
+        ["echo a", "b"]
+    );
+}
+
+#[test]
+fn ac2_nested_leaves_add_a_requoted_reading() {
+    for (command, expected) in [
+        (
+            r#"bash -c "env 'A=1 2' dropdb d""#,
+            ["env A=1 2 dropdb d", r#"env "A=1 2" dropdb d"#],
+        ),
+        (
+            r#"bash -c "FOO='a b' dropdb d""#,
+            ["FOO=a b dropdb d", r#""FOO=a b" dropdb d"#],
+        ),
+        (
+            r#"bash -c 'echo "$(ls)"'"#,
+            ["echo $(ls)", r#"echo "$(ls)""#],
+        ),
+    ] {
+        assert_eq!(extract_nested_commands(command), expected, "{command:?}");
+    }
+    assert_eq!(
+        extract_nested_commands(r#"bash -c "flock '/tmp/a b' -c ls""#),
+        ["flock /tmp/a b -c ls", r#"flock "/tmp/a b" -c ls"#, "ls"]
+    );
+    assert_eq!(extract_nested_commands("bash -c 'ls -l'"), ["ls -l"]);
+    assert!(
+        extract_nested_commands(r#"parallel "echo 'a b'" ::: d"#)
+            .contains(&r#"echo "a b""#.to_owned())
+    );
+}
+
+#[test]
+fn ac2_split_tokens_reads_an_escaped_quote_and_backslash_back() {
+    assert_eq!(split_tokens(r#""a\"b\\c""#), [r#"a"b\c"#]);
+}
+
+#[test]
+fn ac2_requoted_leaf_word_reads_back_as_the_same_token() {
+    const ALPHABET: [char; 7] = ['a', ' ', '"', '\\', '\'', ';', '='];
+    let mut words = vec![String::new()];
+    let mut shorter = 0;
+    for _ in 0..6 {
+        let longer = words.len();
+        for index in shorter..longer {
+            for next in ALPHABET {
+                let word = format!("{}{next}", words[index]);
+                words.push(word);
+            }
+        }
+        shorter = longer;
+    }
+    for word in &words[1..] {
+        assert_eq!(
+            split_tokens(&crate::nested_shells::quoted_leaf_word(word)),
+            [word.as_str()],
+            "{word:?}"
+        );
+    }
+}
+
+#[test]
+fn su_walk_returns_every_command_value_in_order() {
+    for (command, expected) in [
+        ("su -c ls -c df u", &["ls", "df"][..]),
+        ("su --command ls u --session-command=df", &["ls", "df"]),
+        (
+            "su -lcls -s /bin/csh --command=df -c id u",
+            &["ls", "df", "id"],
+        ),
+        ("runuser -uroot -c ls -c df", &["ls", "df"]),
+        ("su -c -c -sc u", &["-c"]),
+    ] {
+        assert_eq!(extract_nested_commands(command), expected, "{command:?}");
+    }
+}
+
+#[test]
+fn su_reads_only_the_tail_behind_the_first_terminator_as_shell_arguments() {
+    for (command, expected) in [
+        ("su -s -c ls u -- -c df", &["df"][..]),
+        ("su -s -c ls u -- x", &[]),
+        ("su -sc ls u -- x", &[]),
+        ("runuser -g -c ls u -- -lc df", &["df"]),
+        ("su u -- -c ls -- -c df", &["ls", "df"]),
+    ] {
+        assert_eq!(extract_nested_commands(command), expected, "{command:?}");
+    }
+}

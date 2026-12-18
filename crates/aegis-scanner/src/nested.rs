@@ -1,11 +1,32 @@
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use aegis_parser::{
     Parser, ScanSegment, extract_eval_payloads, extract_heredoc_bodies,
-    extract_process_substitution_bodies, logical_segments, mask_inert_heredoc_substitution_markers,
+    extract_process_substitution_bodies, logical_scan_segments_checked,
+    mask_inert_heredoc_substitution_markers,
 };
 
 pub(crate) const MAX_NESTED_SCAN_DEPTH: usize = 8;
+
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct TokenReadings(HashMap<String, Vec<Vec<String>>>);
+
+impl TokenReadings {
+    fn of(&self, target: &str) -> &[Vec<String>] {
+        self.0.get(target).map_or(&[], Vec::as_slice)
+    }
+}
+
+impl Extend<ScanSegment> for TokenReadings {
+    fn extend<T: IntoIterator<Item = ScanSegment>>(&mut self, segments: T) {
+        for segment in segments {
+            let readings = self.0.entry(segment.normalized).or_default();
+            if !readings.contains(&segment.tokens) {
+                readings.push(segment.tokens);
+            }
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RecursiveScanLimit {
@@ -16,18 +37,31 @@ pub enum RecursiveScanLimit {
 pub struct RecursiveScanReport {
     pub targets: Vec<String>,
     pub limit_hit: Option<RecursiveScanLimit>,
-    pub segments: Vec<ScanSegment>,
+    pub quote_split_readings: TokenReadings,
+    pub nested_readings: TokenReadings,
 }
 
 impl RecursiveScanReport {
     pub fn quoted_tokens(&self, target: &str) -> Option<&[String]> {
-        let mut found = self
-            .segments
+        match self.quote_split_readings.of(target) {
+            [only] => Some(only),
+            _ => None,
+        }
+    }
+
+    pub fn token_readings<'a>(
+        &'a self,
+        target: &str,
+        resplit: &'a [String],
+    ) -> impl Iterator<Item = &'a [String]> {
+        let preserved = self
+            .quote_split_readings
+            .of(target)
             .iter()
-            .filter(|segment| segment.normalized == target)
-            .map(|segment| segment.tokens.as_slice());
-        let first = found.next()?;
-        found.all(|tokens| tokens == first).then_some(first)
+            .chain(self.nested_readings.of(target))
+            .map(Vec::as_slice)
+            .filter(move |reading| *reading != resplit);
+        std::iter::once(resplit).chain(preserved)
     }
 }
 
@@ -41,19 +75,21 @@ pub fn recursive_scan_targets(cmd: &str) -> RecursiveScanReport {
         seen.insert(owned.clone());
         queue.push_back((owned, 0usize));
     }
-    let mut limit_hit = None;
+    let mut depth_exceeded = false;
+    let mut nested_readings = TokenReadings::default();
 
     while let Some((candidate, depth)) = queue.pop_front() {
         targets.push(mask_inert_heredoc_substitution_markers(&candidate));
 
         if depth >= MAX_NESTED_SCAN_DEPTH {
-            limit_hit.get_or_insert(RecursiveScanLimit::DepthExceeded {
-                limit: MAX_NESTED_SCAN_DEPTH,
-            });
+            depth_exceeded = true;
             continue;
         }
 
-        for target in expand_nested_targets(&candidate) {
+        let (expanded, segmentation_exceeded) =
+            expand_nested_targets(&candidate, &mut nested_readings);
+        depth_exceeded |= segmentation_exceeded;
+        for target in expanded {
             let trimmed = target.trim();
             if !trimmed.is_empty() && !seen.contains(trimmed) {
                 let owned = trimmed.to_string();
@@ -65,14 +101,19 @@ pub fn recursive_scan_targets(cmd: &str) -> RecursiveScanReport {
 
     RecursiveScanReport {
         targets,
-        limit_hit,
-        segments: Vec::new(),
+        limit_hit: depth_exceeded.then_some(RecursiveScanLimit::DepthExceeded {
+            limit: MAX_NESTED_SCAN_DEPTH,
+        }),
+        quote_split_readings: TokenReadings::default(),
+        nested_readings,
     }
 }
 
-fn expand_nested_targets(cmd: &str) -> Vec<String> {
+fn expand_nested_targets(cmd: &str, readings: &mut TokenReadings) -> (Vec<String>, bool) {
     let sanitized = mask_inert_heredoc_substitution_markers(cmd);
-    let mut targets = logical_segments(&sanitized);
+    let (found, depth_exceeded) = logical_scan_segments_checked(&sanitized);
+    let mut targets: Vec<String> = found.iter().map(|s| s.normalized.clone()).collect();
+    readings.extend(found);
     let parsed = Parser::parse(cmd);
 
     for script in parsed.inline_scripts {
@@ -94,7 +135,7 @@ fn expand_nested_targets(cmd: &str) -> Vec<String> {
         targets.push(payload);
     }
 
-    targets
+    (targets, depth_exceeded)
 }
 
 #[cfg(test)]

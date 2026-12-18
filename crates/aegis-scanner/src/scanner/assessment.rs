@@ -97,18 +97,6 @@ impl Scanner {
         let mut matched = Vec::new();
 
         let target_report = recursive::scan_targets(cmd, &command);
-        if let Some(limit_hit) = target_report.limit_hit {
-            return uncertain_assessment(
-                command,
-                "SCAN-003",
-                recursive_limit_description(limit_hit),
-                Some(
-                    "Reduce shell nesting depth or rewrite the command into a reviewed intermediate script",
-                ),
-                effect_opaque,
-            );
-        }
-
         for target in &target_report.targets {
             self.scan_target(cmd, target, &target_report, &mut matched);
         }
@@ -122,6 +110,16 @@ impl Scanner {
                     matched.push(evidence);
                 }
             }
+        }
+
+        if let Some(limit_hit) = target_report.limit_hit {
+            matched.push(uncertain_match(
+                "SCAN-003",
+                recursive_limit_description(limit_hit),
+                Some(
+                    "Reduce shell nesting depth or rewrite the command into a reviewed intermediate script",
+                ),
+            ));
         }
 
         let risk = matched
@@ -163,7 +161,11 @@ impl Scanner {
             }
         }
 
-        let effective_slices = aegis_parser::effective_token_slices(&token_refs);
+        let mut effective_slices = aegis_parser::effective_token_slices(&token_refs);
+        for reading in target_report.token_readings(target, &tokens).skip(1) {
+            let refs: Vec<&str> = reading.iter().map(String::as_str).collect();
+            effective_slices.extend(aegis_parser::effective_token_slices(&refs));
+        }
         for candidate in &effective_slices {
             let effective_target = candidate.tokens.join(" ");
             if effective_target == *target {

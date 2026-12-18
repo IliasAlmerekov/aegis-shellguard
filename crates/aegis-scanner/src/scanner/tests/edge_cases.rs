@@ -174,13 +174,13 @@ fn recursive_depth_limit_returns_uncertain_warn() {
     let assessment = s.assess(&cmd);
 
     assert_eq!(assessment.risk, RiskLevel::Warn);
-    assert_eq!(assessment.matched.len(), 1);
-    assert_eq!(assessment.matched[0].pattern.id.as_ref(), "SCAN-003");
     assert!(
-        assessment.matched[0]
-            .pattern
-            .description
-            .contains("recursive parsing depth limit"),
+        assessment.matched.iter().any(|m| {
+            m.pattern.id.as_ref() == "SCAN-003"
+                && m.pattern
+                    .description
+                    .contains("recursive parsing depth limit")
+        }),
         "recursive depth overflow must explain why scanning became uncertain"
     );
 }
