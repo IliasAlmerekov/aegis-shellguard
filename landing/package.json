@@ -21,14 +21,14 @@
     "next": "^16.5.3",
     "react": "^19.2.9",
     "react-dom": "^19.2.9",
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
-    "@types/three": "^0.187.0",
+    "@types/three": "^0.188.0",
     "playwright": "^1.66.1",
     "sharp": "^0.35.5",
     "tailwindcss": "^4.3.3",
